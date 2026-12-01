@@ -3319,6 +3319,8 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
             reasons.append("tahrirlangan belgilar bor")
         if not need or amount < need - 500:
             reasons.append(f"summa mos emas ({money(amount) if amount else 'o‘qilmadi'} / kerak {money(need)})")
+        elif amount > need * 1.5 + 1000:
+            reasons.append(f"summa juda katta ({money(amount)} / kerak {money(need)}) — boshqa to'lovning cheki bo'lishi mumkin")
         if not last4 or last4 != mine:
             reasons.append(f"qabul qiluvchi karta mos emas (*{last4 or '?'} / sizniki *{mine})")
         dt = None
@@ -3333,7 +3335,7 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
         else:
             try:  # chek buyurtmadan OLDIN qilingan bo'lsa — eski (boshqa to'lovning) cheki
                 created = datetime.strptime(o["created_at"], "%Y-%m-%d %H:%M")
-                if dt < created - timedelta(minutes=15):
+                if dt < created - timedelta(minutes=5):
                     reasons.append(f"chek buyurtmadan oldin qilingan ({info.get('datetime')}) — eski chek bo'lishi mumkin")
             except (TypeError, ValueError):
                 pass
