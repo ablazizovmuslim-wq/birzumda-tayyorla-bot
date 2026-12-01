@@ -523,7 +523,7 @@ BRIEF_GROUPS = {
     "slides": ["subject", "slides", "wlang", "script", "title", "plan", "must", "where", "style", "date", "extra"],
     "paper": ["subject", "pages", "wlang", "script", "title", "cover", "plan", "must", "format", "date", "extra"],
     "portfolio": ["who", "sections", "must", "where", "style", "date", "extra"],
-    "teach": ["subject", "grade", "count", "wlang", "script", "cover", "plan", "must", "date", "extra"],
+    "teach": ["subject", "grade", "count", "wlang", "script", "title", "cover", "plan", "must", "date", "extra"],
     "other": ["free", "date"],
 }
 SVC_GROUP = {"taqdimot": "slides", "dars": "slides", "tadbir": "slides",
