@@ -2377,7 +2377,7 @@ async def run_broadcast_text(bot: Bot, ids, text_for, status_msg):
                 await status_msg.edit_text(f"📤 Yuborilmoqda... {n} / {len(ids)}")
             except Exception:
                 pass
-    set_setting("last_broadcast", f"{datetime.now():%d.%m %H:%M} — promokod: {ok} ta yetkazildi, {fail} ta yo'q")
+    set_setting("last_broadcast", f"{datetime.now() + timedelta(hours=TZ_OFFSET):%d.%m %H:%M} — promokod: {ok} ta yetkazildi, {fail} ta yo'q")
     await status_msg.edit_text(f"✅ <b>E'lon yuborildi!</b>\n\n📨 Yetkazildi: <b>{ok}</b>\n🚫 Yetkazilmadi: <b>{fail}</b>")
 
 
@@ -4320,7 +4320,7 @@ async def run_broadcast(bot: Bot, ids, from_chat, msg_id, status_msg, markup=Non
                 await status_msg.edit_text(f"📤 Yuborilmoqda... {n} / {len(ids)}")
             except Exception:
                 pass
-    set_setting("last_broadcast", f"{datetime.now():%d.%m %H:%M} — {ok} ta yetkazildi, {fail} ta yo'q")
+    set_setting("last_broadcast", f"{datetime.now() + timedelta(hours=TZ_OFFSET):%d.%m %H:%M} — {ok} ta yetkazildi, {fail} ta yo'q")
     await status_msg.edit_text(f"✅ <b>Tayyor!</b>\n\n📨 Yetkazildi: <b>{ok}</b>\n🚫 Yetkazilmadi (bloklagan): <b>{fail}</b>")
 
 
