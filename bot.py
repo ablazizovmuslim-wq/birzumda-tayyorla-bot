@@ -2910,11 +2910,21 @@ async def ochir_cmd(m: Message, command: CommandObject):
     """Admin: /ochir 1 2 — sinov buyurtmalarini butunlay o'chirish (tasdiq bilan)."""
     if not is_admin(m.from_user.id):
         return
-    ids = sorted({int(x) for x in (command.args or "").replace(",", " ").replace("#", " ").split() if x.isdigit()})
+    args = (command.args or "").lower().strip()
+    if args in ("men", "mening", "meniki", "my", "admin", "test", "sinov"):
+        with db() as con:
+            ph = ",".join("?" * len(ADMIN_IDS)) or "0"
+            ids = [r[0] for r in con.execute(f"SELECT id FROM orders WHERE user_id IN ({ph}) ORDER BY id", list(ADMIN_IDS))]
+        if not ids:
+            await m.answer("Sizning (admin) buyurtmalaringiz yo'q ✅")
+            return
+    else:
+        ids = sorted({int(x) for x in args.replace(",", " ").replace("#", " ").split() if x.isdigit()})
     rows = [get_order(i) for i in ids]
     rows = [o for o in rows if o]
     if not rows:
-        await m.answer("Ishlatish: <code>/ochir 1 2</code> — buyurtma raqamlari")
+        await m.answer("Ishlatish:\n<code>/ochir 8 10</code> — shu raqamli buyurtmalar\n"
+                       "<code>/ochir mening</code> — o'zingizning (admin) barcha sinov buyurtmalaringiz")
         return
     lines = "\n".join(f"#{o['id']} · {html.escape(service_label(o))} · {html.escape((o['topic'] or '')[:40])} · "
                       f"{STATUS.get(o['status'], o['status'])}" for o in rows)
@@ -3823,6 +3833,7 @@ async def admin_help(m: Message):
         "📦 /dokon — tayyor ishlar · fayl + <code>/sell 15000 Nomi</code> · rasm + <code>/preview ID</code> · "
         "<code>/delshop ID</code>\n"
         "🎟 <code>/promo KOD FOIZ [SONI] [24h]</code> · /promos · <code>/delpromo KOD</code>\n"
+        "🗑 Sinov buyurtmalarini o'chirish: <code>/ochir mening</code> yoki <code>/ochir 8 10</code>\n"
         "👥 Promokodni kim ishlatdi + bog'lanish: <code>/promos KOD</code>\n"
         "⚡ Haftalik promokod (24 soat) + hammaga e'lon: <code>/haftalik 15</code>\n"
         "🗓 Har oy avtomatik aksiya: /oylik\n"
