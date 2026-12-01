@@ -319,7 +319,10 @@ def content_blocks(prompt: str, images, blocks, texts, max_images=8):
 
 # ------------------------------------------------------------------ SLAYDLAR
 SLIDES_SYSTEM = """Sen O'zbekistondagi talaba va o'qituvchilar uchun professional taqdimot yozuvchisisan.
-Faqat bitta JSON obyekt qaytar, boshqa hech narsa yozma. Matnlar qisqa, aniq, ilmiy-ommabop bo'lsin.
+Faqat bitta JSON obyekt qaytar, boshqa hech narsa yozma.
+Matnlar TO'LIQ, aniq va tushunarli bo'lsin: har bir izoh 2–3 ta to'liq gapdan iborat — nima ekanini, nega muhimligini
+va misol/dalilini ayt. Bir-ikki so'zli, chala, umumiy gaplar YOZMA ("muhim ahamiyatga ega" kabi bo'sh iboralarsiz).
+Uslub ilmiy-ommabop: o'quvchi slaydni o'qib, mavzuni tushunib olsin.
 Faktlar to'g'ri bo'lsin; ishonching komil bo'lmagan aniq raqam, sana yoki iqtibos o'ylab topma."""
 
 
@@ -343,17 +346,17 @@ JSON tuzilishi:
  "slides": [
    {{"layout": "cards|bullets|stat|timeline|quote|compare",
      "title": "≤ 55 belgi",
-     "points": [{{"h": "≤ 32 belgi sarlavha", "t": "≤ 120 belgi izoh"}}],
-     "stat": {{"value": "raqam/foiz (≤ 8 belgi)", "label": "≤ 40 belgi", "text": "≤ 160 belgi"}},
+     "points": [{{"h": "≤ 40 belgi sarlavha", "t": "to'liq izoh: 2–3 gap — bullets: 150–220 belgi, cards: 140–200, timeline: 90–140, compare: 250–360"}}],
+     "stat": {{"value": "raqam/foiz (≤ 8 belgi)", "label": "≤ 40 belgi", "text": "2 gap, ≤ 220 belgi"}},
      "quote": {{"text": "≤ 170 belgi", "author": "≤ 40 belgi"}},
      "image": 0,
      "notes": "{'nutq matni — 60–110 so‘z, slaydni gapirib berish uchun' if notes else 'bo‘sh'}"}}
  ],
- "conclusion": ["xulosa, 3–4 ta qisqa band, har biri ≤ 110 belgi"],
+ "conclusion": ["xulosa, 3–4 ta band, har biri to'liq gap, 90–170 belgi"],
  "thanks": "E'tiboringiz uchun rahmat! (ish tilida)"
 }}
 Qoidalar: "slides" massivida titul, reja va yakuniy slayd YO'Q — ularni men qo'shaman, shuning uchun "slides" uzunligi {max(n_slides - 4, 2)} ta bo'lsin.
-Layoutlarni almashtirib ishlat (ketma-ket bir xil bo'lmasin). cards: 3 ta point; bullets: 3–4 point; timeline: 3–5 point (bosqichlar);
+Layoutlarni almashtirib ishlat (ketma-ket bir xil bo'lmasin). cards: 3 ta point; bullets: 3 point (izohlar to'liq bo'lgani uchun 4 tadan oshmasin); timeline: 3–5 point (bosqichlar);
 compare: aniq 2 point (taqqoslash); stat: stat to'ldiriladi + 2 point; quote: faqat haqiqiy, mashhur iqtibos bo'lsa.
 "image" faqat bullets yoki stat layoutda bo'lishi mumkin; rasm bo'lmasa 0. Titul ma'lumotlarini mijoz yozganidan ol, yo'q bo'lsa bo'sh qoldir."""
 
@@ -422,6 +425,20 @@ class Deck:
             f.color.rgb = _rgb(color or self.tx)
             f.name = font or ("Georgia" if self.font == "Georgia" and size >= 26 else "Arial")
         return tb
+
+    @staticmethod
+    def fit(txt, w, h, size, minsize=11, spacing=1.15):
+        """Matn qutiga sig'adigan shrift o'lchamini taxminan tanlaydi (Arial ~0.52 em o'rtacha harf eni)."""
+        import math
+        txt = str(txt or "")
+        w_pt, h_pt = w / 12700, h / 12700
+        while size > minsize:
+            cpl = max(w_pt / (size * 0.49), 8)
+            lines = sum(max(1, math.ceil(len(part) / cpl * 1.05)) for part in txt.split("\n"))
+            if lines * size * spacing * 1.17 <= h_pt:
+                break
+            size -= 1
+        return size
 
     def box(self, s, x, y, w, h, fill=None, alpha=None, line=None, line_alpha=60, radius=0.12, shape=MSO_SHAPE.ROUNDED_RECTANGLE):
         r = s.shapes.add_shape(shape, x, y, w, h)
@@ -559,7 +576,9 @@ class Deck:
                 self.glass(s, x, top, cw, Inches(4.55))
                 self.badge(s, x + Inches(0.35), top + Inches(0.4), Inches(0.75), f"{i + 1:02d}")
                 self.text(s, x + Inches(0.35), top + Inches(1.45), cw - Inches(0.7), Inches(0.9), p.get("h", ""), 22 if n < 4 else 19, self.tx, True)
-                self.text(s, x + Inches(0.35), top + Inches(2.35), cw - Inches(0.7), Inches(2.1), p.get("t", ""), 17 if n < 4 else 15, self.mu, spacing=1.2)
+                tw, th = cw - Inches(0.7), Inches(2.1)
+                self.text(s, x + Inches(0.35), top + Inches(2.35), tw, th, p.get("t", ""),
+                          self.fit(p.get("t", ""), tw, th, 17 if n < 4 else 15, 11, 1.2), self.mu, spacing=1.2)
         elif lay == "timeline" and len(pts) >= 2:
             n = min(len(pts), 5)
             y = Inches(3.35)
@@ -572,7 +591,9 @@ class Deck:
                 w = int(step - Inches(0.25))
                 self.glass(s, cx - w // 2, Inches(4.05), w, Inches(2.55))
                 self.text(s, cx - w // 2 + Inches(0.22), Inches(4.25), w - Inches(0.44), Inches(0.75), p.get("h", ""), 18 if n <= 4 else 16, self.tx, True)
-                self.text(s, cx - w // 2 + Inches(0.22), Inches(4.95), w - Inches(0.44), Inches(1.6), p.get("t", ""), 15 if n <= 4 else 13, self.mu, spacing=1.15)
+                tw, th = w - Inches(0.44), Inches(1.6)
+                self.text(s, cx - w // 2 + Inches(0.22), Inches(4.95), tw, th, p.get("t", ""),
+                          self.fit(p.get("t", ""), tw, th, 15 if n <= 4 else 13, 11), self.mu, spacing=1.15)
         elif lay == "compare" and len(pts) >= 2:
             cw = Inches(5.75)
             for i, p in enumerate(pts[:2]):
@@ -580,7 +601,9 @@ class Deck:
                 self.glass(s, x, top, cw, Inches(4.55))
                 self.box(s, x, top, cw, Inches(0.12), fill=self.a1 if i == 0 else self.a2, alpha=100, radius=0.5)
                 self.text(s, x + Inches(0.45), top + Inches(0.5), cw - Inches(0.9), Inches(0.8), p.get("h", ""), 26, self.a1 if i == 0 else self.a2, True)
-                self.text(s, x + Inches(0.45), top + Inches(1.4), cw - Inches(0.9), Inches(2.9), p.get("t", ""), 20, self.tx, spacing=1.3)
+                tw, th = cw - Inches(0.9), Inches(2.95)
+                self.text(s, x + Inches(0.45), top + Inches(1.4), tw, th, p.get("t", ""),
+                          self.fit(p.get("t", ""), tw, th, 20, 12, 1.3), self.tx, spacing=1.3)
             self.box(s, Inches(6.33), Inches(3.7), Inches(0.66), Inches(0.66), fill=self.a2, alpha=100, shape=MSO_SHAPE.OVAL)
             self.text(s, Inches(6.33), Inches(3.82), Inches(0.66), Inches(0.4), "VS", 13, _on(self.a2), True, align=PP_ALIGN.CENTER)
         elif lay == "quote" and d.get("quote", {}).get("text"):
@@ -590,6 +613,17 @@ class Deck:
             self.text(s, Inches(2.0), top + Inches(1.2), Inches(9.3), Inches(2.2), q["text"], 24, self.tx, False, italic=True, spacing=1.2)
             self.neon(s, Inches(2.0), top + Inches(3.55), Inches(0.6))
             self.text(s, Inches(2.8), top + Inches(3.4), Inches(8), Inches(0.4), q.get("author", ""), 15, self.mu, True)
+        elif lay == "bullets" and len(pts) >= 4 and not img:  # 4 ta to'liq izoh — 2×2 setka (o'qiladigan shrift)
+            cw, ch = Inches(5.8), Inches(2.17)
+            for i, p in enumerate(pts[:4]):
+                x = Inches(0.75) + (i % 2) * (cw + Inches(0.25))
+                y = top + (i // 2) * (ch + Inches(0.21))
+                self.glass(s, x, y, cw, ch)
+                self.badge(s, x + Inches(0.25), y + Inches(0.22), Inches(0.5), str(i + 1))
+                self.text(s, x + Inches(0.9), y + Inches(0.2), cw - Inches(1.15), Inches(0.5), p.get("h", ""), 18, self.tx, True)
+                tw, th = cw - Inches(0.5), ch - Inches(0.95)
+                self.text(s, x + Inches(0.25), y + Inches(0.82), tw, th, p.get("t", ""),
+                          self.fit(p.get("t", ""), tw, th, 16, 11), self.mu, spacing=1.15)
         else:  # bullets / stat (+ ixtiyoriy rasm)
             st = d.get("stat") or {}
             text_w = Inches(6.6) if img or (lay == "stat" and st.get("value")) else Inches(11.85)
@@ -600,8 +634,10 @@ class Deck:
                 self.glass(s, Inches(0.75), y, text_w, ih - Inches(0.18))
                 self.badge(s, Inches(1.0), y + (ih - Inches(0.18)) / 2 - Inches(0.27), Inches(0.54), str(i + 1))
                 big = len(items) <= 3
-                self.text(s, Inches(1.75), y + Inches(0.18 if big else 0.12), text_w - Inches(1.2), Inches(0.45), p.get("h", ""), 20 if big else 17, self.tx, True)
-                self.text(s, Inches(1.75), y + Inches(0.65 if big else 0.52), text_w - Inches(1.2), ih - Inches(0.8), p.get("t", ""), 16 if big else 14, self.mu, spacing=1.15)
+                self.text(s, Inches(1.75), y + Inches(0.14 if big else 0.1), text_w - Inches(1.2), Inches(0.45), p.get("h", ""), 20 if big else 17, self.tx, True)
+                tw, th = text_w - Inches(1.2), ih - Inches(0.18) - Inches(0.62 if big else 0.52) - Inches(0.04)
+                self.text(s, Inches(1.75), y + Inches(0.6 if big else 0.5), tw, th, p.get("t", ""),
+                          self.fit(p.get("t", ""), tw, th, 17 if big else 14, 12 if big else 11), self.mu, spacing=1.1)
             rx = Inches(0.75) + text_w + Inches(0.4)
             rw = Inches(12.6) - rx
             if img:
@@ -610,7 +646,8 @@ class Deck:
                 self.glass(s, rx, top, rw, Inches(4.55))
                 self.text(s, rx + Inches(0.4), top + Inches(0.35), rw - Inches(0.8), Inches(1.6), st["value"], 80, self.a1, True)
                 self.text(s, rx + Inches(0.4), top + Inches(2.05), rw - Inches(0.8), Inches(0.6), st.get("label", ""), 22, self.tx, True)
-                self.text(s, rx + Inches(0.4), top + Inches(2.75), rw - Inches(0.8), Inches(1.7), st.get("text", ""), 16, self.mu, spacing=1.2)
+                self.text(s, rx + Inches(0.4), top + Inches(2.75), rw - Inches(0.8), Inches(1.7), st.get("text", ""),
+                          self.fit(st.get("text", ""), rw - Inches(0.8), Inches(1.7), 16, 11, 1.2), self.mu, spacing=1.2)
         if d.get("notes"):
             s.notes_slide.notes_text_frame.text = d["notes"]
         self.footer(s)
@@ -623,7 +660,8 @@ class Deck:
             y = Inches(1.95) + i * ih
             self.glass(s, Inches(0.75), y, Inches(11.85), ih - Inches(0.2))
             self.badge(s, Inches(1.05), y + (ih - Inches(0.2)) / 2 - Inches(0.27), Inches(0.54), "✓", self.a2)
-            self.text(s, Inches(1.9), y, Inches(10.4), ih - Inches(0.2), p, 20, self.tx, anchor=MSO_ANCHOR.MIDDLE, spacing=1.15)
+            self.text(s, Inches(1.9), y, Inches(10.4), ih - Inches(0.2), p,
+                      self.fit(p, Inches(10.4), ih - Inches(0.3), 20, 13), self.tx, anchor=MSO_ANCHOR.MIDDLE, spacing=1.15)
         self.footer(s)
 
     def thanks_slide(self, d):
