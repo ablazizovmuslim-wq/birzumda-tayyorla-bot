@@ -63,7 +63,10 @@ BOT_USERNAME = os.getenv("BOT_USERNAME", "Birzumda_Tayyorla_bot")
 REF_BONUS = int(os.getenv("REF_BONUS", "5000"))       # taklif qilganga: do'sti birinchi to'lovni qilganda
 REF_WELCOME = int(os.getenv("REF_WELCOME", "5000"))   # taklif qilinganga: birinchi buyurtmaga chegirma
 BONUS_MAX_PCT = int(os.getenv("BONUS_MAX_PCT", "30"))  # bonus bilan buyurtmaning ko'pi bilan 30% to'lanadi
-TURTLE_ADDON = int(os.getenv("TURTLE_ADDON", "50000"))  # talabalar uchun 🐢 qo'shimcha narxi
+TURTLE_ADDON = int(os.getenv("TURTLE_ADDON", "50000"))
+SLIDE_LIMIT = {"start": 12, "pro": 20, "premium": 30}  # paket ichidagi slaydlar
+EXTRA_SLIDE = int(os.getenv("EXTRA_SLIDE", "1000"))  # chegaradan ortiq har bir slayd
+SLIDE_MAX = 40  # talabalar uchun 🐢 qo'shimcha narxi
 GROUP_RULES = [(5, 20), (3, 15)]   # guruh: 5+ ish −20%, 3+ ish −15%
 GROUP_BONUS = int(os.getenv("GROUP_BONUS", "5000"))   # 5+ ishli guruhni yig'ganga bonus
 LOYALTY_LEVELS = [(10, 10), (5, 5)]  # 10+ buyurtma −10% (Oltin), 5+ −5% (Kumush); har 5-buyurtma −50%
@@ -159,7 +162,7 @@ CATALOG = {
             "taqdimot": {"name": "Slayd (taqdimot)", "packages": {
                 "start": ("Start", 20000, "10–12 slayd, zamonaviy dizayn, 3 soat"),
                 "pro": ("Professional", 30000, "15–20 slayd, animatsiya, diagrammalar, 6 soat"),
-                "premium": ("Premium", 40000, "20–25 slayd, Morph, neon dizayn, nutq matni, 12 soat"),
+                "premium": ("Premium", 40000, "20–30 slayd, Morph, neon dizayn, nutq matni, 12 soat"),
             }},
             "mustaqil": {"name": "Mustaqil ish", "price": 25000, "desc": "Word formatda, chiroyli muqova bilan"},
             "kurs": {"name": "Kurs ishi", "price": 30000, "desc": "Reja, boblar, xulosa, adabiyotlar ro'yxati"},
@@ -1595,6 +1598,24 @@ async def got_deadline(c: CallbackQuery, state: FSMContext):
     await c.answer()
 
 
+def extra_slides(data) -> tuple:
+    """(ortiqcha slaydlar soni, paket chegarasi) — faqat slayd xizmatlari uchun."""
+    lim = SLIDE_LIMIT.get(data.get("pkg") or "")
+    if lim and data.get("aud") == "t" and data.get("pkg") == "start":
+        lim = 15  # ustozlar Start'i: 12–15 slayd
+    if not lim or SVC_GROUP.get(data.get("svc")) != "slides":
+        return 0, lim
+    v = dict((k, v) for k, v in (data.get("brief") or []) if isinstance(k, str)).get("slides", "")
+    mt = re.search(r"\d+", str(v))
+    n = min(int(mt.group()), SLIDE_MAX) if mt else 0
+    return max(0, n - lim), lim
+
+
+EXTRA_TX = {"uz": "🖼 Qo'shimcha slaydlar: {n} × {one} = +{sum} <i>(paketda {lim} tagacha)</i>",
+            "ru": "🖼 Доп. слайды: {n} × {one} = +{sum} <i>(в пакете до {lim})</i>",
+            "en": "🖼 Extra slides: {n} × {one} = +{sum} <i>(package includes up to {lim})</i>"}
+
+
 async def show_confirm(m: Message, state: FSMContext):
     data = await state.get_data()
     dl = data["deadline"]
@@ -1609,6 +1630,9 @@ async def show_confirm(m: Message, state: FSMContext):
         price += TURTLE_ADDON  # 🐢 talaba tanlagan qo'shimcha
     uid = data.get("uid") or m.chat.id
     lang = L(uid)
+    xn, xlim = extra_slides(data) if price else (0, None)
+    if xn:
+        price += xn * EXTRA_SLIDE
     promo = data.get("promo", "")
     p = get_promo(promo) if promo else None
     if promo and not p:  # muddati tugagan bo'lsa
@@ -1647,6 +1671,9 @@ async def show_confirm(m: Message, state: FSMContext):
     elif tk == "add":
         label += f"\n{ttr(lang, 'line_add', sum=money(TURTLE_ADDON, lang))}"
     lines = []
+    if xn:
+        lines.append((EXTRA_TX.get(lang) or EXTRA_TX["uz"]).format(n=xn, one=money(EXTRA_SLIDE, lang),
+                                                                  sum=money(xn * EXTRA_SLIDE, lang), lim=xlim))
     if qty > 1:
         lines.append(fx(lang, "grp_line", n=qty, unit=money(calc["unit"], lang)))
     if calc["discount"]:

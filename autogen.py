@@ -693,7 +693,7 @@ def slide_count(o) -> int:
     v = brief_dict(o).get("slides", "")
     m = re.search(r"\d+", v)
     if m:
-        return max(6, min(int(m.group()), 30))
+        return max(6, min(int(m.group()), 40))
     return {"start": 11, "pro": 16, "premium": 22}.get(o["package"] or "", 12)
 
 
