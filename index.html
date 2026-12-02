@@ -348,7 +348,12 @@ html.lite .slider img{transition:opacity .4s!important;transform:none!important}
     <p class="m" style="font-size:12px;margin-top:2px" data-i="tplHint">Tanlamasangiz — bot keyin so'raydi</p></div>
   <div id="turtleWrap" style="display:none;margin-top:10px"><div class="opt" id="turtleOpt" onclick="order.turtle=!order.turtle;hap();renderOrder()"><span id="turtleTxt"></span><span class="v" id="turtleV"></span></div></div>
   <label data-i="lTopic">Mavzu</label><input id="topic" maxlength="300" data-p="phTopic" placeholder="Masalan: Sun'iy intellekt ta'limda">
-  <label data-i="lDetails">Qo'shimcha talablar</label><textarea id="details" maxlength="1000" data-p="phDetails" placeholder="Fan, o'qituvchi, slayd soni, ism-familiya…"></textarea>
+  <label data-i="lFio">👤 Ism-familiya (F.I.Sh.)</label><input id="fFio" maxlength="120" data-p="phFio" placeholder="Masalan: Ashurova Sofiya">
+  <label data-i="lSubj">📚 Fan nomi</label><input id="fSubj" maxlength="120" data-p="phSubj" placeholder="Masalan: Biologiya">
+  <label data-i="lGroup">🏫 Guruh / sinf</label><input id="fGroup" maxlength="60" data-p="phGroup" placeholder="Masalan: 10-sinf yoki 101-guruh">
+  <label data-i="lTeacher">👩‍🏫 O'qituvchi F.I.Sh.</label><input id="fTeacher" maxlength="120" data-p="phTeacher" placeholder="Masalan: Karimov Alisher">
+  <label data-i="lSlides">🔢 Slayd / bet soni</label><input id="fSlides" type="number" inputmode="numeric" min="1" max="200" data-p="phSlides" placeholder="Masalan: 12">
+  <label data-i="lDetails">Qo'shimcha talablar</label><textarea id="details" maxlength="600" data-p="phDetails" placeholder="Rang, uslub va boshqa istaklar…"></textarea>
   <div style="display:flex;gap:10px;align-items:center;padding:10px 12px;margin-top:8px;border-radius:14px;background:linear-gradient(90deg,rgba(160,107,255,.16),rgba(255,95,200,.10));border:1px solid var(--line)"><span style="font-size:22px">📸</span><p class="m" style="font-size:12.5px;line-height:1.4" data-i="photoHint">Rasmlaringizni (galereyadan) buyurtmadan keyin botga yuborasiz — ishga qo'yib beramiz</p></div>
   <label data-h="lPromo">🎟 Promokod <span style="opacity:.6;font-weight:400">(ixtiyoriy)</span></label><input id="promo" maxlength="32" data-p="phPromo" placeholder="Masalan: YANGI20" style="text-transform:uppercase">
   <label data-i="lDeadline">Muddat</label><div class="opts" id="dlOpts"></div>
@@ -398,6 +403,11 @@ html.lite .slider img{transition:opacity .4s!important;transform:none!important}
 </nav>
 
 <script>
+function buildDetails() {
+  const v = id => (document.getElementById(id).value || '').trim();
+  const rows = [["F.I.Sh.", v('fFio')], ['Fan', v('fSubj')], ['Guruh/sinf', v('fGroup')], ["O'qituvchi", v('fTeacher')], ['Slayd/bet soni', v('fSlides')], ["Qo'shimcha", v('details')]];
+  return rows.filter(r => r[1]).map(r => r[0] + ': ' + r[1]).join('\n').slice(0, 1000);
+}
 const tg = window.Telegram ? Telegram.WebApp : null;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0B0812'); tg.setBackgroundColor('#0B0812'); } catch (e) {} }
 let hap = t => { try { tg && tg.HapticFeedback.impactOccurred(t || 'light'); } catch (e) {} };
@@ -409,7 +419,7 @@ const T = {
     samples: 'Namunalar', mS: 'Zamonaviy dizayn', mP: 'Animatsiya + diagramma', mX: "Neon nur, Morph o'tishlari, nutq matni, video",
     turtleT: "Toshbaqa o'qituvchi", turtleSay: 'Salom! Men slayd ichida gapirib, mavzuni sodda qilib tushuntiraman 🎙', sendSamples: '📎 PPTX namunalarni chatga yuborish',
     order: 'Buyurtma', lService: 'Xizmat', lPkg: 'Paket', lTopic: 'Mavzu', phTopic: "Masalan: Sun'iy intellekt ta'limda", lDetails: "Qo'shimcha talablar",
-    phDetails: "Fan, o'qituvchi, slayd soni, ism-familiya…", lPromo: '🎟 Promokod <span style="opacity:.6;font-weight:400">(ixtiyoriy)</span>', phPromo: 'Masalan: YANGI20',
+    phDetails: "Rang, uslub va boshqa istaklar…", lFio: '👤 Ism-familiya (F.I.Sh.)', phFio: 'Masalan: Ashurova Sofiya', lSubj: '📚 Fan nomi', phSubj: 'Masalan: Biologiya', lGroup: '🏫 Guruh / sinf', phGroup: '10-sinf yoki 101-guruh', lTeacher: "👩‍🏫 O'qituvchi F.I.Sh.", phTeacher: 'Masalan: Karimov Alisher', lSlides: '🔢 Slayd / bet soni', phSlides: 'Masalan: 12', lPromo: '🎟 Promokod <span style="opacity:.6;font-weight:400">(ixtiyoriy)</span>', phPromo: 'Masalan: YANGI20',
     lDeadline: 'Muddat', total: 'Jami', send: '✅ Buyurtmani yuborish', filesNote: "Fayllarni buyurtmadan so'ng chatga yuborasiz",
     nav_home: 'Asosiy', nav_prices: 'Narxlar', nav_samples: 'Namuna', nav_order: 'Buyurtma',
     cur: "so'm", neg: 'Kelishiladi', from: p => p + 'dan', pkgs: n => n + ' paketlari', pkgsBelow: 'Paketlar pastda', pick: 'Tanlash ›', picked: n => '✅ ' + n + ' tanlandi',
@@ -428,7 +438,7 @@ const T = {
     samples: 'Примеры', mS: 'Современный дизайн', mP: 'Анимация + диаграммы', mX: "Неон, Morph-переходы, текст речи, видео",
     turtleT: 'Черепаха-учитель', turtleSay: 'Привет! Я говорю прямо на слайдах и просто объясняю тему 🎙', sendSamples: '📎 Отправить PPTX-примеры в чат',
     order: 'Заказ', lService: 'Услуга', lPkg: 'Пакет', lTopic: 'Тема', phTopic: 'Например: Искусственный интеллект в образовании', lDetails: 'Доп. требования',
-    phDetails: 'Предмет, преподаватель, число слайдов, ФИО…', lPromo: '🎟 Промокод <span style="opacity:.6;font-weight:400">(необязательно)</span>', phPromo: 'Например: YANGI20',
+    phDetails: 'Цвет, стиль и другие пожелания…', lFio: '👤 ФИО', phFio: 'Например: Ашурова София', lSubj: '📚 Предмет', phSubj: 'Например: Биология', lGroup: '🏫 Группа / класс', phGroup: '10 класс или группа 101', lTeacher: '👩‍🏫 ФИО преподавателя', phTeacher: 'Например: Каримов Алишер', lSlides: '🔢 Кол-во слайдов / страниц', phSlides: 'Например: 12', lPromo: '🎟 Промокод <span style="opacity:.6;font-weight:400">(необязательно)</span>', phPromo: 'Например: YANGI20',
     lDeadline: 'Срок', total: 'Итого', send: '✅ Отправить заказ', filesNote: 'Файлы отправите в чат после заказа',
     nav_home: 'Главная', nav_prices: 'Цены', nav_samples: 'Примеры', nav_order: 'Заказ',
     cur: 'сум', neg: 'Договорная', from: p => 'от ' + p, pkgs: n => 'Пакеты: ' + n, pkgsBelow: 'Пакеты ниже', pick: 'Выбрать ›', picked: n => '✅ Выбрано: ' + n,
@@ -447,7 +457,7 @@ const T = {
     samples: 'Samples', mS: 'Modern design', mP: 'Animation + charts', mX: "Neon glow, Morph transitions, speech text, video",
     turtleT: 'Turtle teacher', turtleSay: 'Hi! I talk right on the slides and explain the topic simply 🎙', sendSamples: '📎 Send PPTX samples to the chat',
     order: 'Order', lService: 'Service', lPkg: 'Package', lTopic: 'Topic', phTopic: 'E.g. Artificial intelligence in education', lDetails: 'Extra requirements',
-    phDetails: 'Subject, teacher, number of slides, full name…', lPromo: '🎟 Promo code <span style="opacity:.6;font-weight:400">(optional)</span>', phPromo: 'E.g. YANGI20',
+    phDetails: 'Colour, style and other wishes…', lFio: '👤 Full name', phFio: 'E.g. Sofiya Ashurova', lSubj: '📚 Subject', phSubj: 'E.g. Biology', lGroup: '🏫 Group / grade', phGroup: 'Grade 10 or group 101', lTeacher: "👩‍🏫 Teacher's full name", phTeacher: 'E.g. Alisher Karimov', lSlides: '🔢 Number of slides / pages', phSlides: 'E.g. 12', lPromo: '🎟 Promo code <span style="opacity:.6;font-weight:400">(optional)</span>', phPromo: 'E.g. YANGI20',
     lDeadline: 'Deadline', total: 'Total', send: '✅ Send order', filesNote: "You'll send files in the chat after ordering",
     nav_home: 'Home', nav_prices: 'Prices', nav_samples: 'Samples', nav_order: 'Order',
     cur: 'UZS', neg: 'Negotiable', from: p => 'from ' + p, pkgs: n => n + ' packages', pkgsBelow: 'Packages below', pick: 'Choose ›', picked: n => '✅ ' + n + ' selected',
@@ -612,7 +622,7 @@ document.getElementById('sendBtn').onclick = () => {
   if (!s) return toast(t('chooseSvc'));
   if (s.packages && !order.pkg) return toast(t('choosePkg'));
   if (topic.length < 2) return toast(t('writeTopic'));
-  const data = { cmd: 'order', aud: order.aud, svc: order.svc, pkg: order.pkg, deadline: order.deadline, turtle: !!(order.turtle && turtleAvail()), tpl: tplKind() ? (order.tpl || 0) : 0, tpl_kind: tplKind(), topic, details: document.getElementById('details').value.trim(), promo: document.getElementById('promo').value.trim(), lang };
+  const data = { cmd: 'order', aud: order.aud, svc: order.svc, pkg: order.pkg, deadline: order.deadline, turtle: !!(order.turtle && turtleAvail()), tpl: tplKind() ? (order.tpl || 0) : 0, tpl_kind: tplKind(), topic, details: buildDetails(), promo: document.getElementById('promo').value.trim(), lang };
   if (!tg || !tg.sendData) return toast(t('openTg'));
   try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
   confetti(); setTimeout(() => tg.sendData(JSON.stringify(data)), 750);
