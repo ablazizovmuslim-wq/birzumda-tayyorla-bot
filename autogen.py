@@ -1034,3 +1034,120 @@ async def read_cheque(data: bytes, mime: str = "image/jpeg") -> dict:
         block = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(out.getvalue()).decode()}}
     raw = await claude(CHEQUE_SYSTEM, [block, {"type": "text", "text": CHEQUE_PROMPT}], max_tokens=1500, retries=1, schema=CHEQUE_SCHEMA)
     return parse_json(raw)
+
+
+# ------------------------------------------------------------------ 👀 bepul namuna: 1-slayd (titul) rasmi
+def cover_preview(o, lang: str = "uz") -> bytes:
+    """Mijozning o'z mavzusi va ismi bilan titul slaydi — JPEG, 'NAMUNA' suv belgisi bilan. API sarflanmaydi."""
+    from PIL import Image, ImageDraw, ImageFont
+    W, H = 1600, 900
+    k = W / 13.333  # piksel / dyuym
+    pt = H / 7.5 / 72  # piksel / punkt
+    tn = theme_no(o, "style") or DEFAULT_THEME
+    (_, bg, a1, a2, tx, mu, card, card_a, border, light, _f) = THEMES.get(tn, THEMES[DEFAULT_THEME])
+    rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    bgp = BASE / f"bg_t{tn}.jpg"
+    img = Image.open(bgp).convert("RGB").resize((W, H)) if bgp.exists() else Image.new("RGB", (W, H), rgb(bg))
+    img = img.convert("RGBA")
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    fd = BASE / "fonts"
+
+    def F(size, bold=False):
+        try:
+            return ImageFont.truetype(str(fd / ("LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf")), int(size))
+        except Exception:
+            return ImageFont.load_default()
+
+    def wrap(txt, font, width, max_lines):
+        words, lines, cur = str(txt).split(), [], ""
+        for w in words:
+            t = (cur + " " + w).strip()
+            if d.textlength(t, font=font) <= width or not cur:
+                cur = t
+            else:
+                lines.append(cur); cur = w
+        if cur:
+            lines.append(cur)
+        if len(lines) > max_lines:
+            lines = lines[:max_lines]
+            lines[-1] = lines[-1].rstrip(".,;:") + "…"
+        return lines
+
+    bd = brief_dict(o)
+    x0 = int(0.8 * k)
+    # kicker chip
+    kick = {"uz": "TAQDIMOT", "ru": "ПРЕЗЕНТАЦИЯ", "en": "PRESENTATION"}.get(lang, "TAQDIMOT")
+    fk = F(13 * pt, True)
+    cw = d.textlength(kick, font=fk) + 44
+    y = int(1.35 * k)
+    d.rounded_rectangle((x0, y, x0 + cw, y + 44), 22, fill=rgb(a1) + (40,), outline=rgb(a1) + (200,), width=2)
+    d.text((x0 + 22, y + 22), kick, font=fk, fill=rgb(a1), anchor="lm")
+    # sarlavha
+    title = o["topic"] or ""
+    size = 50 if len(title) <= 26 else 42 if len(title) <= 40 else 34
+    ft = F(size * pt, True)
+    ty = int(2.0 * k)
+    for ln in wrap(title, ft, 7.0 * k, 4):
+        d.text((x0, ty), ln, font=ft, fill=rgb(a1 if not light else tx))
+        ty += int(size * pt * 1.08)
+    sub = bd.get("subject") or ""
+    if sub:
+        fs = F(17 * pt)
+        for ln in wrap(sub, fs, 6.6 * k, 2):
+            d.text((x0, ty + 26), ln, font=fs, fill=rgb(mu)); ty += int(17 * pt * 1.25)
+    # muallif
+    who = (bd.get("title") or bd.get("who") or "").strip()
+    if who:
+        parts = [p.strip() for p in re.split(r"[,;\n]", who) if p.strip()]
+        ay = int(5.45 * k)
+        r = int(0.62 * k)
+        d.ellipse((x0, ay, x0 + r, ay + r), fill=rgb(a1) + (255,))
+        d.text((x0 + r // 2, ay + r // 2), (parts[0][:1] or "•").upper(), font=F(20 * pt, True), fill=(255, 255, 255), anchor="mm")
+        d.text((x0 + int(0.8 * k), ay + 2), parts[0][:40], font=F(16 * pt, True), fill=rgb(tx))
+        if len(parts) > 1:
+            d.text((x0 + int(0.8 * k), ay + int(0.38 * k)), " · ".join(parts[1:4])[:70], font=F(12 * pt), fill=rgb(mu))
+    # o'ngda reja kartasi (mijoz reja yozgan bo'lsa)
+    plan_raw = bd.get("plan") or ""
+    plan = [re.sub(r"^\s*\d+[.)]\s*", "", p).strip() for p in re.split(r"[\n;]|(?<=\D)\s(?=\d+[.)]\s)", plan_raw) if p.strip()]
+    plan = [p for p in plan if len(p) > 2 and not re.search(r"o'zingiz|составьте|you make", p, re.I)][:5]
+    if plan:
+        cx, cy, cwd = int(8.35 * k), int(1.25 * k), int(4.2 * k)
+        ch = int((0.95 + 0.72 * len(plan)) * k)
+        d.rounded_rectangle((cx, cy, cx + cwd, cy + ch), 26, fill=rgb(card) + (int(card_a * 2.0) if card_a < 120 else 200,),
+                            outline=rgb(border) + (160,), width=2)
+        d.text((cx + int(0.35 * k), cy + int(0.3 * k)), {"uz": "REJA", "ru": "ПЛАН", "en": "OUTLINE"}.get(lang, "REJA"),
+               font=F(12 * pt, True), fill=rgb(a1))
+        for i, item in enumerate(plan):
+            yy = cy + int((0.8 + 0.72 * i) * k)
+            b = int(0.46 * k)
+            d.rounded_rectangle((cx + int(0.35 * k), yy, cx + int(0.35 * k) + b, yy + b), 12, fill=rgb(a1))
+            d.text((cx + int(0.35 * k) + b // 2, yy + b // 2), str(i + 1), font=F(13 * pt, True), fill=(255, 255, 255), anchor="mm")
+            ln = wrap(item, F(13 * pt), cwd - 1.3 * k, 1)
+            d.text((cx + int(1.0 * k), yy + b // 2), ln[0] if ln else "", font=F(13 * pt), fill=rgb(tx), anchor="lm")
+    # pastki chiziq
+    fy = int(6.85 * k)
+    d.text((x0, fy), "01", font=F(11 * pt, True), fill=rgb(mu))
+    lx0, lx1, ly = int(1.35 * k), int(11.25 * k), int(6.97 * k) + 8
+    for i in range(lx1 - lx0):
+        t = i / (lx1 - lx0)
+        c = tuple(int(rgb(a1)[j] * (1 - t) + rgb(a2)[j] * t) for j in range(3))
+        d.line((lx0 + i, ly, lx0 + i, ly + 4), fill=c + (255,))
+    d.text((int(12.75 * k), fy), str(datetime.now().year), font=F(11 * pt, True), fill=rgb(mu), anchor="ra")
+    img = Image.alpha_composite(img, ov)
+    # suv belgisi
+    wm = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(wm)
+    fw = F(34, True)
+    text = "NAMUNA · BIRZUMDA      "
+    tw = wd.textlength(text, font=fw)
+    col = (0, 0, 0, 30) if light else (255, 255, 255, 34)
+    for yy in range(0, H * 2, 190):
+        xx = -((yy // 190) % 2) * tw / 2
+        while xx < W * 2:
+            wd.text((xx, yy), text, font=fw, fill=col); xx += tw
+    wm = wm.rotate(24, resample=Image.BICUBIC).crop((W // 2, H // 2, W // 2 + W, H // 2 + H))
+    img = Image.alpha_composite(img, wm).convert("RGB")
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88)
+    return out.getvalue()

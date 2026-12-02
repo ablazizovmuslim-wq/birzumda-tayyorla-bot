@@ -1617,6 +1617,27 @@ EXTRA_TX = {"uz": "🖼 Qo'shimcha slaydlar: {n} × {one} = +{sum} <i>(paketda {
             "en": "🖼 Extra slides: {n} × {one} = +{sum} <i>(package includes up to {lim})</i>"}
 
 
+PREVIEW_TX = {
+    "uz": "👀 <b>Bepul namuna — taqdimotingizning 1-slaydi</b>\nMavzu va ismingiz bilan, tanlagan dizayningizda.\n"
+          "To'lovdan keyin to'liq taqdimot shu uslubda tayyorlanadi ✅",
+    "ru": "👀 <b>Бесплатный образец — 1-й слайд вашей презентации</b>\nС вашей темой и именем, в выбранном дизайне.\n"
+          "После оплаты вся презентация будет в этом стиле ✅",
+    "en": "👀 <b>Free sample — slide 1 of your presentation</b>\nWith your topic and name, in the design you chose.\n"
+          "After payment the full deck is made in this style ✅"}
+
+
+async def send_cover_preview(bot: Bot, o, lang: str):
+    """Slayd buyurtmasi uchun to'lovdan oldin 1 ta bepul namuna slayd (titul) yuboradi."""
+    if SVC_GROUP.get(o["service"]) != "slides" or o["status"] != "new":
+        return
+    try:
+        img = await asyncio.to_thread(AG.cover_preview, o, AG.work_lang(o, lang))
+        await bot.send_photo(o["user_id"], BufferedInputFile(img, f"namuna_{o['id']}.jpg"),
+                             caption=PREVIEW_TX.get(lang) or PREVIEW_TX["uz"])
+    except Exception as e:
+        logging.warning("Namuna slayd yuborilmadi #%s: %s", o["id"], e)
+
+
 async def show_confirm(m: Message, state: FSMContext):
     data = await state.get_data()
     dl = data["deadline"]
@@ -1908,6 +1929,8 @@ async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
         await c.message.answer(payment_text(oid, data["price"], lang), reply_markup=MAIN_KBS[lang])
         await send_trust(c.bot, c.from_user.id, lang)
     o = get_order(oid)
+    if not quote and o["price"]:
+        await send_cover_preview(bot, o, lang)
     head = "🆕 Yangi so'rov — NARX BELGILANG" if quote else "🆕 Yangi buyurtma (to'lov kutilmoqda)"
     head += f"\n🌐 Mijoz tili: {LANGS[lang]}"
     await notify_admins(bot, head + "\n\n" + order_text(o, True), admin_kb(oid, o["status"]))
@@ -2594,6 +2617,25 @@ async def blocked_list(m: Message):
     if len(rows) > 40:
         txt += f"\n… yana {len(rows) - 40} ta"
     await m.answer(txt[:4000], disable_web_page_preview=True)
+
+
+@router.message(Command("namuna"))
+async def namuna_cmd(m: Message, bot: Bot, command: CommandObject = None):
+    """/namuna — to'lov kutayotgan barcha slayd buyurtmalariga 1 slayd namuna; /namuna 12 — faqat #12 ga."""
+    if not is_admin(m.from_user.id):
+        return
+    arg = ((command.args if command else "") or "").strip().lstrip("#")
+    with db() as con:
+        rows = (con.execute("SELECT * FROM orders WHERE id=?", (int(arg),)).fetchall() if arg.isdigit() else
+                con.execute("SELECT * FROM orders WHERE status='new' AND price>0").fetchall())
+    rows = [o for o in rows if SVC_GROUP.get(o["service"]) == "slides" and o["status"] == "new"]
+    if not rows:
+        await m.answer("👀 To'lov kutayotgan slayd buyurtmasi yo'q.")
+        return
+    for o in rows:
+        await send_cover_preview(bot, o, L(o["user_id"]))
+        await asyncio.sleep(0.3)
+    await m.answer(f"👀 Namuna slayd yuborildi: {', '.join('#' + str(o['id']) for o in rows)}")
 
 
 @router.message(Command("blok", "blocked"))
@@ -3924,6 +3966,7 @@ async def check_reminders(bot: Bot):
                 con.execute("UPDATE orders SET remind_pay=1 WHERE id=?", (o["id"],))
             try:
                 await bot.send_message(o["user_id"], fx(L(o["user_id"]), "pay_remind", oid=o["id"]))
+                await send_cover_preview(bot, o, L(o["user_id"]))
             except Exception as e:
                 logging.info("To'lov eslatmasi yuborilmadi: %s", e)
     for o in working:
@@ -4746,6 +4789,8 @@ def register_site_orders(app: web.Application, bot: Bot, read_token):
             msg = SITE_TX["quote"][lang].format(oid=oid) if calc["quote"] else \
                 SITE_TX["got"][lang].format(oid=oid, pay=payment_text(oid, data["price"], lang))
             await bot.send_message(uid, msg)
+            if not calc["quote"] and o["price"]:
+                await send_cover_preview(bot, o, lang)
         except Exception as e:
             logging.info("Mijozga sayt xabari yuborilmadi: %s", e)
         return web.json_response({"oid": oid, "quote": calc["quote"], "price": data["price"], "full_price": data["full_price"],
