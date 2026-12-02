@@ -1905,6 +1905,7 @@ async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
         await state.set_state(Order.cheque)
         await state.update_data(order_id=oid)
         await c.message.answer(payment_text(oid, data["price"], lang), reply_markup=MAIN_KBS[lang])
+        await send_trust(c.bot, c.from_user.id, lang)
     o = get_order(oid)
     head = "🆕 Yangi so'rov — NARX BELGILANG" if quote else "🆕 Yangi buyurtma (to'lov kutilmoqda)"
     head += f"\n🌐 Mijoz tili: {LANGS[lang]}"
@@ -1950,6 +1951,30 @@ async def send_order_files(bot: Bot, oid: int, files: list):
 
 def payment_text(oid: int, price: int, lang: str = DEFAULT_LANG) -> str:
     return tr(lang, "payment", oid=oid, card=CARD_NUMBER, owner=CARD_OWNER, sum=money(price, lang))
+
+
+TRUST_TX = {
+    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — kanalimizda 👇",
+           "⭐ Bajarilgan ishlar va otzivlar"),
+    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашем канале 👇",
+           "⭐ Готовые работы и отзывы"),
+    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our channel 👇",
+           "⭐ Finished works & reviews"),
+}
+
+
+async def send_trust(bot: Bot, chat_id: int, lang: str):
+    """To'lov xabaridan keyin: kanal (bajarilgan ishlar + otzivlar) havolasi — ishonch uchun."""
+    url = channel_url()
+    if not url:
+        return
+    txt, btn = TRUST_TX.get(lang) or TRUST_TX["uz"]
+    try:
+        await bot.send_message(chat_id, txt, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text=btn, url=url, style="success")]]),
+            link_preview_options=LinkPreviewOptions(is_disabled=True))
+    except Exception as e:
+        logging.warning("Ishonch xabari yuborilmadi: %s", e)
 
 
 async def accept_cheque(m: Message, bot: Bot, oid: int):
@@ -3066,6 +3091,7 @@ async def preview_done(m: Message, state: FSMContext, bot: Bot):
     lang = L(o["user_id"])
     if o["status"] == "new":
         await bot.send_message(o["user_id"], fx(lang, "prev_ok") + "\n\n" + payment_text(oid, o["price"], lang))
+        await send_trust(bot, o["user_id"], lang)
     await m.answer(f"#{oid} — namuna mijozga yuborildi ✅")
 
 
@@ -4182,6 +4208,7 @@ async def admin_price(m: Message, state: FSMContext, bot: Bot):
     o = get_order(oid)
     ul = L(o["user_id"])
     await bot.send_message(o["user_id"], tr(ul, "price_set", oid=oid) + payment_text(oid, price, ul))
+    await send_trust(bot, o["user_id"], ul)
     await m.answer(f"#{oid} — narx {money(price)} mijozga yuborildi ✅")
 
 
