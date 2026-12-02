@@ -282,7 +282,7 @@ def init_db():
         # eski bazaga yangi ustunlar (bir marta qo'shiladi)
         for table, col, decl in [
             ("users", "referred_by", "INTEGER"), ("users", "bonus", "INTEGER DEFAULT 0"),
-            ("users", "ref_rewarded", "INTEGER DEFAULT 0"), ("users", "welcome_used", "INTEGER DEFAULT 0"), ("users", "lang", "TEXT"),
+            ("users", "ref_rewarded", "INTEGER DEFAULT 0"), ("users", "welcome_used", "INTEGER DEFAULT 0"), ("users", "lang", "TEXT"), ("users", "blocked_at", "TEXT"),
             ("orders", "full_price", "INTEGER DEFAULT 0"), ("orders", "discount", "INTEGER DEFAULT 0"),
             ("orders", "promo", "TEXT DEFAULT ''"), ("orders", "bonus_used", "INTEGER DEFAULT 0"),
             ("orders", "welcome", "INTEGER DEFAULT 0"), ("orders", "brief", "TEXT DEFAULT '[]'"), ("orders", "turtle", "INTEGER DEFAULT 0"),
@@ -337,7 +337,8 @@ def all_user_ids():
 
 def mark_blocked(uid: int):
     with db() as con:
-        con.execute("UPDATE users SET blocked=1 WHERE user_id=?", (uid,))
+        con.execute("UPDATE users SET blocked=1, blocked_at=? WHERE user_id=? AND blocked=0",
+                    (datetime.now().strftime("%Y-%m-%d %H:%M"), uid))
 
 
 def user_stats():
@@ -2554,6 +2555,53 @@ async def promo_users(m: Message, code: str):
                    reply_markup=InlineKeyboardMarkup(inline_keyboard=btns) if btns else None)
 
 
+def _tz(ts):
+    """Server vaqti (UTC) → Toshkent, 'dd.mm HH:MM'."""
+    d = parse_dt(ts) if ts else None
+    return (d + timedelta(hours=TZ_OFFSET)).strftime("%d.%m %H:%M") if d else "—"
+
+
+async def blocked_list(m: Message):
+    with db() as con:
+        rows = con.execute(
+            "SELECT u.user_id, u.username, u.full_name, u.joined_at, u.last_seen, u.blocked_at, "
+            "(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id) AS n, "
+            "(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id AND o.status IN ('work','done')) AS paid "
+            "FROM users u WHERE u.blocked=1 ORDER BY COALESCE(u.blocked_at, u.last_seen) DESC").fetchall()
+        total = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    if not rows:
+        await m.answer("🚫 Hozircha hech kim bloklamagan 👍")
+        return
+    ordered = sum(1 for r in rows if r["n"])
+    paid = sum(1 for r in rows if r["paid"])
+    quick = 0  # kirib, 1 soat ichida chiqib ketganlar
+    for r in rows:
+        j, ls = parse_dt(r["joined_at"]), parse_dt(r["last_seen"])
+        if j and ls and (ls - j) <= timedelta(hours=1):
+            quick += 1
+    lines = []
+    for r in rows[:40]:
+        nm = html.escape((r["full_name"] or "Mijoz")[:24])
+        un = f" @{html.escape(r['username'])}" if r["username"] else ""
+        ordr = f" · 📦 {r['n']} ta" + (f" (✅ {r['paid']})" if r["paid"] else "") if r["n"] else " · buyurtmasiz"
+        lines.append(f'• <a href="tg://user?id={r["user_id"]}">{nm}</a>{un}{ordr}\n'
+                     f"   kirdi {_tz(r['joined_at'])} · oxirgi {_tz(r['last_seen'])}"
+                     + (f" · 🚫 {_tz(r['blocked_at'])}" if r["blocked_at"] else ""))
+    txt = (f"🚫 <b>Bloklaganlar: {len(rows)}</b> / {total} ({len(rows) * 100 // max(total, 1)}%)\n"
+           f"📦 Buyurtma berganlar: <b>{ordered}</b> · ✅ to'laganlar: <b>{paid}</b>\n"
+           f"⚡ Kirib 1 soatda chiqib ketganlar: <b>{quick}</b>\n"
+           "<i>Blok faqat xabar yuborilganda aniqlanadi (rassilka / eslatma).</i>\n\n" + "\n".join(lines))
+    if len(rows) > 40:
+        txt += f"\n… yana {len(rows) - 40} ta"
+    await m.answer(txt[:4000], disable_web_page_preview=True)
+
+
+@router.message(Command("blok", "blocked"))
+async def blocked_cmd(m: Message):
+    if is_admin(m.from_user.id):
+        await blocked_list(m)
+
+
 @router.message(Command("promos"))
 async def promo_list(m: Message, command: CommandObject = None):
     if not is_admin(m.from_user.id):
@@ -4044,7 +4092,7 @@ def panel_kb():
         [("🤖 Avto / API", "ap:auto", None, "bot"), ("💎 Obunalar", "ap:subs", None, "sub")],
         [("⭐ Sharhlar", "ap:reviews", None, "rating"), ("🎟 Promokodlar", "ap:promos", None, "promo")],
         [("🛍 Do'kon", "ap:shop", None, "shop"), ("🎬 Reklama", "ap:ad", None, "ad")],
-        [("📋 Barcha buyruqlar", "ap:help", None, "list")],
+        [("🚫 Bloklaganlar", "ap:blok", "danger", "block"), ("📋 Barcha buyruqlar", "ap:help", None, "list")],
         [("😀 Premium emoji", "ap:emoji", None, "star")],
         [("🔄 Yangilash", "ap:home", None, "refresh")],
     ])
@@ -4089,6 +4137,8 @@ async def admin_panel_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
         await reviews_cmd(am)
     elif act == "promos":
         await promo_list(am)
+    elif act == "blok":
+        await blocked_list(am)
     elif act == "emoji":
         await emoji_help(am)
     elif act == "shop":
