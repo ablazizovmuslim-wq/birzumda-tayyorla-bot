@@ -282,7 +282,7 @@ def init_db():
         # eski bazaga yangi ustunlar (bir marta qo'shiladi)
         for table, col, decl in [
             ("users", "referred_by", "INTEGER"), ("users", "bonus", "INTEGER DEFAULT 0"),
-            ("users", "ref_rewarded", "INTEGER DEFAULT 0"), ("users", "welcome_used", "INTEGER DEFAULT 0"), ("users", "lang", "TEXT"), ("users", "blocked_at", "TEXT"),
+            ("users", "ref_rewarded", "INTEGER DEFAULT 0"), ("users", "welcome_used", "INTEGER DEFAULT 0"), ("users", "lang", "TEXT"), ("users", "blocked_at", "TEXT"), ("users", "ref_goal", "INTEGER DEFAULT 0"),
             ("orders", "full_price", "INTEGER DEFAULT 0"), ("orders", "discount", "INTEGER DEFAULT 0"),
             ("orders", "promo", "TEXT DEFAULT ''"), ("orders", "bonus_used", "INTEGER DEFAULT 0"),
             ("orders", "welcome", "INTEGER DEFAULT 0"), ("orders", "brief", "TEXT DEFAULT '[]'"), ("orders", "turtle", "INTEGER DEFAULT 0"),
@@ -942,6 +942,7 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
                                            sum=money(REF_BONUS, L(ref))))
         except Exception as e:
             logging.info("Referal xabari yuborilmadi: %s", e)
+        await check_ref_goals(bot, ref)
     if not get_lang(uid):  # birinchi marta — avval til tanlanadi
         await state.update_data(ref_new=referred)
         await m.answer(tr(DEFAULT_LANG, "pick_lang"), reply_markup=lang_kb())
@@ -2216,7 +2217,7 @@ async def bonus_menu(m: Message):
     left = 4 - (n % 5)
     loy = fx(lang, "loy_menu", lvl=fx(lang, "lvl")[loyalty_level(n)], n=n,
              next=fx(lang, "loy_now") if left == 0 else fx(lang, "loy_next", k=left)) + "<i>" + fx(lang, "loy_rules") + "</i>"
-    txt = txt + "\n\n" + loy
+    txt = txt + "\n\n" + ref_goals_text(uid, lang if lang in REF_GOAL_TX["menu"] else "uz") + "\n\n" + loy
     await m.answer(txt, reply_markup=kb, link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
@@ -2724,6 +2725,54 @@ async def addbonus_cmd(m: Message, command: CommandObject, bot: Bot):
 # ------------------------------------------------------------------ 🎁 bepul ishlar (Start / Professional / Premium)
 TIER_RANK = {"start": 0, "pro": 1, "premium": 2}
 TIER_NAME = {"start": "Start", "pro": "Professional", "premium": "Premium"}
+REF_GOALS = [(5, "start"), (10, "pro"), (15, "premium")]  # nechta do'st → qaysi bepul taqdimot
+REF_GOAL_TX = {
+    "won": {"uz": "🏆 <b>Tabriklaymiz! Siz {n} ta do'stingizni taklif qildingiz.</b>\n🎁 Sovg'a: <b>1 ta bepul {tier} taqdimot</b>!\n"
+                  "Buyurtma berganingizda to'lov so'ralmaydi — ish avtomatik tayyorlanadi ⚡",
+            "ru": "🏆 <b>Поздравляем! Вы пригласили {n} друзей.</b>\n🎁 Подарок: <b>1 бесплатная презентация {tier}</b>!\n"
+                  "При заказе оплата не нужна — работа будет готова автоматически ⚡",
+            "en": "🏆 <b>Congrats! You invited {n} friends.</b>\n🎁 Gift: <b>1 free {tier} presentation</b>!\n"
+                  "No payment needed when you order — it's made automatically ⚡"},
+    "menu": {"uz": "🏆 <b>Do'st taklif qiling — bepul taqdimot oling:</b>\n{rows}",
+             "ru": "🏆 <b>Приглашайте друзей — получайте презентацию бесплатно:</b>\n{rows}",
+             "en": "🏆 <b>Invite friends — get a free presentation:</b>\n{rows}"},
+    "row": {"uz": "{mark} {n} ta do'st → {tier} taqdimot", "ru": "{mark} {n} друзей → презентация {tier}",
+            "en": "{mark} {n} friends → {tier} presentation"},
+    "next": {"uz": "Keyingi sovg'agacha yana <b>{k}</b> ta do'st 👇", "ru": "До следующего подарка ещё <b>{k}</b> 👇",
+             "en": "<b>{k}</b> more to the next gift 👇"},
+}
+
+
+async def check_ref_goals(bot: Bot, ref: int):
+    """Taklif qilinganlar soni 5/10/15 ga yetganda — bepul Start/Pro/Premium taqdimot (har biri bir marta)."""
+    u = get_user(ref)
+    if not u:
+        return
+    invited, _ = ref_stats(ref)
+    done = u["ref_goal"] or 0
+    for n, tier in REF_GOALS:
+        if done < n <= invited:
+            with db() as con:
+                if not con.execute("UPDATE users SET ref_goal=? WHERE user_id=? AND COALESCE(ref_goal,0)<?",
+                                   (n, ref, n)).rowcount:
+                    continue
+            add_credits(ref, tier, 1)
+            lang = L(ref)
+            try:
+                await bot.send_message(ref, REF_GOAL_TX["won"][lang].format(n=n, tier=TIER_NAME[tier]))
+            except Exception as e:
+                logging.info("Referal sovg'a xabari yuborilmadi: %s", e)
+            await notify_admins(bot, f"🏆 Referal sovg'a: {html.escape(u['full_name'] or str(ref))} (<code>{ref}</code>) — "
+                                     f"{invited} ta do'st → bepul {TIER_NAME[tier]}")
+
+
+def ref_goals_text(uid: int, lang: str) -> str:
+    invited, _ = ref_stats(uid)
+    rows = "\n".join(REF_GOAL_TX["row"][lang].format(mark="✅" if invited >= n else "▫️", n=n, tier=TIER_NAME[t])
+                     for n, t in REF_GOALS)
+    nxt = next((n for n, _ in REF_GOALS if n > invited), None)
+    return REF_GOAL_TX["menu"][lang].format(rows=rows) + (
+        "\n" + REF_GOAL_TX["next"][lang].format(k=nxt - invited) if nxt else "")
 CR_TX = {
     "admin": {"uz": "👑 Admin — bepul, limitsiz", "ru": "👑 Админ — бесплатно, без лимита", "en": "👑 Admin — free, unlimited"},
     "covered": {"uz": "🎁 Bepul ish ({tier}): <b>0 so'm</b> (keyin qoladi: {left} ta)",
