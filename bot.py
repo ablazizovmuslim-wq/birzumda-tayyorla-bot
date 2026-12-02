@@ -1963,16 +1963,80 @@ TRUST_TX = {
 }
 
 
+RVL_TX = {
+    "btn": {"uz": "💬 Mijozlar fikrlari", "ru": "💬 Отзывы клиентов", "en": "💬 Client reviews"},
+    "none": {"uz": "Hozircha otzivlar yo'q — birinchi bo'lib siz qoldiring! 😊", "ru": "Пока отзывов нет — оставьте первый! 😊",
+             "en": "No reviews yet — be the first! 😊"},
+    "head": {"uz": "💬 <b>Mijozlar fikri</b> · {i}/{n}", "ru": "💬 <b>Отзывы клиентов</b> · {i}/{n}", "en": "💬 <b>Client reviews</b> · {i}/{n}"},
+}
+
+
+def public_reviews():
+    """Kanalga/ko'rsatishga yaroqli otzivlar: 4–5 yulduz, matn bor, mijoz rozi."""
+    with db() as con:
+        return con.execute("SELECT r.order_id, r.stars, r.text FROM reviews r JOIN orders o ON o.id=r.order_id "
+                           "WHERE r.stars>=4 AND r.consent=1 AND COALESCE(r.text,'')<>'' "
+                           "ORDER BY r.created_at DESC LIMIT 100").fetchall()
+
+
+def review_card(i: int, lang: str):
+    rows = public_reviews()
+    if not rows:
+        return RVL_TX["none"].get(lang) or RVL_TX["none"]["uz"], None
+    n = len(rows)
+    i %= n
+    r = rows[i]
+    o = get_order(r["order_id"])
+    name = ((o["full_name"] or "").split() or ["Mijoz"])[0] if o else "Mijoz"
+    svc = html.escape(service_label(o).replace("Do'kon: ", "")) if o else ""
+    price = f" · {money(o['price'], lang)}" if o and o["price"] else ""
+    txt = ((RVL_TX["head"].get(lang) or RVL_TX["head"]["uz"]).format(i=i + 1, n=n)
+           + f"\n\n{'⭐' * r['stars']}\n«{html.escape(r['text'])}»\n\n— <b>{html.escape(name)}</b>\n📦 {svc}{price}")
+    nav = [InlineKeyboardButton(text="◀️", callback_data=f"rvl:{i - 1}"),
+           InlineKeyboardButton(text=f"{i + 1}/{n}", callback_data="rvl:noop"),
+           InlineKeyboardButton(text="▶️", callback_data=f"rvl:{i + 1}")]
+    return txt, InlineKeyboardMarkup(inline_keyboard=[nav] if n > 1 else [])
+
+
+@router.message(Command("otzivlar", "otziv", "reviews_all"))
+async def reviews_list_cmd(m: Message):
+    lang = L(m.from_user.id)
+    txt, kb = review_card(0, lang)
+    await m.answer(txt, reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("rvl:"))
+async def reviews_list_nav(c: CallbackQuery):
+    arg = c.data.split(":")[1]
+    await c.answer()
+    if arg == "noop":
+        return
+    lang = L(c.from_user.id)
+    txt, kb = review_card(0 if arg == "open" else int(arg), lang)
+    if arg == "open":
+        await c.message.answer(txt, reply_markup=kb)
+        return
+    try:
+        await c.message.edit_text(txt, reply_markup=kb)
+    except Exception:
+        pass
+
+
 async def send_trust(bot: Bot, chat_id: int, lang: str):
-    """To'lov xabaridan keyin: kanal (bajarilgan ishlar + otzivlar) havolasi — ishonch uchun."""
+    """To'lov xabaridan keyin: otzivlar (bot ichida, bittalab) + kanal havolasi — ishonch uchun."""
     url = channel_url()
-    if not url:
+    has_rv = bool(public_reviews())
+    if not url and not has_rv:
         return
     txt, btn = TRUST_TX.get(lang) or TRUST_TX["uz"]
+    rows = []
+    if has_rv:
+        rows.append([InlineKeyboardButton(text=RVL_TX["btn"].get(lang) or RVL_TX["btn"]["uz"], callback_data="rvl:open", style="primary")])
+    if url:
+        rows.append([InlineKeyboardButton(text=btn, url=url, style="success")])
     try:
-        await bot.send_message(chat_id, txt, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text=btn, url=url, style="success")]]),
-            link_preview_options=LinkPreviewOptions(is_disabled=True))
+        await bot.send_message(chat_id, txt, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+                               link_preview_options=LinkPreviewOptions(is_disabled=True))
     except Exception as e:
         logging.warning("Ishonch xabari yuborilmadi: %s", e)
 
@@ -2088,6 +2152,7 @@ async def info_cmd(m: Message):
              pct=BONUS_MAX_PCT, channel=channel_name(), contact=CONTACT, yukla=OTHER_BOTS,
              turtle=money(TURTLE_ADDON, lang))
     rows = [[(CX["faq_btn"][lang], "help:faq", "primary"), (CX["sup_btn"][lang], "help:sup", "success")]]
+    rows.append([(RVL_TX["btn"].get(lang) or RVL_TX["btn"]["uz"], "rvl:open", "primary")])
     url = channel_url()
     kb = ikb(rows)
     if url:
@@ -2836,7 +2901,7 @@ async def publish_review(c: CallbackQuery, bot: Bot, oid: int):
         return
     name = (o["full_name"] or "").split()[0] if o["full_name"] else "Mijoz"
     text = (f"{'⭐' * rv['stars']}\n\n«{html.escape(rv['text'])}»\n\n— <b>{html.escape(name)}</b>, "
-            f"{html.escape(service_label(o).replace("Do'kon: ", ''))}\n\n💜 Birzumda Tayyorla")
+            f"{html.escape(service_label(o).replace("Do'kon: ", ''))}\n\n#otziv · 💜 Birzumda Tayyorla")
     try:
         await bot.send_message(channel_chat(), text, reply_markup=order_button())
     except Exception as e:
