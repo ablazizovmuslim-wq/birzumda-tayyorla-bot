@@ -402,6 +402,18 @@ def add_bonus(uid: int, amount: int):
         con.execute("UPDATE users SET bonus=MAX(0, COALESCE(bonus,0)+?) WHERE user_id=?", (amount, uid))
 
 
+START_BONUS_TX = {
+    "uz": "🎁 <b>Xush kelibsiz!</b> Hisobingizga <b>{sum}</b> start bonusi qo'shildi.\nBuyurtma berishda «Bonus bilan to'lash»ni tanlang (buyurtmaning {pct}% gacha).",
+    "ru": "🎁 <b>Добро пожаловать!</b> На ваш счёт начислен стартовый бонус <b>{sum}</b>.\nПри заказе выберите «Оплатить бонусом» (до {pct}% заказа).",
+    "en": "🎁 <b>Welcome!</b> A <b>{sum}</b> start bonus was added to your balance.\nChoose «Pay with bonus» when ordering (up to {pct}% of the order).",
+}
+
+
+def start_bonus_sum() -> int:
+    v = get_setting("start_bonus")
+    return int(v) if v and v.isdigit() else int(os.getenv("START_BONUS", "2000"))
+
+
 def take_bonus(uid: int, amount: int) -> bool:
     with db() as con:
         cur = con.execute("UPDATE users SET bonus=bonus-? WHERE user_id=? AND bonus>=?", (amount, uid, amount))
@@ -960,6 +972,10 @@ async def lang_set(c: CallbackQuery, state: FSMContext):
         await state.clear()
         if data.get("ref_new"):
             await c.message.answer(tr(lang, "ref_welcome", sum=money(REF_WELCOME, lang)))
+        sb = start_bonus_sum()
+        if sb > 0:
+            add_bonus(c.from_user.id, sb)
+            await c.message.answer(START_BONUS_TX[lang].format(sum=money(sb, lang), pct=BONUS_MAX_PCT))
         await send_welcome(c.message, c.from_user, lang)
     else:
         await c.message.answer(tr(lang, "lang_set"), reply_markup=MAIN_KBS[lang])
@@ -2304,6 +2320,17 @@ async def check_monthly_promo(bot: Bot):
                                             "O'zgartirish: /oylik · bu safar o'tkazib yuborish: <code>/oylik skip</code>")
             except Exception:
                 pass
+
+
+@router.message(Command("startbonus"))
+async def start_bonus_cmd(m: Message, command: CommandObject):
+    if not is_admin(m.from_user.id):
+        return
+    a = (command.args or "").strip()
+    if a.isdigit():
+        set_setting("start_bonus", a)
+    await m.answer(f"🎁 Yangi foydalanuvchilarga start bonusi: <b>{money(start_bonus_sum())}</b>\n"
+                   "O'zgartirish: <code>/startbonus 3000</code> · o'chirish: <code>/startbonus 0</code>")
 
 
 @router.message(Command("oylik", "monthly"))
@@ -3839,6 +3866,7 @@ async def admin_help(m: Message):
         "👥 Promokodni kim ishlatdi + bog'lanish: <code>/promos KOD</code>\n"
         "⚡ Haftalik promokod (24 soat) + hammaga e'lon: <code>/haftalik 15</code>\n"
         "🗓 Har oy avtomatik aksiya: /oylik\n"
+        "🎁 Yangi foydalanuvchiga start bonusi: /startbonus\n"
         "🔥 <code>/aksiya matn</code> · 🎁 <code>/addbonus ID SUMMA</code>\n"
         "🆓 Bepul ish berish: <code>/addstart ID [SONI]</code> · <code>/addprofessional ID [SONI]</code> · "
         "<code>/addpremium ID [SONI]</code> · ko'rish: /credits\n"
