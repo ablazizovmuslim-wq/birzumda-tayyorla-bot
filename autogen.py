@@ -16,6 +16,8 @@ from pathlib import Path
 import aiohttp
 from PIL import Image
 
+import subject_design as SD
+
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -257,6 +259,19 @@ def theme_no(o, key: str) -> int:
     return n
 
 
+def deck_design(o) -> tuple:
+    """(shablon №, fan yo'nalishi, daraja). Mijoz aniq shablon tanlamagan bo'lsa — 🎯 fanga mos dizayn."""
+    pkg = (o["package"] or "") if "package" in o.keys() else ""
+    tier = pkg if pkg in ("start", "pro", "premium") else "pro"
+    bd = brief_dict(o)
+    if re.search(r"№\s*\d", bd.get("style", "")):
+        return theme_no(o, "style"), None, tier
+    subj = SD.detect(bd.get("subject"), o["topic"] if "topic" in o.keys() else "", bd.get("extra"))
+    if subj:
+        return 0, subj, tier
+    return theme_no(o, "style"), None, tier
+
+
 def order_context(o, svc_name: str, files_note: str) -> str:
     b = brief_dict(o)
     lines = [f"Ish turi: {svc_name}", f"Paket: {o['package'] or '-'}", f"Mavzu: {o['topic']}"]
@@ -380,12 +395,96 @@ def _alpha(shape_fill_el, val):
         clr.append(el)
 
 
+# ------------------------------------------------------------------ ✨ animatsiya (OOXML)
+_P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
+
+
+def _transition_xml(tier: str) -> str:
+    if tier == "premium":
+        return ('<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+                '<mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159">'
+                f'<p:transition xmlns:p="{_P_NS}" spd="slow"><p159:morph option="byObject"/></p:transition></mc:Choice>'
+                f'<mc:Fallback><p:transition xmlns:p="{_P_NS}" spd="slow"><p:fade/></p:transition></mc:Fallback>'
+                '</mc:AlternateContent>')
+    if tier == "pro":
+        return f'<p:transition xmlns:p="{_P_NS}" spd="med"><p:push dir="u"/></p:transition>'
+    return f'<p:transition xmlns:p="{_P_NS}" spd="med"><p:fade/></p:transition>'
+
+
+def _effect_xml(ids, spid, delay, tier):
+    i1, i2, i3, i4 = ids
+    vis = (f'<p:set><p:cBhvr><p:cTn id="{i2}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>'
+           f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst>'
+           f'</p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>')
+    dur = 450 if tier == "start" else 600
+    fade = (f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{i3}" dur="{dur}"/>'
+            f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:animEffect>')
+    if tier == "start":
+        preset, body = 10, vis + fade
+    else:
+        preset = 42
+        rise = (f'<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="{i4}" dur="{dur}" decel="100000" fill="hold"/>'
+                f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr>'
+                '<p:tavLst><p:tav tm="0"><p:val><p:strVal val="#ppt_y+0.06"/></p:val></p:tav>'
+                '<p:tav tm="100000"><p:val><p:strVal val="#ppt_y"/></p:val></p:tav></p:tavLst></p:anim>')
+        body = vis + fade + rise
+    return (f'<p:par><p:cTn id="{i1}" presetID="{preset}" presetClass="entr" presetSubtype="0" fill="hold" nodeType="withEffect">'
+            f'<p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>{body}</p:childTnLst></p:cTn></p:par>')
+
+
+def add_motion(slide, tier: str):
+    """Slaydga o'tish effekti va elementlarning ketma-ket avtomatik paydo bo'lishini qo'shadi."""
+    from lxml import etree
+    sld = slide._element
+    for tag in ("p:transition", "p:timing"):
+        for el in sld.findall(qn(tag)):
+            sld.remove(el)
+    for el in sld.findall("{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"):
+        sld.remove(el)
+    shapes = [sh for sh in slide.shapes if sh.name != "!!fon"]
+    ext = sld.find(qn("p:extLst"))
+    tr = etree.fromstring(_transition_xml(tier))
+    if ext is not None:
+        ext.addprevious(tr)
+    else:
+        sld.append(tr)
+    if not shapes:
+        return
+    step = {"start": 90, "pro": 130, "premium": 150}[tier]
+    step = max(40, min(step, int(2600 / max(len(shapes), 1))))
+    nid = [3]
+
+    def nxt():
+        nid[0] += 1
+        return nid[0]
+    effects = "".join(_effect_xml((nxt(), nxt(), nxt(), nxt()), sh.shape_id, 150 + i * step, tier) for i, sh in enumerate(shapes))
+    timing = (f'<p:timing xmlns:p="{_P_NS}"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+              '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+              '<p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>'
+              '<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>'
+              f'<p:par><p:cTn id="{nxt()}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+              f'{effects}</p:childTnLst></p:cTn></p:par>'
+              '</p:childTnLst></p:cTn></p:par>'
+              '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+              '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'
+              '</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>')
+    tm = etree.fromstring(timing)
+    if ext is not None:
+        ext.addprevious(tm)
+    else:
+        sld.append(tm)
+
+
 class Deck:
     W, H = Inches(13.333), Inches(7.5)
 
-    def __init__(self, theme: int, lang: str):
-        self.th = THEMES.get(theme or DEFAULT_THEME)
+    def __init__(self, theme: int, lang: str, subj: str | None = None, tier: str = "pro"):
+        self.subj, self.tier = subj, tier
+        self.th = SD.theme(subj, tier) if subj else THEMES.get(theme or DEFAULT_THEME)
         self.tn = theme or DEFAULT_THEME
+        if not subj:
+            self.tier = TIER.get(self.tn, "pro")
+        self._cur = None
         (self.name, self.bg, self.a1, self.a2, self.tx, self.mu, self.card, self.card_a, self.border,
          self.light, self.font) = self.th
         self.lang = lang
@@ -396,10 +495,14 @@ class Deck:
 
     # --- primitivlar
     def slide(self, kind="c"):
+        if self._cur is not None:
+            self._animate(self._cur)
         s = self.p.slides.add_slide(self.blank)
-        bgp = BASE / f"bg_{kind}{self.tn}.jpg"
+        self._cur = s
+        bgp = SD.background(self.subj, self.tier, kind) if self.subj else BASE / f"bg_{kind}{self.tn}.jpg"
         if bgp.exists():
-            s.shapes.add_picture(str(bgp), 0, 0, self.W, self.H)
+            pic = s.shapes.add_picture(str(bgp), 0, 0, self.W, self.H)
+            pic.name = "!!fon"
         else:
             r = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, self.W, self.H)
             r.fill.solid(); r.fill.fore_color.rgb = _rgb(self.bg); r.line.fill.background()
@@ -484,7 +587,8 @@ class Deck:
 
     def title(self, s, txt, y=Inches(0.55)):
         size = 34 if len(txt) <= 38 else 28 if len(txt) <= 52 else 24
-        self.text(s, Inches(0.75), y, Inches(11.8), Inches(0.9), txt, size, self.tx, True)
+        tb = self.text(s, Inches(0.75), y, Inches(11.8), Inches(0.9), txt, size, self.tx, True)
+        tb.name = "!!sarlavha"
         self.neon(s, Inches(0.78), y + Inches(0.95 if size >= 30 else 0.85), Inches(0.7))
 
     def picture(self, s, img, x, y, w, h):
@@ -644,7 +748,9 @@ class Deck:
                 self.picture(s, img, rx + Inches(0.06), top + Inches(0.06), rw - Inches(0.12), Inches(4.43))
             elif lay == "stat" and st.get("value"):
                 self.glass(s, rx, top, rw, Inches(4.55))
-                self.text(s, rx + Inches(0.4), top + Inches(0.35), rw - Inches(0.8), Inches(1.6), st["value"], 80, self.a1, True)
+                v = str(st["value"])
+                self.text(s, rx + Inches(0.4), top + Inches(0.35), rw - Inches(0.8), Inches(1.6), v,
+                          80 if len(v) <= 4 else 62 if len(v) <= 6 else 48, self.a1, True, font="Arial")
                 self.text(s, rx + Inches(0.4), top + Inches(2.05), rw - Inches(0.8), Inches(0.6), st.get("label", ""), 22, self.tx, True)
                 self.text(s, rx + Inches(0.4), top + Inches(2.75), rw - Inches(0.8), Inches(1.7), st.get("text", ""),
                           self.fit(st.get("text", ""), rw - Inches(0.8), Inches(1.7), 16, 11, 1.2), self.mu, spacing=1.2)
@@ -665,7 +771,7 @@ class Deck:
         self.footer(s)
 
     def thanks_slide(self, d):
-        s = self.slide("t")
+        s = self.slide("c" if self.subj else "t")
         self.text(s, Inches(1), Inches(2.55), Inches(11.33), Inches(1.4), d.get("thanks") or "E'tiboringiz uchun rahmat!",
                   44, self.a1 if not self.light else self.tx, True, align=PP_ALIGN.CENTER)
         self.neon(s, Inches(5.97), Inches(4.05), Inches(1.4))
@@ -685,8 +791,18 @@ class Deck:
         if d.get("conclusion"):
             self.conclusion_slide([str(x) for x in d["conclusion"]])
         self.thanks_slide(d)
+        if self._cur is not None:
+            self._animate(self._cur)
+            self._cur = None
         out = io.BytesIO(); self.p.save(out)
         return out.getvalue()
+
+    # --- ✨ animatsiya va o'tishlar (Start: fade · Pro: ko'tarilib chiqish + push · Premium: + Morph)
+    def _animate(self, s):
+        try:
+            add_motion(s, self.tier)
+        except Exception as e:  # animatsiya xatosi taqdimotni buzmasin
+            logging.warning("animatsiya: %s", e)
 
 
 def slide_count(o) -> int:
@@ -960,9 +1076,11 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
                            max_tokens=12000, schema=SLIDES_SCHEMA)
         d = parse_json(raw)
         await step("build")
-        deck = Deck(theme_no(o, "style"), lang)
+        tn, subj, tier = deck_design(o)
+        deck = Deck(tn, lang, subj, tier)
         data = deck.build(d, images)
-        return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, shablon №{deck.tn}"
+        design = f"🎯 {SD.NAMES[subj]} dizayni ({tier})" if subj else f"shablon №{deck.tn}"
+        return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, {design}, animatsiyali"
 
     pages = page_count(o, kind)
     await step("plan")
@@ -1043,10 +1161,11 @@ def cover_preview(o, lang: str = "uz") -> bytes:
     W, H = 1600, 900
     k = W / 13.333  # piksel / dyuym
     pt = H / 7.5 / 72  # piksel / punkt
-    tn = theme_no(o, "style") or DEFAULT_THEME
-    (_, bg, a1, a2, tx, mu, card, card_a, border, light, _f) = THEMES.get(tn, THEMES[DEFAULT_THEME])
+    tn, subj, tier = deck_design(o)
+    tn = tn or DEFAULT_THEME
+    (_, bg, a1, a2, tx, mu, card, card_a, border, light, _f) = SD.theme(subj, tier) if subj else THEMES.get(tn, THEMES[DEFAULT_THEME])
     rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-    bgp = BASE / f"bg_t{tn}.jpg"
+    bgp = SD.background(subj, tier, "t") if subj else BASE / f"bg_t{tn}.jpg"
     img = Image.open(bgp).convert("RGB").resize((W, H)) if bgp.exists() else Image.new("RGB", (W, H), rgb(bg))
     img = img.convert("RGBA")
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
