@@ -3695,7 +3695,7 @@ async def avto_cmd(m: Message, command: CommandObject, bot: Bot):
 
 
 # ------------------------------------------------------------------ 💎 obuna
-SUB_PLANS = {"day": (20000, 1, 3), "week": (50000, 7, 10), "month": (100000, 30, 25), "year": (300000, 365, 150)}
+SUB_PLANS = {"day": (15000, 1, 3), "week": (29000, 7, 7), "month": (69000, 30, 20), "year": (249000, 365, 100)}
 SUB_DISC = 30  # obunachilarga qolgan (qo'lda) ishlarga chegirma, %
 SUB_TX = {
     "name": {"uz": {"day": "Kunlik obuna", "week": "Haftalik obuna", "month": "Oylik obuna", "year": "Yillik obuna"},
