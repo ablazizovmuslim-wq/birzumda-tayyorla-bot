@@ -157,7 +157,7 @@ TX = {
                "{e[n2]} Ishni tanlab, mavzuni yozasiz\n"
                "{e[n3]} To'lov qilib, chekni yuborasiz\n"
                "{e[n4]} Tayyor ish shu yerga keladi\n\n"
-               "{e[contact]} Admin: {contact}\n\n"
+               "{e[contact]} Yordam: {contact}\n\n"
                "Boshlash uchun menyudan tanlang {e[down]}"),
         "ru": ("Ассалому алайкум, <b>{name}</b>! {e[hi]}\n\n"
                "{e[star]} <b>{bot}</b> — быстро, красиво и вовремя готовит работы для учёбы и работы.\n\n"
@@ -174,7 +174,7 @@ TX = {
                "{e[n2]} Выбираете работу и пишете тему\n"
                "{e[n3]} Оплачиваете и отправляете чек\n"
                "{e[n4]} Готовая работа приходит сюда\n\n"
-               "{e[contact]} Админ: {contact}\n\n"
+               "{e[contact]} Поддержка: {contact}\n\n"
                "Выберите в меню {e[down]}"),
         "en": ("Hello, <b>{name}</b>! {e[hi]}\n\n"
                "{e[star]} <b>{bot}</b> makes the work you need for study and teaching — fast, beautiful and on time.\n\n"
@@ -191,7 +191,7 @@ TX = {
                "{e[n2]} Pick the work and write the topic\n"
                "{e[n3]} Pay and send the receipt\n"
                "{e[n4]} The finished work arrives here\n\n"
-               "{e[contact]} Admin: {contact}\n\n"
+               "{e[contact]} Support: {contact}\n\n"
                "Choose from the menu {e[down]}")},
     "ref_welcome": {
         "uz": "{e[heart]} Siz do'stingiz taklifi bilan keldingiz!\nBirinchi buyurtmangizga <b>{sum} chegirma</b> avtomatik qo'llanadi.",
@@ -423,7 +423,7 @@ TX = {
                "• Haftalik promokodlar — shu botda e'lon qilinadi\n\n"
                "{e[globe]} Tillar: O'zbekcha · Русский · English — /lang\n"
                "{e[bot]} Video yuklash boti: {yukla}\n"
-               "{e[contact]} Admin: {contact}\n"
+               "{e[contact]} Yordam: {contact}\n"
                "🔒 Maxfiylik siyosati: /privacy"),
         "ru": ("{e[bot]} <b>О боте {bot}</b>\n\n"
                "{e[student]} <b>Студентам</b> ({min_s}): слайды, самостоятельная, курсовая, статья, практическая, реферат, портфолио\n"
@@ -447,7 +447,7 @@ TX = {
                "• Еженедельные промокоды — объявляем в этом боте\n\n"
                "{e[globe]} Языки: O'zbekcha · Русский · English — /lang\n"
                "{e[bot]} Бот для скачивания видео: {yukla}\n"
-               "{e[contact]} Админ: {contact}\n"
+               "{e[contact]} Поддержка: {contact}\n"
                "🔒 Политика конфиденциальности: /privacy"),
         "en": ("{e[bot]} <b>About {bot}</b>\n\n"
                "{e[student]} <b>For students</b> ({min_s}): slides, independent work, term paper, article, lab work, essay, portfolio\n"
@@ -471,20 +471,20 @@ TX = {
                "• Weekly promo codes — announced right here in the bot\n\n"
                "{e[globe]} Languages: O'zbekcha · Русский · English — /lang\n"
                "{e[bot]} Video downloader bot: {yukla}\n"
-               "{e[contact]} Admin: {contact}\n"
+               "{e[contact]} Support: {contact}\n"
                "🔒 Privacy policy: /privacy")},
 }
 
 # Bot menyusidagi buyruqlar (chap pastdagi «Menu» tugmasi)
 COMMANDS = {
     "uz": [("start", "Botni ishga tushirish"), ("order", "Buyurtma berish"), ("bonus", "Bonus va aksiyalar"),
-           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"),
+           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"),
            ("privacy", "Maxfiylik siyosati")],
     "ru": [("start", "Запустить бота"), ("order", "Сделать заказ"), ("bonus", "Бонусы и акции"),
-           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"),
+           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"),
            ("privacy", "Политика конфиденциальности")],
     "en": [("start", "Start the bot"), ("order", "Place an order"), ("bonus", "Bonuses & promos"),
-           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"),
+           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"),
            ("privacy", "Privacy policy")],
 }
 
@@ -498,7 +498,7 @@ DESCRIPTION = {
            "🎁 Do'st taklif qiling — bonus oling · 🎟 promokodlar\n"
            "🌐 O'zbekcha · Русский · English\n\n{channel_line}"
            "📥 Video yuklash: {yukla}\n"
-           "💜 Admin: {contact}"),
+           "💜 Yordam: {contact}"),
     "ru": ("🎓 Студентам и 👩‍🏫 преподавателям быстро и красиво: слайды, самостоятельные, курсовые, "
            "статьи, рефераты, портфолио, УМК, разработки уроков, тесты.\n\n"
            "📦 Start · Professional · Premium\n"
@@ -507,7 +507,7 @@ DESCRIPTION = {
            "🎁 Приглашайте друзей — бонусы · 🎟 промокоды\n"
            "🌐 O'zbekcha · Русский · English\n\n{channel_line}"
            "📥 Скачать видео: {yukla}\n"
-           "💜 Админ: {contact}"),
+           "💜 Поддержка: {contact}"),
     "en": ("🎓 For students and 👩‍🏫 teachers: slides, independent work, term papers, articles, essays, "
            "portfolios, teaching materials, lesson plans, tests — fast and beautiful.\n\n"
            "📦 Start · Professional · Premium\n"
@@ -516,7 +516,7 @@ DESCRIPTION = {
            "🎁 Invite friends — earn bonuses · 🎟 promo codes\n"
            "🌐 O'zbekcha · Русский · English\n\n{channel_line}"
            "📥 Video downloader: {yukla}\n"
-           "💜 Admin: {contact}"),
+           "💜 Support: {contact}"),
 }
 CHANNEL_LINE = {"uz": "📢 Kanal: {ch}\n", "ru": "📢 Канал: {ch}\n", "en": "📢 Channel: {ch}\n"}
 SHORT_DESC = {

@@ -7,7 +7,7 @@ Muhit o'zgaruvchilari (Railway → Variables):
   ADMIN_ID     — sizning Telegram ID raqamingiz (bir nechta bo'lsa vergul bilan)
   CARD_NUMBER  — to'lov qabul qilinadigan karta raqami
   CARD_OWNER   — karta egasining ismi
-  CONTACT      — aloqa uchun username (masalan @Abdulazizov_prince)
+  SUPPORT_CONTACT — yordam uchun username (standart: @Birzumda_Support_bot)
   DB_PATH      — ixtiyoriy, baza fayli yo'li (Railway Volume uchun: /data/orders.db)
   WEBAPP_URL   — Mini ilova manzili (Railway domeni, masalan https://xxx.up.railway.app)
   PORT         — Railway o'zi beradi (Mini ilova shu portda ishlaydi)
@@ -49,7 +49,9 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_ID", "0").replace(" ", "").split(",") if x}
 CARD_NUMBER = os.getenv("CARD_NUMBER", "0000 0000 0000 0000")
 CARD_OWNER = os.getenv("CARD_OWNER", "Ism Familiya")
-CONTACT = os.getenv("CONTACT", "@Abdulazizov_prince")
+CONTACT = os.getenv("SUPPORT_CONTACT", "@Birzumda_Support_bot")  # 🆘 umumiy yordam boti
+SUPPORT_URL = "https://t.me/Birzumda_Support_bot?start=tayyorla"
+SUPPORT_BTN = {"uz": "🆘 Yordam xizmatiga yozish", "ru": "🆘 Написать в поддержку", "en": "🆘 Contact support"}
 CHANNEL = os.getenv("CHANNEL", "").strip()  # kanal o'chirilgan; qaytarish uchun Railway'da CHANNEL=@nom qo'ying
 OTHER_BOTS = os.getenv("OTHER_BOTS", "@Birzumda_Yukla_bot")  # boshqa Birzumda botlari  # bot kanali: @username yoki https://t.me/... havola
 DB_PATH = os.getenv("DB_PATH", "orders.db")
@@ -1156,9 +1158,16 @@ async def my_orders(m: Message):
     await m.answer("\n\n".join(order_text(o, lang=lang) for o in rows))
 
 
+def support_kb(lang: str):
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=SUPPORT_BTN.get(lang, SUPPORT_BTN["uz"]), url=SUPPORT_URL)]])
+
+
 @router.message(F.text.in_(btn_texts("contact")))
+@router.message(Command("yordam", "support"))
 async def contact(m: Message):
-    await m.answer(tr(L(m.from_user.id), "contact", contact=CONTACT))
+    lang = L(m.from_user.id)
+    await m.answer(tr(lang, "contact", contact=CONTACT), reply_markup=support_kb(lang))
 
 
 # ------------------------------------------------------------------ buyurtma oqimi
