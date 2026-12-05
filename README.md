@@ -36,7 +36,7 @@ Shu papkadagi hamma faylni yangi repoga yuklang (masalan `taqdimot-bot`).
 | `ADMIN_ID` | Telegram ID raqamingiz |
 | `CARD_NUMBER` | `8600 xxxx xxxx xxxx` |
 | `CARD_OWNER` | Karta egasining ismi |
-| `CONTACT` | `@Abdulazizov_prince` |
+| `SUPPORT_CONTACT` | `@Birzumda_Support_bot` |
 | `DB_PATH` | `/data/orders.db` |
 | `WEBAPP_URL` | Railway domeni, masalan `https://birzumda-taqdimot.up.railway.app` |
 | `EMOJI_IDS` | ixtiyoriy, pastga qarang |
