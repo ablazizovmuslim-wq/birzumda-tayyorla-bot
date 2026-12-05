@@ -8,6 +8,7 @@ import contextvars
 import io
 import json
 import logging
+import math
 import os
 import re
 from datetime import datetime
@@ -301,13 +302,86 @@ def order_context(o, svc_name: str, files_note: str) -> str:
     return "\n".join(lines)
 
 
+ROLE_NAME = {"src": "MANBA (kitob/darslik — mazmun shundan olinsin)",
+             "smp": "NAMUNA (tuzilishi va uslubi shunga o'xshatilsin)",
+             "task": "TOPSHIRIQ SHARTI"}
+SRC_CHARS = 60000   # manba kitobdan Claude'ga beriladigan matn chegarasi (~20k token)
+SMP_CHARS = 15000
+
+
+def _words(topic: str) -> list:
+    """Mavzudagi kalit so'zlar o'zagi (5 harf) — kitobdan kerakli bobni topish uchun."""
+    t = re.sub(r"[ʻʼ‘’`'´]", "'", (topic or "").lower())
+    stop = {"haqida", "uning", "ularning", "hamda", "bilan", "uchun", "tushuncha", "tushunchasi", "asoslari"}
+    return list({w[:5] for w in re.findall(r"[a-zа-яёўқғҳ']{4,}", t) if w not in stop})
+
+
+def _norm(txt: str) -> str:
+    return re.sub(r"[ʻʼ‘’`'´]", "'", txt.lower())
+
+
+def pick_pages(pages: list, topic: str, limit: int) -> tuple:
+    """Kitob sahifalaridan mavzuga eng mos ketma-ket bo'lakni tanlaydi → (matn, izoh)."""
+    full = sum(len(x) for x in pages)
+    if full <= limit:
+        return "\n".join(f"[{i}-bet] {x}" for i, x in enumerate(pages, 1)), f"to'liq ({len(pages)} bet)"
+    keys = _words(topic)
+    low = [_norm(x) for x in pages]
+    n = len(pages)
+    score = [0.0] * n
+    for k in keys:  # kam uchraydigan so'z og'irroq (IDF): «badiiy» har betda bor, «metafora» — faqat o'z bobida
+        cnt = [x.count(k) for x in low]
+        df = sum(1 for v in cnt if v)
+        if not df or df > n * 0.5:
+            continue
+        w = math.log(n / df)
+        for i, v in enumerate(cnt):
+            score[i] += w * min(v, 6)
+    best, bi, bj = -1, 0, 0
+    for i in range(len(pages)):  # chegaraga sig'adigan eng "zich" oynani topamiz
+        tot, sc, j = 0, 0, i
+        while j < len(pages) and tot + len(pages[j]) <= limit:
+            tot += len(pages[j]); sc += score[j]; j += 1
+        if sc > best:
+            best, bi, bj = sc, i, j
+    if best <= 0:  # mavzu topilmadi — boshidan
+        bi, bj, tot = 0, 0, 0
+        while bj < len(pages) and tot + len(pages[bj]) <= limit:
+            tot += len(pages[bj]); bj += 1
+    txt = "\n".join(f"[{i + 1}-bet] {pages[i]}" for i in range(bi, max(bj, bi + 1)))
+    return txt[:limit], f"{len(pages)} betdan {bi + 1}–{max(bj, bi + 1)}-betlar (mavzuga eng mos qism)"
+
+
+def pdf_pages(data: bytes) -> list:
+    from pypdf import PdfReader
+    r = PdfReader(io.BytesIO(data))
+    out = []
+    for pg in r.pages:
+        try:
+            out.append(re.sub(r"[ \t]+", " ", pg.extract_text() or "").strip())
+        except Exception:
+            out.append("")
+    return out
+
+
+def pptx_text(data: bytes) -> str:
+    prs = Presentation(io.BytesIO(data))
+    rows = []
+    for i, sl in enumerate(prs.slides, 1):
+        parts = [sh.text_frame.text.strip() for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
+        rows.append(f"--- {i}-slayd ---\n" + "\n".join(parts))
+    return f"(jami {len(prs.slides)} ta slayd)\n" + "\n".join(rows)
+
+
 async def collect_files(bot, o, max_images: int = 8):
-    """Mijoz fayllari: rasmlar (baytlar), PDF (base64), DOCX matni."""
+    """Mijoz fayllari: rasmlar (baytlar), PDF (base64 yoki matn), Word/PowerPoint/TXT matni.
+    Har bir fayl roli: src — manba kitob, smp — namuna, task — topshiriq sharti."""
     try:
         files = json.loads(o["files"] or "[]")
     except Exception:
         files = []
     images, blocks, texts = [], [], []
+    topic = o["topic"] or ""
     for f in files:
         try:
             if f["type"] == "video":
@@ -316,20 +390,72 @@ async def collect_files(bot, o, max_images: int = 8):
             await bot.download(f["id"], destination=buf)
             data = buf.getvalue()
             name = (f.get("name") or "").lower()
+            role = f.get("role") or ""
+            head = f"Mijoz fayli «{f.get('name') or 'fayl'}»" + (f" — {ROLE_NAME[role]}" if role in ROLE_NAME else "")
+            if f.get("cap"):
+                head += f" (izohi: {f['cap']})"
+            lim = SRC_CHARS if role == "src" else SMP_CHARS
             if f["type"] == "photo" or f.get("img"):
                 im = Image.open(io.BytesIO(data)).convert("RGB")
                 im.thumbnail((1600, 1600))
                 out = io.BytesIO(); im.save(out, "JPEG", quality=88)
-                images.append({"bytes": out.getvalue(), "cap": f.get("cap", ""), "w": im.width, "h": im.height})
-            elif name.endswith(".pdf") and len(data) < 8_000_000:
-                blocks.append({"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
-                                                              "data": base64.b64encode(data).decode()}})
+                cap = f.get("cap", "")
+                if role == "smp":
+                    cap = ("NAMUNA — slaydga qo'yma, faqat dizayn/tuzilishini o'xshat. " + cap).strip()
+                elif role in ("src", "task"):
+                    cap = (("KITOB SAHIFASI — slaydga qo'yma, matnini manba sifatida o'qi. " if role == "src"
+                            else "TOPSHIRIQ SHARTI — slaydga qo'yma. ") + cap).strip()
+                images.append({"bytes": out.getvalue(), "cap": cap, "w": im.width, "h": im.height})
+            elif name.endswith(".pdf"):
+                pages = pdf_pages(data)
+                if sum(len(x) for x in pages) > 300:  # matn qatlami bor
+                    txt, how = pick_pages(pages, topic, lim)
+                    texts.append((role, f"{head}, {how}:\n{txt}"))
+                elif len(data) < 8_000_000 and len(pages) <= 90:  # skaner — Claude o'zi o'qiydi
+                    blocks.append({"type": "text", "text": head + ":"})
+                    blocks.append({"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                                                  "data": base64.b64encode(data).decode()}})
+                else:
+                    logging.warning("PDF skaner va juda katta — o'qib bo'lmadi: %s", name)
             elif name.endswith(".docx"):
                 d = DocxDocument(io.BytesIO(data))
-                texts.append("\n".join(p.text for p in d.paragraphs if p.text.strip())[:12000])
+                paras = [p.text for p in d.paragraphs if p.text.strip()]
+                chunks = ["\n".join(paras[i:i + 25]) for i in range(0, len(paras), 25)]  # ~1 bet
+                txt, how = pick_pages(chunks, topic, lim)
+                texts.append((role, f"{head} (Word), {how}:\n{txt}"))
+            elif name.endswith(".pptx"):
+                texts.append((role, f"{head} (PowerPoint):\n{pptx_text(data)[:lim]}"))
+            elif name.endswith(".txt"):
+                t = data.decode("utf-8", "ignore")
+                chunks = [t[i:i + 2500] for i in range(0, len(t), 2500)]
+                txt, how = pick_pages(chunks, topic, lim)
+                texts.append((role, f"{head}, {how}:\n{txt}"))
         except Exception as e:
             logging.warning("Mijoz fayli o'qilmadi: %s", e)
+    order = {"src": 0, "task": 1, "smp": 2}
+    texts.sort(key=lambda x: order.get(x[0], 3))  # manba kitob birinchi — bo'limlarga ham shu beriladi
     return images, blocks, texts
+
+
+def role_rules(files_json) -> str:
+    """Mijoz fayl rollariga qarab Claude uchun qat'iy ko'rsatmalar."""
+    try:
+        roles = {f.get("role") for f in json.loads(files_json or "[]")}
+    except Exception:
+        roles = set()
+    r = []
+    if "src" in roles:
+        r.append("MANBA fayl berilgan: ishning mazmuni, ta'riflar, tasniflar, misollar va mualliflar AYNAN shu manbadan olinsin "
+                 "(mavzuga tegishli bobidan). O'zingdan boshqa fakt qo'shma. Matnni so'zma-so'z ko'chirma — o'z so'zlaring bilan "
+                 "qisqartirib, slayd/ish uslubida yoz. She'r va iqtiboslardan faqat 1–2 qisqa satr ol. Adabiyotlar ro'yxatiga "
+                 "(yoki yakuniy slaydga) shu manbani yoz.")
+    if "smp" in roles:
+        r.append("NAMUNA fayl berilgan: uning tuzilishini takrorla — bo'limlar/slaydlar ketma-ketligi, reja shakli, sarlavhalar "
+                 "uslubi, har slayddagi ma'lumot hajmi, titul va yakun tartibi. Mazmunini esa YANGI mavzu bo'yicha yoz, "
+                 "namunadagi matnni ko'chirma. Namunadagi slayd soni buyurtmadagi sondan farq qilsa — buyurtmadagi son ustun.")
+    if "task" in roles:
+        r.append("TOPSHIRIQ SHARTI berilgan: undagi barcha talablarni (hajm, savollar, bo'limlar) bajar.")
+    return ("Fayllar bo'yicha qoidalar:\n- " + "\n- ".join(r)) if r else ""
 
 
 def content_blocks(prompt: str, images, blocks, texts, max_images=8):
@@ -340,7 +466,7 @@ def content_blocks(prompt: str, images, blocks, texts, max_images=8):
                                               "data": base64.b64encode(im["bytes"]).decode()}})
     c += blocks
     for t in texts:
-        c.append({"type": "text", "text": "Mijoz yuborgan Word fayl matni:\n" + t})
+        c.append({"type": "text", "text": t[1] if isinstance(t, tuple) else "Mijoz yuborgan fayl matni:\n" + t})
     c.append({"type": "text", "text": prompt})
     return c
 
@@ -1077,7 +1203,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
     lang = work_lang(o, client_lang)
     images, blocks, texts = await collect_files(bot, o)
     note = (f"Mijoz {len(images)} ta rasm" + (f", {len(blocks)} ta PDF" if blocks else "") +
-            (f", {len(texts)} ta Word fayl" if texts else "") + " yubordi (yuqorida).") if (images or blocks or texts) else ""
+            (f", {len(texts)} ta fayl matni" if texts else "") + " yubordi (yuqorida).") if (images or blocks or texts) else ""
+    rules = role_rules(o["files"])
+    if rules:
+        note = (note + "\n" + rules).strip()
     ctx = order_context(o, svc_name, note)
 
     await step("read")

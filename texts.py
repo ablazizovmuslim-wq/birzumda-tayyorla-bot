@@ -254,19 +254,25 @@ TX = {
               "Galereyadan tanlab yuboring — <b>bir nechtasini birdaniga</b> (albom) ham bo'ladi. Ko'pi bilan {mx} ta.\n\n"
               "💡 Rasm ostiga izoh yozing, masalan: <i>«3-slaydga»</i>, <i>«muqovaga»</i>.\n"
               "💎 Sifat yo'qolmasin desangiz — <b>📎 → Fayl</b> qilib yuboring.\n"
-              "📄 Namuna, topshiriq sharti, Word/PDF ham yuborsangiz bo'ladi.\n\n"
+              "📚 <b>Kitob yoki darslik</b> (PDF/Word) yuborsangiz — ish shu kitobdan yoziladi.\n"
+              "🎨 <b>Namuna</b> (PPTX/Word/PDF yoki rasm) yuborsangiz — ish shunga o'xshatib qilinadi.\n"
+              "<i>Fayl 20 MB gacha bo'lsin.</i>\n\n"
               "Tugatgach «✅ Tayyor», rasm bo'lmasa — «O'tkazish».",
         "ru": "📸 <b>Есть фото, которые нужно вставить в работу?</b>\n"
               "Выберите в галерее и отправьте — можно <b>сразу несколько</b> (альбомом). Максимум {mx}.\n\n"
               "💡 Подпишите фото, например: <i>«на 3-й слайд»</i>, <i>«на обложку»</i>.\n"
               "💎 Чтобы не терялось качество — отправьте <b>📎 → Файл</b>.\n"
-              "📄 Образец, условие задания, Word/PDF — тоже можно.\n\n"
+              "📚 Отправите <b>книгу или учебник</b> (PDF/Word) — работа будет написана по ней.\n"
+              "🎨 Отправите <b>образец</b> (PPTX/Word/PDF или фото) — сделаем похожую работу.\n"
+              "<i>Файл — до 20 МБ.</i>\n\n"
               "Когда закончите — «✅ Готово», если фото нет — «Пропустить».",
         "en": "📸 <b>Any photos to put into the work?</b>\n"
               "Pick them in your gallery and send — <b>several at once</b> (album) is fine. Up to {mx}.\n\n"
               "💡 Add a caption, e.g. <i>«for slide 3»</i>, <i>«for the cover»</i>.\n"
               "💎 To keep full quality, send via <b>📎 → File</b>.\n"
-              "📄 Samples, task conditions, Word/PDF are welcome too.\n\n"
+              "📚 Send a <b>book or textbook</b> (PDF/Word) — the work will be based on it.\n"
+              "🎨 Send a <b>sample</b> (PPTX/Word/PDF or photo) — we'll make a similar one.\n"
+              "<i>Files up to 20 MB.</i>\n\n"
               "When finished tap «✅ Done», no photos — «Skip»."},
     "files_max": {"uz": "Ko'pi bilan {n} ta rasm/fayl. «✅ Tayyor» ni bosing.", "ru": "Максимум {n} фото/файлов. Нажмите «✅ Готово».",
                   "en": "{n} photos/files at most. Tap «✅ Done»."},

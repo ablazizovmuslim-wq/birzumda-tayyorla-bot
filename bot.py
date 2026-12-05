@@ -1410,7 +1410,8 @@ def tz_text(o) -> str:
     flist = json.loads(o["files"] or "[]")
     files = len(flist)
     ph, dc = file_counts(flist)
-    notes = [f"  {i}) {f['cap']}" for i, f in enumerate(flist, 1) if f.get("cap")]
+    notes = [f"  {i}) " + (ROLE_ADMIN.get(f.get("role"), "") + " ").lstrip() + f.get("cap", "")
+             for i, f in enumerate(flist, 1) if f.get("cap") or f.get("role")]
     tk = o["turtle"] if "turtle" in o.keys() else ""
     lines = [f"Buyurtma #{o['id']}: {service_label(o)}" + (f" — {o['qty']} ta ish" if o["qty"] and o["qty"] > 1 else ""),
              f"Kim uchun: {'Talabalar' if o['audience'] == 's' else 'Ustozlar'}",
@@ -1424,7 +1425,7 @@ def tz_text(o) -> str:
               f"Mijoz tili: {LANGS.get(L(o['user_id']), '')}",
               f"Mijoz rasmlari/fayllari: {files} ta" + (f" (rasm: {ph}, hujjat: {dc}) — yuqorida yuborildi" if files else "")]
     if notes:
-        lines += ["Rasmlarga izohlar:"] + notes
+        lines += ["Fayllar / izohlar:"] + notes
     return "\n".join(lines)
 
 
@@ -1535,6 +1536,77 @@ def file_counts(files) -> tuple:
     return ph, len(files) - ph
 
 
+ROLE_LBL = {"src": {"uz": "📚 Kitob / manba", "ru": "📚 Книга / источник", "en": "📚 Book / source"},
+            "smp": {"uz": "🎨 Namuna", "ru": "🎨 Образец", "en": "🎨 Sample"},
+            "task": {"uz": "📋 Topshiriq sharti", "ru": "📋 Условие задания", "en": "📋 Task conditions"},
+            "img": {"uz": "🖼 Ishga qo'yilsin", "ru": "🖼 Вставить в работу", "en": "🖼 Put into the work"}}
+ROLE_ADMIN = {"src": "📚 MANBA (shundan yozilsin)", "smp": "🎨 NAMUNA (shunga o'xshatilsin)", "task": "📋 TOPSHIRIQ SHARTI"}
+ROLE_ASK = {"uz": "❓ <b>«{name}»</b> — bu fayl nima uchun?\n\n"
+                  "📚 <b>Kitob / manba</b> — ish shu kitobdagi ma'lumotlar asosida yoziladi\n"
+                  "🎨 <b>Namuna</b> — ish shu faylning tuzilishi va uslubiga o'xshatib qilinadi\n"
+                  "📋 <b>Topshiriq sharti</b> — o'qituvchining talablari",
+            "ru": "❓ <b>«{name}»</b> — для чего этот файл?\n\n"
+                  "📚 <b>Книга / источник</b> — работа будет написана по материалу этой книги\n"
+                  "🎨 <b>Образец</b> — работа будет сделана по структуре и стилю этого файла\n"
+                  "📋 <b>Условие задания</b> — требования преподавателя",
+            "en": "❓ <b>«{name}»</b> — what is this file for?\n\n"
+                  "📚 <b>Book / source</b> — the work will be based on this book's material\n"
+                  "🎨 <b>Sample</b> — the work will follow this file's structure and style\n"
+                  "📋 <b>Task conditions</b> — the teacher's requirements"}
+ROLE_OK = {"uz": "✅ «{name}» — {role}. Yana fayl yuboring yoki «✅ Tayyor».",
+           "ru": "✅ «{name}» — {role}. Отправьте ещё или «✅ Готово».",
+           "en": "✅ «{name}» — {role}. Send more or tap «✅ Done»."}
+BIG_TX = {"uz": "⚠️ Fayl juda katta ({mb} MB). Telegram botlarga 20 MB gacha fayl beradi.\n"
+                "Kitobning kerakli bobini alohida PDF qilib yoki sahifalarini rasmga olib yuboring.",
+          "ru": "⚠️ Файл слишком большой ({mb} МБ). Telegram передаёт ботам файлы до 20 МБ.\n"
+                "Отправьте нужную главу отдельным PDF или фото страниц.",
+          "en": "⚠️ The file is too large ({mb} MB). Telegram lets bots receive files up to 20 MB.\n"
+                "Send the needed chapter as a separate PDF or photos of the pages."}
+TG_FILE_LIMIT = 20 * 1024 * 1024
+
+
+def guess_role(text: str) -> str:
+    """Izohdan fayl rolini taxmin qilamiz: «namuna», «shu kitobdan», «образец»…"""
+    t = re.sub(r"[ʻʼ‘’`']", "", (text or "").lower())
+    if re.search(r"namun|oxsha|uxsha|образ|пример|похож|sample|like this|template|shablon", t):
+        return "smp"
+    if re.search(r"kitob|manba|darslik|qollanma|китоб|книг|учебник|источник|book|source|textbook", t):
+        return "src"
+    if re.search(r"topshiriq|shart|talab|задани|услови|требован|task|requirement", t):
+        return "task"
+    return ""
+
+
+def role_kb(mid: int, lang: str):
+    return ikb([[(ROLE_LBL["src"][lang], f"frole:{mid}:src", "primary"), (ROLE_LBL["smp"][lang], f"frole:{mid}:smp", "primary")],
+                [(ROLE_LBL["task"][lang], f"frole:{mid}:task", None)]])
+
+
+@router.callback_query(F.data.startswith("frole:"))
+async def file_role_cb(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    _, mid, role = c.data.split(":")
+    data = await state.get_data()
+    files = data.get("files", [])
+    hit = next((f for f in files if str(f.get("mid")) == mid), None)
+    if not hit:
+        await c.answer("⏳", show_alert=False)
+        return
+    if role == "-":
+        hit.pop("role", None)
+    else:
+        hit["role"] = role
+    await state.update_data(files=files)
+    await c.answer()
+    name = hit.get("name") or ("rasm" if lang == "uz" else "photo")
+    rl = ROLE_LBL["img" if role == "-" else role][lang]
+    try:
+        await c.message.edit_text((ROLE_OK.get(lang) or ROLE_OK["uz"]).format(name=html.escape(name), role=rl),
+                                  reply_markup=ikb([[(b(lang, "ready"), "files_done", "success")]]))
+    except Exception:
+        pass
+
+
 @router.message(Order.files, F.document | F.photo | F.video)
 async def got_file(m: Message, state: FSMContext):
     """Mijoz rasmlarini yuboradi: bittadan yoki galereyadan albom qilib (bir nechta birdan)."""
@@ -1548,6 +1620,9 @@ async def got_file(m: Message, state: FSMContext):
                 _ALBUM_ACK.add(m.media_group_id or m.message_id)
                 await m.answer(tr(lang, "files_max", n=MAX_FILES),
                                reply_markup=ikb([[(b(lang, "ready"), "files_done", "success")]]))
+            return
+        if m.document and (m.document.file_size or 0) > TG_FILE_LIMIT:
+            await m.answer((BIG_TX.get(lang) or BIG_TX["uz"]).format(mb=round(m.document.file_size / 1048576, 1)))
             return
         cap = (m.caption or "").strip()[:200]
         warn = photo_warning(m)
@@ -1566,6 +1641,8 @@ async def got_file(m: Message, state: FSMContext):
                 f["img"] = 1
         if cap:
             f["cap"] = cap
+            if guess_role(cap):
+                f["role"] = guess_role(cap)
         f["mid"] = m.message_id
         files.append(f)
         files.sort(key=lambda x: x.get("mid", 0))  # albom tartibi saqlansin
@@ -1585,6 +1662,14 @@ async def got_file(m: Message, state: FSMContext):
         extra = "\n\n" + (QWARN_TX.get(lang) or QWARN_TX["uz"]) + "\n• " + "\n• ".join(ws[:10])
     await m.answer(tr(lang, "files_got", n=len(files), ph=ph, dc=dc, mx=MAX_FILES) + extra,
                    reply_markup=ikb([[(b(lang, "ready"), "files_done", "success")]]))
+    if m.document and not (m.document.mime_type or "").startswith("image/"):
+        mine = next((f for f in files if f.get("mid") == m.message_id), None)
+        if mine and not mine.get("role"):  # kitobmi, namunami — so'raymiz
+            await m.answer((ROLE_ASK.get(lang) or ROLE_ASK["uz"]).format(name=html.escape(mine.get("name") or "fayl")),
+                           reply_markup=role_kb(m.message_id, lang))
+        elif mine:
+            await m.answer((ROLE_OK.get(lang) or ROLE_OK["uz"]).format(name=html.escape(mine.get("name") or "fayl"),
+                                                                       role=ROLE_LBL[mine["role"]][lang]))
 
 
 @router.message(Order.files, F.text, ~F.text.startswith("/"), ~F.text.in_(MENU_TEXTS))
@@ -1597,6 +1682,8 @@ async def files_note(m: Message, state: FSMContext):
         await m.answer(tr(lang, "files_first"), reply_markup=ikb([[(b(lang, "files_done"), "files_done", "success")]]))
         return
     files[-1]["cap"] = ((files[-1].get("cap", "") + " " + m.text.strip()).strip())[:300]
+    if guess_role(m.text) and not files[-1].get("role"):
+        files[-1]["role"] = guess_role(m.text)
     await state.update_data(files=files)
     await m.answer(tr(lang, "files_note_ok", n=len(files)), reply_markup=ikb([[(b(lang, "ready"), "files_done", "success")]]))
 
@@ -1965,7 +2052,7 @@ async def send_order_files(bot: Bot, oid: int, files: list):
         return
     n = len(files)
     def cap(i, f):
-        c = f"#{oid} · {i}/{n}"
+        c = f"#{oid} · {i}/{n}" + (f"\n{ROLE_ADMIN[f['role']]}" if f.get("role") in ROLE_ADMIN else "")
         return c + (f"\n💬 {f['cap']}" if f.get("cap") else "")
     photos = [(i, f) for i, f in enumerate(files, 1) if f["type"] in ("photo", "video")]
     docs = [(i, f) for i, f in enumerate(files, 1) if f["type"] == "doc"]
