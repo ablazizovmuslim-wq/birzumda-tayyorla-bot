@@ -520,9 +520,9 @@ DESCRIPTION = {
 }
 CHANNEL_LINE = {"uz": "📢 Kanal: {ch}\n", "ru": "📢 Канал: {ch}\n", "en": "📢 Channel: {ch}\n"}
 SHORT_DESC = {
-    "uz": "Slayd, mustaqil ish, kurs ishi va boshqalar — tez va chiroyli. 🐢 Toshbaqa o'qituvchi, bonuslar. 💜 {contact}",
-    "ru": "Слайды, самостоятельные, курсовые и другое — быстро и красиво. 🐢 Черепаха-учитель, бонусы. 💜 {contact}",
-    "en": "Slides, papers, term papers and more — fast and beautiful. 🐢 Turtle teacher, bonuses. 💜 {contact}",
+    "uz": "Slayd, mustaqil ish, kurs ishi va boshqalar — tez va chiroyli. 🐢 Bonuslar.\n🆘 Yordam: {contact}",
+    "ru": "Слайды, самостоятельные, курсовые и другое — быстро и красиво. 🐢 Бонусы.\n🆘 Помощь: {contact}",
+    "en": "Slides, papers, term papers and more — fast and beautiful. 🐢 Bonuses.\n🆘 Support: {contact}",
 }
 
 # ------------------------------------------------------------------ batafsil so'rovnoma (texnik topshiriq)
