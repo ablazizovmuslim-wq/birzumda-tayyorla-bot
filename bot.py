@@ -64,7 +64,7 @@ REF_BONUS = int(os.getenv("REF_BONUS", "5000"))       # taklif qilganga: do'sti 
 REF_WELCOME = int(os.getenv("REF_WELCOME", "5000"))   # taklif qilinganga: birinchi buyurtmaga chegirma
 BONUS_MAX_PCT = int(os.getenv("BONUS_MAX_PCT", "30"))  # bonus bilan buyurtmaning ko'pi bilan 30% to'lanadi
 TURTLE_ADDON = int(os.getenv("TURTLE_ADDON", "50000"))
-SLIDE_LIMIT = {"start": 12, "pro": 20, "premium": 30}  # paket ichidagi slaydlar
+SLIDE_LIMIT = {"oddiy": 10, "start": 12, "pro": 20, "premium": 30}  # paket ichidagi slaydlar
 EXTRA_SLIDE = int(os.getenv("EXTRA_SLIDE", "1000"))  # chegaradan ortiq har bir slayd
 SLIDE_MAX = 40  # talabalar uchun 🐢 qo'shimcha narxi
 GROUP_RULES = [(5, 20), (3, 15)]   # guruh: 5+ ish −20%, 3+ ish −15%
@@ -160,6 +160,7 @@ CATALOG = {
         "title": "🎓 Talabalar uchun",
         "services": {
             "taqdimot": {"name": "Slayd (taqdimot)", "packages": {
+                "oddiy": ("Oddiy", 5000, "8–10 slayd, oddiy klassik dizayn — o'zi qilgandek, 1 soat"),
                 "start": ("Start", 10000, "10–12 slayd, zamonaviy dizayn, 3 soat"),
                 "pro": ("Professional", 15000, "15–20 slayd, animatsiya, diagrammalar, 6 soat"),
                 "premium": ("Premium", 20000, "20–30 slayd, Morph, neon dizayn, nutq matni, 12 soat"),
@@ -688,8 +689,8 @@ def services_kb(aud, lang: str = DEFAULT_LANG):
 
 def packages_kb(aud, svc, lang: str = DEFAULT_LANG):
     pk = CATALOG[aud]["services"][svc]["packages"]
-    styles = {"start": None, "pro": "primary", "premium": "success"}
-    icons = {"start": "star", "pro": "fire", "premium": "heart"}
+    styles = {"oddiy": None, "start": None, "pro": "primary", "premium": "success"}
+    icons = {"oddiy": "list", "start": "star", "pro": "fire", "premium": "heart"}
     rows = [[(f"{pkg_tr(aud, svc, k, lang)[0]} — {money(v[1], lang)}" + (" · 🐢" if turtle_kind(aud, svc, k) else ""),
               f"pkg:{aud}:{svc}:{k}", styles.get(k), icons.get(k))] for k, v in pk.items()]
     rows.append([(b(lang, "see_samples"), "samples", None, "samples")])
@@ -1436,7 +1437,7 @@ def tpl_sheets(kind: str, pkg: str = "") -> list:
         names = ["tpl_csheet1.jpg", "tpl_csheet2.jpg", "tpl_csheet3.jpg"]
     else:
         tiers = ["start", "pro", "premium"]
-        top = {"start": 1, "pro": 2}.get(pkg or "", 3)
+        top = {"oddiy": 1, "start": 1, "pro": 2}.get(pkg or "", 3)
         names = [f"tpl_sheet_{t}.jpg" for t in tiers[:top]]
     return [str(SAMPLES / x) for x in names]
 
@@ -3976,7 +3977,7 @@ async def show_ad_cmd(m: Message):
 
 
 # ------------------------------------------------------------------ ⏰ eslatmalar (muddat va to'lov)
-PKG_HOURS = {"start": 3, "pro": 6, "premium": 12}  # to'lovdan keyin, soatda
+PKG_HOURS = {"oddiy": 1, "start": 3, "pro": 6, "premium": 12}  # to'lovdan keyin, soatda
 URGENT_HOURS = 2
 OTHER_HOURS = 6                                       # paketsiz xizmatlar (mustaqil ish, referat…)
 WORK_FROM, WORK_TO = 10, 22                           # tunda tushsa — ertalab 10:00 ga

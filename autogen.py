@@ -262,6 +262,8 @@ def theme_no(o, key: str) -> int:
 def deck_design(o) -> tuple:
     """(shablon №, fan yo'nalishi, daraja). Mijoz aniq shablon tanlamagan bo'lsa — 🎯 fanga mos dizayn."""
     pkg = (o["package"] or "") if "package" in o.keys() else ""
+    if pkg == "oddiy":
+        return 0, None, "oddiy"
     tier = pkg if pkg in ("start", "pro", "premium") else "pro"
     bd = brief_dict(o)
     if re.search(r"№\s*\d", bd.get("style", "")):
@@ -810,7 +812,7 @@ def slide_count(o) -> int:
     m = re.search(r"\d+", v)
     if m:
         return max(6, min(int(m.group()), 40))
-    return {"start": 11, "pro": 16, "premium": 22}.get(o["package"] or "", 12)
+    return {"oddiy": 9, "start": 11, "pro": 16, "premium": 22}.get(o["package"] or "", 12)
 
 
 # ------------------------------------------------------------------ YOZMA ISHLAR (DOCX)
@@ -1077,6 +1079,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
         d = parse_json(raw)
         await step("build")
         tn, subj, tier = deck_design(o)
+        if tier == "oddiy":
+            deck = PlainDeck(lang)
+            data = deck.build(d, images)
+            return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, oddiy dizayn"
         deck = Deck(tn, lang, subj, tier)
         data = deck.build(d, images)
         design = f"🎯 {SD.NAMES[subj]} dizayni ({tier})" if subj else f"shablon №{deck.tn}"
@@ -1154,6 +1160,121 @@ async def read_cheque(data: bytes, mime: str = "image/jpeg") -> dict:
     return parse_json(raw)
 
 
+# ------------------------------------------------------------------ 📝 Oddiy paket: qo'lda qilingandek oddiy slaydlar
+class PlainDeck:
+    """Oq fon, qora matn, oddiy sarlavha va nuqtali ro'yxat — talaba PowerPoint'da o'zi qilgandek."""
+    BLUE = RGBColor(0x1F, 0x3A, 0x68)
+    BLACK = RGBColor(0x1A, 0x1A, 0x1A)
+    GRAY = RGBColor(0x55, 0x55, 0x55)
+
+    def __init__(self, lang: str):
+        self.lang = lang
+        self.p = Presentation()
+        self.p.slide_width, self.p.slide_height = Inches(13.333), Inches(7.5)
+        self.blank = self.p.slide_layouts[6]
+        self.n = 0
+
+    def slide(self):
+        self.n += 1
+        s = self.p.slides.add_slide(self.blank)
+        s.background.fill.solid()
+        s.background.fill.fore_color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        return s
+
+    def box(self, s, x, y, w, h, lines, size, color=None, bold=False, align=PP_ALIGN.LEFT, bullet=False, minsize=14):
+        tb = s.shapes.add_textbox(x, y, w, h)
+        tf = tb.text_frame
+        tf.word_wrap = True
+        if isinstance(lines, str):
+            lines = [lines]
+        total = sum(len(str(l)) for l in lines)
+        # oddiy avto-o'lcham: matn ko'p bo'lsa shrift kichrayadi
+        area = (w / 914400) * (h / 914400)
+        while size > minsize and total * (size / 72 * 0.5) * (size / 72 * 1.35) * 1.15 > area * 0.85:
+            size -= 1
+        for i, l in enumerate(lines):
+            par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            par.alignment = align
+            par.space_after = Pt(6 if bullet else 2)
+            r = par.add_run()
+            r.text = (("• " if bullet else "") + str(l)).strip()
+            f = r.font
+            f.size, f.bold, f.name = Pt(size), bold, "Calibri"
+            f.color.rgb = color or self.BLACK
+        return tb
+
+    def title(self, s, txt):
+        self.box(s, Inches(0.7), Inches(0.45), Inches(11.9), Inches(1.0), txt, 34, self.BLUE, True, minsize=24)
+        ln = s.shapes.add_connector(1, Inches(0.7), Inches(1.45), Inches(12.6), Inches(1.45))
+        ln.line.color.rgb = self.BLUE
+        ln.line.width = Pt(1.5)
+
+    @staticmethod
+    def pt_lines(points):
+        out = []
+        for p in points or []:
+            if isinstance(p, dict):
+                h, t = str(p.get("h") or "").strip(), str(p.get("t") or "").strip()
+                out.append(f"{h} — {t}" if h and t else h or t)
+            elif p:
+                out.append(str(p))
+        return out
+
+    def build(self, d, images) -> bytes:
+        tr = {"uz": ("Reja", "Xulosa", "Bajardi", "Qabul qildi", "E'tiboringiz uchun rahmat!"),
+              "ru": ("План", "Заключение", "Выполнил(а)", "Проверил(а)", "Спасибо за внимание!"),
+              "en": ("Outline", "Conclusion", "Prepared by", "Checked by", "Thank you for your attention!")}[self.lang if self.lang in ("uz", "ru", "en") else "uz"]
+        cv = d.get("cover") or {}
+        # 1. Titul
+        s = self.slide()
+        if cv.get("university"):
+            self.box(s, Inches(0.8), Inches(0.5), Inches(11.7), Inches(0.8), cv["university"], 20, self.GRAY, False, PP_ALIGN.CENTER)
+        self.box(s, Inches(0.8), Inches(2.2), Inches(11.7), Inches(1.9), d.get("title") or "", 40, self.BLUE, True, PP_ALIGN.CENTER, minsize=28)
+        if d.get("subtitle"):
+            self.box(s, Inches(1.5), Inches(4.0), Inches(10.3), Inches(0.9), d["subtitle"], 20, self.GRAY, False, PP_ALIGN.CENTER)
+        who = [x for x in (cv.get("author"), cv.get("group")) if x]
+        if who:
+            self.box(s, Inches(7.3), Inches(5.3), Inches(5.3), Inches(0.9), [f"{tr[2]}: {who[0]}"] + who[1:], 18, self.BLACK, False, PP_ALIGN.RIGHT)
+        if cv.get("teacher"):
+            self.box(s, Inches(7.3), Inches(6.15), Inches(5.3), Inches(0.5), f"{tr[3]}: {cv['teacher']}", 18, self.BLACK, False, PP_ALIGN.RIGHT)
+        # 2. Reja
+        if d.get("plan"):
+            s = self.slide()
+            self.title(s, tr[0])
+            self.box(s, Inches(0.9), Inches(1.8), Inches(11.5), Inches(5.2), [f"{i}. {p}" for i, p in enumerate(d["plan"], 1)], 26)
+        # 3. Kontent
+        imgs = list(images or [])
+        for k, sl in enumerate(d.get("slides") or []):
+            s = self.slide()
+            self.title(s, sl.get("title") or "")
+            lines = self.pt_lines(sl.get("points"))
+            st = sl.get("stat") or {}
+            if st.get("value"):
+                lines.append(f"{st.get('value')} — {st.get('label') or ''} {st.get('text') or ''}".strip())
+            img = imgs.pop(0) if imgs and k % 2 == 0 else None
+            if img:
+                self.box(s, Inches(0.8), Inches(1.75), Inches(7.0), Inches(5.3), lines, 22, bullet=True)
+                try:
+                    pic = s.shapes.add_picture(io.BytesIO(img), Inches(8.1), Inches(1.9))
+                    r = min(Inches(4.6) / pic.width, Inches(4.8) / pic.height)
+                    pic.width, pic.height = int(pic.width * r), int(pic.height * r)
+                except Exception:
+                    pass
+            else:
+                self.box(s, Inches(0.8), Inches(1.75), Inches(11.8), Inches(5.3), lines, 24, bullet=True)
+        # 4. Xulosa
+        if d.get("conclusion"):
+            s = self.slide()
+            self.title(s, tr[1])
+            self.box(s, Inches(0.8), Inches(1.75), Inches(11.8), Inches(5.3), self.pt_lines(d["conclusion"]), 24, bullet=True)
+        # 5. Rahmat
+        s = self.slide()
+        self.box(s, Inches(0.8), Inches(3.0), Inches(11.7), Inches(1.4), d.get("thanks") or tr[4], 40, self.BLUE, True, PP_ALIGN.CENTER)
+        out = io.BytesIO()
+        self.p.save(out)
+        return out.getvalue()
+
+
 # ------------------------------------------------------------------ 👀 bepul namuna: 1-slayd (titul) rasmi
 def cover_preview(o, lang: str = "uz") -> bytes:
     """Mijozning o'z mavzusi va ismi bilan titul slaydi — JPEG, 'NAMUNA' suv belgisi bilan. API sarflanmaydi."""
@@ -1162,6 +1283,8 @@ def cover_preview(o, lang: str = "uz") -> bytes:
     k = W / 13.333  # piksel / dyuym
     pt = H / 7.5 / 72  # piksel / punkt
     tn, subj, tier = deck_design(o)
+    if tier == "oddiy":
+        return plain_preview(o, lang)
     tn = tn or DEFAULT_THEME
     (_, bg, a1, a2, tx, mu, card, card_a, border, light, _f) = SD.theme(subj, tier) if subj else THEMES.get(tn, THEMES[DEFAULT_THEME])
     rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
@@ -1269,4 +1392,42 @@ def cover_preview(o, lang: str = "uz") -> bytes:
     img = Image.alpha_composite(img, wm).convert("RGB")
     out = io.BytesIO()
     img.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+def plain_preview(o, lang: str = "uz") -> bytes:
+    """Oddiy paket uchun 1-slayd namunasi: oq fon, ko'k sarlavha."""
+    from PIL import ImageDraw, ImageFont
+    W, H = 1600, 900
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    fd = BASE / "fonts"
+    F = lambda s, b=False: ImageFont.truetype(str(fd / ("LiberationSans-Bold.ttf" if b else "LiberationSans-Regular.ttf")), s)
+    bd = brief_dict(o)
+    title = o["topic"] or ""
+    words, lines, cur = title.split(), [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if d.textlength(t, font=F(64, True)) <= 1300 or not cur:
+            cur = t
+        else:
+            lines.append(cur); cur = w
+    lines.append(cur)
+    y = 330 - len(lines) * 40
+    for ln in lines[:3]:
+        d.text((W / 2, y), ln, font=F(64, True), fill=(31, 58, 104), anchor="mm"); y += 82
+    who = (bd.get("title") or "").split(",")[0].strip()
+    if who:
+        d.text((W - 120, 720), {"ru": "Выполнил(а): ", "en": "Prepared by: "}.get(lang, "Bajardi: ") + who, font=F(30), fill=(26, 26, 26), anchor="ra")
+    wm = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(wm)
+    txt = "NAMUNA · BIRZUMDA      "
+    tw = wd.textlength(txt, font=F(34, True))
+    for yy in range(0, H * 2, 190):
+        xx = -((yy // 190) % 2) * tw / 2
+        while xx < W * 2:
+            wd.text((xx, yy), txt, font=F(34, True), fill=(0, 0, 0, 26)); xx += tw
+    wm = wm.rotate(24, resample=Image.BICUBIC).crop((W // 2, H // 2, W // 2 + W, H // 2 + H))
+    img = Image.alpha_composite(img.convert("RGBA"), wm).convert("RGB")
+    out = io.BytesIO(); img.save(out, "JPEG", quality=88)
     return out.getvalue()

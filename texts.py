@@ -68,6 +68,7 @@ CAT_TR = {
     "ru": {
         "s": {"title": "🎓 Для студентов", "services": {
             "taqdimot": {"name": "Слайды (презентация)", "packages": {
+                "oddiy": ("Простой", "8–10 слайдов, простой классический дизайн — как сделано вручную, 1 час"),
                 "start": ("Start", "10–12 слайдов, современный дизайн, 3 часа"),
                 "pro": ("Professional", "15–20 слайдов, анимация, диаграммы, 6 часов"),
                 "premium": ("Premium", "20–30 слайдов, Morph, неон, текст речи, 12 часов")}},
@@ -99,6 +100,7 @@ CAT_TR = {
     "en": {
         "s": {"title": "🎓 For students", "services": {
             "taqdimot": {"name": "Slides (presentation)", "packages": {
+                "oddiy": ("Simple", "8–10 slides, plain classic design — looks hand-made, 1 hour"),
                 "start": ("Start", "10–12 slides, modern design, 3 hours"),
                 "pro": ("Professional", "15–20 slides, animation, charts, 6 hours"),
                 "premium": ("Premium", "20–30 slides, Morph, neon design, speech text, 12 hours")}},
