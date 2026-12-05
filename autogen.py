@@ -16,6 +16,7 @@ from pathlib import Path
 import aiohttp
 from PIL import Image
 
+import plain_design as PD
 import subject_design as SD
 
 from pptx import Presentation
@@ -257,6 +258,16 @@ def theme_no(o, key: str) -> int:
     if not n and key == "style":
         n = PKG_DEFAULT.get(pkg, DEFAULT_THEME)
     return n
+
+
+def plain_color(o) -> str:
+    """Oddiy paket rangi: mijoz tanlagan rang (so'rovnoma), bo'lmasa qo'shimcha istaklardan, bo'lmasa buyurtma raqamiga qarab."""
+    bd = brief_dict(o)
+    for t in (bd.get("style"), bd.get("extra"), o["details"] if "details" in o.keys() else ""):
+        k = PD.find(t or "")
+        if k:
+            return k
+    return PD.ORDER[(o["id"] if "id" in o.keys() else 0) % len(PD.ORDER)]
 
 
 def deck_design(o) -> tuple:
@@ -1080,9 +1091,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
         await step("build")
         tn, subj, tier = deck_design(o)
         if tier == "oddiy":
-            deck = PlainDeck(lang)
+            col = plain_color(o)
+            deck = PD.RibbonDeck(lang, col)
             data = deck.build(d, images)
-            return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, oddiy dizayn"
+            return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, oddiy dizayn ({PD.label(col)})"
         deck = Deck(tn, lang, subj, tier)
         data = deck.build(d, images)
         design = f"🎯 {SD.NAMES[subj]} dizayni ({tier})" if subj else f"shablon №{deck.tn}"
@@ -1396,7 +1408,12 @@ def cover_preview(o, lang: str = "uz") -> bytes:
 
 
 def plain_preview(o, lang: str = "uz") -> bytes:
-    """Oddiy paket uchun 1-slayd namunasi: oq fon, ko'k sarlavha."""
+    """Oddiy paket uchun 1-slayd namunasi — mijoz tanlagan rangda."""
+    bd = brief_dict(o)
+    return PD.preview(plain_color(o), o["topic"] or "", (bd.get("title") or "").split(",")[0].strip())
+
+
+def plain_preview_old(o, lang: str = "uz") -> bytes:
     from PIL import ImageDraw, ImageFont
     W, H = 1600, 900
     img = Image.new("RGB", (W, H), "white")

@@ -111,6 +111,7 @@ from texts import (BRIEF_REQUIRED, BRIEF_REQ_TX, FX, TPL, TPL_TX, tpl_label, tpl
                    BTN, CAT_TR, CHANNEL_LINE, COMMANDS, CURRENCY, DESCRIPTION, SHORT_DESC, DEFAULT_LANG, FROM, LANGS, NEGOTIABLE, TURTLE_ADDON_TX, TX,  # noqa: E402
                    DEADLINES as DL_TR, STATUS as ST_TR)
 import autogen as AG  # noqa: E402
+import plain_design as PD  # noqa: E402
 
 # Matnlardagi {e[kalit]} uchun premium emoji (ID bo'lmasa oddiy emoji)
 E_FALLBACK = {"hi": "👋", "star": "✨", "bot": "🤖", "student": "🎓", "teacher": "👩‍🏫", "edit": "✍️",
@@ -160,7 +161,7 @@ CATALOG = {
         "title": "🎓 Talabalar uchun",
         "services": {
             "taqdimot": {"name": "Slayd (taqdimot)", "packages": {
-                "oddiy": ("Oddiy", 5000, "8–10 slayd, oddiy klassik dizayn — o'zi qilgandek, 1 soat"),
+                "oddiy": ("Oddiy", 5000, "8–10 slayd, qo'lda qilingandek oddiy dizayn, 7 xil rang, 1 soat"),
                 "start": ("Start", 10000, "10–12 slayd, zamonaviy dizayn, 3 soat"),
                 "pro": ("Professional", 15000, "15–20 slayd, animatsiya, diagrammalar, 6 soat"),
                 "premium": ("Premium", 20000, "20–30 slayd, Morph, neon dizayn, nutq matni, 12 soat"),
@@ -1249,7 +1250,10 @@ def brief_label(key: str, lang: str = "uz") -> str:
 
 def brief_kb(lang: str, key: str, pkg: str = "", can_back: bool = False):
     opts = BRIEF_Q[key].get("opts", {}).get(lang, [])
-    if key in ("style", "cover"):  # 37 ta shablon — paketga ochiqlari, 4 tadan raqamli tugma
+    if key == "style" and pkg == "oddiy":  # 📝 Oddiy paket — shablon emas, rang tanlanadi
+        btns = [(PD.label(k, lang), f"bq:c:{k}", None) for k in PD.ORDER]
+        rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    elif key in ("style", "cover"):  # 37 ta shablon — paketga ochiqlari, 4 tadan raqamli tugma
         btns = [(f"№{n}", f"bq:o:{n - 1}", "primary") for n in tpl_allowed(pkg)]
         rows = [btns[i:i + 4] for i in range(0, len(btns), 4)]
         rows.append([(opts[-1], f"bq:o:{len(opts) - 1}", None)])
@@ -1303,6 +1307,18 @@ async def ask_brief(m: Message, state: FSMContext, lang: str):
     q = BRIEF_Q[qs[i]]
     pkg = data.get("pkg") or ""
     extra = ""
+    if qs[i] == "style" and pkg == "oddiy":
+        head = f"<b>{btr(lang, 'step', i=i + 1, n=len(qs))}</b>  {progress_bar(i, len(qs))}"
+        cap = {"ru": "🎨 <b>Выберите цвет оформления</b> — простой стиль, как будто сделано вручную в PowerPoint:",
+               "en": "🎨 <b>Choose a colour</b> — simple style, looks hand-made in PowerPoint:"}.get(
+            lang, "🎨 <b>Slayd rangini tanlang</b> — oddiy uslub, xuddi PowerPoint'da o'zingiz qilgandek:")
+        try:
+            await m.answer_photo(BufferedInputFile(await asyncio.to_thread(PD.palette_sheet, lang), "ranglar.jpg"))
+        except Exception as e:
+            logging.warning("rang albomi: %s", e)
+        msg = await m.answer(f"{head}\n\n{cap}", reply_markup=brief_kb(lang, qs[i], pkg, can_back=i > 0))
+        await state.update_data(bq_msg=msg.message_id)
+        return
     if qs[i] in ("style", "cover"):
         await send_tpl_album(m, "s" if qs[i] == "style" else "c", lang, "album_" + qs[i], pkg)
         mx = len(tpl_allowed(pkg))
@@ -1344,7 +1360,9 @@ async def brief_button(c: CallbackQuery, state: FSMContext):
     parts = c.data.split(":")
     data = await state.get_data()
     qs, i = data["bq"], data["bi"]
-    if parts[1] == "o" and i < len(qs):
+    if parts[1] == "c" and i < len(qs) and parts[2] in PD.PALETTES:
+        await brief_next(c.message, state, lang, "Rang: " + PD.label(parts[2], "uz").split(" ", 1)[1])
+    elif parts[1] == "o" and i < len(qs):
         opts = BRIEF_Q[qs[i]].get("opts", {}).get(lang, [])
         idx = int(parts[2])
         if qs[i] in ("style", "cover") and idx < len(TPL) and idx + 1 not in tpl_allowed(data.get("pkg") or ""):
