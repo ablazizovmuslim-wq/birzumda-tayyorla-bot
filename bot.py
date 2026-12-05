@@ -2640,6 +2640,31 @@ async def namuna_cmd(m: Message, bot: Bot, command: CommandObject = None):
     await m.answer(f"👀 Namuna slayd yuborildi: {', '.join('#' + str(o['id']) for o in rows)}")
 
 
+@router.message(Command("yangi", "new"))
+async def new_users_cmd(m: Message, command: CommandObject = None):
+    """/yangi — oxirgi 15 ta kirgan odam (ism, @username, vaqt, profilga havola); /yangi 30 — 30 ta."""
+    if not is_admin(m.from_user.id):
+        return
+    arg = ((command.args if command else "") or "").strip()
+    n = min(int(arg), 60) if arg.isdigit() else 15
+    with db() as con:
+        rows = con.execute("SELECT u.user_id, u.username, u.full_name, u.joined_at, u.blocked, "
+                           "(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id) AS n "
+                           "FROM users u ORDER BY u.joined_at DESC LIMIT ?", (n,)).fetchall()
+    if not rows:
+        await m.answer("Hali hech kim yo'q.")
+        return
+    lines = []
+    for r in rows:
+        nm = html.escape((r["full_name"] or "Mijoz")[:26])
+        un = f" @{html.escape(r['username'])}" if r["username"] else ""
+        tail = (f" · 📦 {r['n']}" if r["n"] else "") + (" · 🚫" if r["blocked"] else "")
+        lines.append(f'• <a href="tg://user?id={r["user_id"]}">{nm}</a>{un} — {_tz(r["joined_at"])}{tail}')
+    kb = ikb([[(f"👤 {(r['full_name'] or str(r['user_id']))[:24]}", f"au:card:{r['user_id']}", None)] for r in rows[:10]])
+    await m.answer(f"🆕 <b>Oxirgi {len(rows)} ta kirgan</b> (ismni bossangiz — profili ochiladi):\n\n" + "\n".join(lines),
+                   reply_markup=kb, disable_web_page_preview=True)
+
+
 @router.message(Command("blok", "blocked"))
 async def blocked_cmd(m: Message):
     if is_admin(m.from_user.id):
