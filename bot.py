@@ -74,6 +74,8 @@ GROUP_BONUS = int(os.getenv("GROUP_BONUS", "5000"))   # 5+ ishli guruhni yig'gan
 LOYALTY_LEVELS = [(10, 10), (5, 5)]  # 10+ buyurtma −10% (Oltin), 5+ −5% (Kumush); har 5-buyurtma −50%
 REMIND_PAY_HOURS = 3                 # to'lanmagan buyurtma haqida mijozga eslatma
 TZ_OFFSET = 5                        # Toshkent vaqti (UTC+5)
+INSTA_URL = os.getenv("INSTA_URL", "https://www.instagram.com/birzumda.bots/")  # 📸 obuna bo'lsa chegirma
+IG_PCT = int(os.getenv("IG_DISCOUNT", "50"))            # Instagram obunachisiga chegirma, % (0 — o'chiq)
 MAX_DISCOUNT_PCT = 50                                   # barcha chegirmalar jami ko'pi bilan 50%
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
 if WEBAPP_URL and not WEBAPP_URL.startswith("http"):
@@ -293,7 +295,7 @@ def init_db():
             ("orders", "qty", "INTEGER DEFAULT 1"), ("orders", "paid_at", "TEXT"), ("orders", "remind_pay", "INTEGER DEFAULT 0"),
             ("orders", "remind_adm", "INTEGER DEFAULT 0"), ("orders", "shop_id", "INTEGER"),
             ("orders", "ai_cost", "REAL DEFAULT 0"), ("orders", "auto", "TEXT DEFAULT ''"),
-            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("promos", "expires_at", "TEXT")]:
+            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("promos", "expires_at", "TEXT")]:
             cols = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
@@ -505,15 +507,33 @@ def loyalty_pct(uid: int) -> int:
     return 0
 
 
+def ig_ok(uid: int) -> bool:
+    """Instagram sahifamizga obuna bo'lganmi (admin bekor qilmagan)."""
+    if not IG_PCT:
+        return False
+    u = get_user(uid)
+    return bool(u) and (u["ig_sub"] or "") == "ok"
+
+
+def set_ig(uid: int, ig: str | None = None, status: str | None = None):
+    with db() as con:
+        if ig is not None:
+            con.execute("UPDATE users SET ig=? WHERE user_id=?", (ig, uid))
+        if status is not None:
+            con.execute("UPDATE users SET ig_sub=? WHERE user_id=?", (status, uid))
+
+
 def calc_price(uid: int, price: int, promo_pct: int = 0, use_bonus: bool = False, qty: int = 1) -> dict:
     """Chegirmalar: guruh → sodiqlik → do'st → promokod → bonus. Jami ko'pi bilan MAX_DISCOUNT_PCT%."""
     total = price * max(1, qty)
     res = {"full_price": total, "unit": price, "qty": qty, "group_off": 0, "grp_pct": 0, "loyalty_off": 0, "loy_pct": 0,
-           "welcome": 0, "promo_off": 0, "bonus_used": 0, "discount": 0, "price": total}
+           "welcome": 0, "promo_off": 0, "bonus_used": 0, "discount": 0, "price": total, "ig_off": 0}
     if not price:
         return res
     cap = total * MAX_DISCOUNT_PCT // 100
     used = 0
+    if ig_ok(uid):  # 📸 Instagram obunachisi — birinchi navbatda
+        res["ig_off"] = min(round(total * IG_PCT / 100 / 1000) * 1000, cap - used); used += res["ig_off"]
     res["grp_pct"] = group_pct(qty)
     res["group_off"] = min(total * res["grp_pct"] // 100, cap - used); used += res["group_off"]
     res["loy_pct"] = loyalty_pct(uid)
@@ -796,6 +816,7 @@ class Order(StatesGroup):
     group = State()
     gtopics = State()
     cheque = State()
+    ig = State()
 
 
 class Brief(StatesGroup):
@@ -1816,6 +1837,8 @@ async def show_confirm(m: Message, state: FSMContext):
         lines.append(fx(lang, "grp_line", n=qty, unit=money(calc["unit"], lang)))
     if calc["discount"]:
         lines.append(f"{tr(lang, 'f_price')}: <s>{money(calc['full_price'], lang)}</s>")
+        if calc.get("ig_off"):
+            lines.append(IG_TX["line"][lang].format(pct=IG_PCT) + f": −{money(calc['ig_off'], lang)}")
         if calc["group_off"]:
             lines.append(f"{fx(lang, 'grp_off', pct=calc['grp_pct'])}: −{money(calc['group_off'], lang)}")
         if calc["loyalty_off"]:
@@ -1843,8 +1866,102 @@ async def show_confirm(m: Message, state: FSMContext):
         txt += "\n" + tr(lang, "admin_price")
     elif can_turtle and tk != "add":
         txt += "\n\n" + ttr(lang, "hint", sum=money(TURTLE_ADDON, lang))
-    await m.answer(txt, reply_markup=confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", False),
-                                                lang, ("on" if tk == "add" else "") if can_turtle else None, qty))
+    kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", False),
+                    lang, ("on" if tk == "add" else "") if can_turtle else None, qty)
+    if price and IG_PCT and not sub_use and not free and not ig_ok(uid):
+        u = get_user(uid)
+        if not u or (u["ig_sub"] or "") != "no":
+            txt += "\n\n" + IG_TX["hint"][lang].format(pct=IG_PCT, save=money(round(calc["full_price"] * IG_PCT / 100 / 1000) * 1000, lang))
+            kb.inline_keyboard[:0] = ig_rows(lang)
+    await m.answer(txt, reply_markup=kb)
+
+
+IG_TX = {
+    "hint": {"uz": "📸 <b>Instagram sahifamizga obuna bo'ling — −{pct}%!</b> Siz {save} tejaysiz. Obuna bo'lib, «✅ Obuna bo'ldim» ni bosing 👇",
+             "ru": "📸 <b>Подпишитесь на наш Instagram — −{pct}%!</b> Вы сэкономите {save}. Подпишитесь и нажмите «✅ Я подписался» 👇",
+             "en": "📸 <b>Follow our Instagram — −{pct}%!</b> You save {save}. Follow and tap «✅ I followed» 👇"},
+    "btn_go": {"uz": "📸 Instagram'ga obuna bo'lish", "ru": "📸 Подписаться в Instagram", "en": "📸 Follow on Instagram"},
+    "btn_done": {"uz": "✅ Obuna bo'ldim", "ru": "✅ Я подписался", "en": "✅ I followed"},
+    "ask": {"uz": "📸 Instagram username'ingizni yozing (masalan: <code>madina_01</code>) — tekshiramiz:",
+            "ru": "📸 Напишите ваш username в Instagram (например: <code>madina_01</code>) — мы проверим:",
+            "en": "📸 Send your Instagram username (e.g. <code>madina_01</code>) — we'll check it:"},
+    "bad": {"uz": "Username noto'g'ri. Masalan: <code>madina_01</code>", "ru": "Неверный username. Например: <code>madina_01</code>",
+            "en": "Invalid username. Example: <code>madina_01</code>"},
+    "ok": {"uz": "🎉 Rahmat! Endi barcha buyurtmalaringizga <b>−{pct}% chegirma</b> ishlaydi 💜",
+           "ru": "🎉 Спасибо! Теперь на все ваши заказы действует <b>скидка −{pct}%</b> 💜",
+           "en": "🎉 Thanks! You now get <b>−{pct}% off</b> all your orders 💜"},
+    "line": {"uz": "📸 Instagram obunachisi −{pct}%", "ru": "📸 Подписчик Instagram −{pct}%", "en": "📸 Instagram follower −{pct}%"},
+    "revoked": {"uz": "❌ Instagram obunangiz topilmadi, chegirma o'chirildi. Obuna bo'lsangiz — /insta orqali qayta yuboring.",
+                "ru": "❌ Подписка в Instagram не найдена, скидка отключена. Подпишитесь и отправьте снова через /insta.",
+                "en": "❌ Instagram follow not found, discount removed. Follow and resend via /insta."},
+    "info": {"uz": "📸 <b>Instagram chegirmasi</b>\n\nSahifamizga obuna bo'ling — barcha buyurtmalar <b>−{pct}%</b>!\nMasalan: 10 000 so'mlik slayd — <b>5 000 so'm</b>.",
+             "ru": "📸 <b>Скидка за Instagram</b>\n\nПодпишитесь на нашу страницу — все заказы <b>−{pct}%</b>!\nНапример: слайды за 10 000 сум — <b>5 000 сум</b>.",
+             "en": "📸 <b>Instagram discount</b>\n\nFollow our page — all orders <b>−{pct}%</b>!\nE.g. 10,000 UZS slides — <b>5,000 UZS</b>."},
+    "have": {"uz": "✅ Siz Instagram obunachisiz — barcha buyurtmalar −{pct}% 💜", "ru": "✅ Вы подписчик Instagram — все заказы −{pct}% 💜",
+             "en": "✅ You're an Instagram follower — all orders −{pct}% 💜"},
+}
+IG_RE = re.compile(r"(?:https?://)?(?:www\.)?(?:instagram\.com/)?@?([A-Za-z0-9._]{1,30})/?(?:\?\S*)?")
+
+
+def ig_rows(lang: str):
+    return [[InlineKeyboardButton(text=IG_TX["btn_go"][lang], url=INSTA_URL, style="primary")],
+            [ibtn(IG_TX["btn_done"][lang], "ig:sub", "success", "ok")]]
+
+
+@router.message(Command("insta", "instagram"))
+async def insta_info(m: Message, state: FSMContext):
+    lang = L(m.from_user.id)
+    if ig_ok(m.from_user.id):
+        return await m.answer(IG_TX["have"][lang].format(pct=IG_PCT))
+    await m.answer(IG_TX["info"][lang].format(pct=IG_PCT), reply_markup=InlineKeyboardMarkup(inline_keyboard=ig_rows(lang)))
+
+
+@router.callback_query(F.data == "ig:sub")
+async def ig_sub(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    await c.answer()
+    if ig_ok(c.from_user.id):
+        return await c.message.answer(IG_TX["have"][lang].format(pct=IG_PCT))
+    await state.update_data(ig_from=(await state.get_state()) or "")
+    await state.set_state(Order.ig)
+    await c.message.answer(IG_TX["ask"][lang])
+
+
+@router.message(Order.ig, F.text, ~F.text.startswith("/"))
+async def ig_got(m: Message, state: FSMContext, bot: Bot):
+    uid, lang = m.from_user.id, L(m.from_user.id)
+    mt = IG_RE.fullmatch(m.text.strip())
+    if not mt:
+        return await m.answer(IG_TX["bad"][lang])
+    ig = mt.group(1).strip(".")
+    set_ig(uid, ig, "ok")  # avtomatik ochiladi, admin keyin tekshirib bekor qilishi mumkin
+    await m.answer(IG_TX["ok"][lang].format(pct=IG_PCT))
+    u = m.from_user
+    await notify_admins(bot,
+        f"📸 <b>Yangi Instagram obunachi</b> (chegirma ochildi)\n\n👤 {html.escape(u.full_name)}"
+        + (f" (@{u.username})" if u.username else "") + f"\n🆔 <code>{uid}</code>\n"
+        f"📷 https://instagram.com/{html.escape(ig)}\n\n"
+        f"Tekshirish: {INSTA_URL.rstrip('/')}/followers/ → qidiruvga <code>{html.escape(ig)}</code>\n"
+        "Obuna bo'lmagan bo'lsa — ❌ ni bosing.",
+        ikb([[("❌ Obuna yo'q — bekor qilish", f"igno:{uid}", "danger")]]))
+    data = await state.get_data()
+    if data.get("ig_from") == Order.confirm.state:
+        await show_confirm(m, state)
+    else:
+        await state.set_state(data.get("ig_from") or None)
+
+
+@admin_router.callback_query(F.data.startswith("igno:"))
+async def ig_revoke(c: CallbackQuery, bot: Bot):
+    uid = int(c.data.split(":")[1])
+    set_ig(uid, status="no")
+    await c.answer("Bekor qilindi")
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+        await c.message.reply("❌ Chegirma o'chirildi")
+        await bot.send_message(uid, IG_TX["revoked"][L(uid)])
+    except Exception as e:
+        logging.warning("igno: %s", e)
 
 
 @router.callback_query(Order.confirm, F.data == "turtle:toggle")
@@ -2333,6 +2450,12 @@ async def bonus_menu(m: Message):
     loy = fx(lang, "loy_menu", lvl=fx(lang, "lvl")[loyalty_level(n)], n=n,
              next=fx(lang, "loy_now") if left == 0 else fx(lang, "loy_next", k=left)) + "<i>" + fx(lang, "loy_rules") + "</i>"
     txt = txt + "\n\n" + ref_goals_text(uid, lang if lang in REF_GOAL_TX["menu"] else "uz") + "\n\n" + loy
+    if IG_PCT:
+        if ig_ok(uid):
+            txt += "\n\n" + IG_TX["have"][lang].format(pct=IG_PCT)
+        else:
+            txt += "\n\n" + IG_TX["info"][lang].format(pct=IG_PCT)
+            kb.inline_keyboard[:0] = ig_rows(lang)
     await m.answer(txt, reply_markup=kb, link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 

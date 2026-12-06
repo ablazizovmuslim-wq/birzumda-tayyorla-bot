@@ -478,13 +478,13 @@ TX = {
 # Bot menyusidagi buyruqlar (chap pastdagi «Menu» tugmasi)
 COMMANDS = {
     "uz": [("start", "Botni ishga tushirish"), ("order", "Buyurtma berish"), ("bonus", "Bonus va aksiyalar"),
-           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"),
+           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"), ("insta", "Instagram — −50% chegirma"),
            ("privacy", "Maxfiylik siyosati")],
     "ru": [("start", "Запустить бота"), ("order", "Сделать заказ"), ("bonus", "Бонусы и акции"),
-           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"),
+           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"), ("insta", "Instagram — скидка −50%"),
            ("privacy", "Политика конфиденциальности")],
     "en": [("start", "Start the bot"), ("order", "Place an order"), ("bonus", "Bonuses & promos"),
-           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"),
+           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"), ("insta", "Instagram — 50% off"),
            ("privacy", "Privacy policy")],
 }
 
