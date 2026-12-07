@@ -3849,7 +3849,8 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
     """🧾 Chekni Claude bilan o'qib tekshiradi: summa, karta, sana, takror chek. Hammasi mos — avtomatik tasdiq."""
     from datetime import timedelta
     acc = AG.cost_tracker()
-    reasons, info = [], {}
+    reasons, info, soft = [], {}, []   # soft — doimiy mijozda kechirsa bo'ladigan sabablar
+    extra_orders = []                  # bitta chek bilan bir nechta buyurtma to'langan bo'lsa
     try:
         if get_setting(f"cheque_{unique_id}"):
             reasons.append("bu chek avval boshqa buyurtmada ishlatilgan")
@@ -3870,7 +3871,19 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
         if not need or amount < need - 500:
             reasons.append(f"summa mos emas ({money(amount) if amount else 'o‘qilmadi'} / kerak {money(need)})")
         elif amount > need * 1.5 + 1000:
-            reasons.append(f"summa juda katta ({money(amount)} / kerak {money(need)}) — boshqa to'lovning cheki bo'lishi mumkin")
+            # mijozning boshqa to'lanmagan buyurtmalari bilan birga to'langanmi?
+            with db() as con:
+                others = con.execute("SELECT id, price FROM orders WHERE user_id=? AND status='new' AND id!=? AND price>0 "
+                                     "ORDER BY id", (o["user_id"], oid)).fetchall()
+            total, picked = need, []
+            for r in others:
+                if total + r["price"] <= amount + 500:
+                    total += r["price"]; picked.append(r["id"])
+            if picked and abs(amount - total) <= 1000:
+                extra_orders = picked
+            else:
+                r_ = f"summa juda katta ({money(amount)} / kerak {money(need)}) — boshqa to'lovning cheki bo'lishi mumkin"
+                reasons.append(r_); soft.append(r_)
         if not last4 or last4 != mine:
             reasons.append(f"qabul qiluvchi karta mos emas (*{last4 or '?'} / sizniki *{mine})")
         dt = None
@@ -3879,14 +3892,15 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
         except (TypeError, ValueError):
             pass
         if not dt:
-            reasons.append("chekda sana o'qilmadi")
+            reasons.append("chekda sana o'qilmadi"); soft.append(reasons[-1])
         elif not (datetime.now() - timedelta(hours=36) <= dt <= datetime.now() + timedelta(minutes=30)):
-            reasons.append("chek sanasi eski yoki noto'g'ri")
+            reasons.append("chek sanasi eski yoki noto'g'ri"); soft.append(reasons[-1])
         else:
             try:  # chek buyurtmadan OLDIN qilingan bo'lsa — eski (boshqa to'lovning) cheki
                 created = datetime.strptime(o["created_at"], "%Y-%m-%d %H:%M")
                 if dt < created - timedelta(minutes=5):
                     reasons.append(f"chek buyurtmadan oldin qilingan ({info.get('datetime')}) — eski chek bo'lishi mumkin")
+                    soft.append(reasons[-1])
             except (TypeError, ValueError):
                 pass
     except Exception as e:
@@ -3896,7 +3910,12 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
     o = get_order(oid)
     if not o or o["status"] != "paid":  # admin allaqachon qaror qilgan
         return
-    if reasons:
+    trusted = False
+    if reasons and len(reasons) == len(soft):  # faqat yumshoq sabablar — doimiy mijozga ishonamiz
+        with db() as con:
+            trusted = con.execute("SELECT COUNT(*) FROM orders WHERE user_id=? AND id!=? AND status IN ('work','done')",
+                                  (o["user_id"], oid)).fetchone()[0] > 0
+    if reasons and not trusted:
         await notify_admins(bot, f"🧾 #{oid} — <b>chek avtomatik tasdiqlanmadi</b>:\n• " + "\n• ".join(html.escape(r) for r in reasons)
                             + "\n\n" + who_html(o["user_id"], o["full_name"], o["username"])
                             + (f"\n🎟 Promokod: <code>{html.escape(o['promo'])}</code>" if o["promo"] else "")
@@ -3906,7 +3925,17 @@ async def check_cheque(bot: Bot, oid: int, file_id: str, unique_id: str, mime: s
     set_setting(f"cheque_{unique_id}", str(oid))
     note = (f"✅ #{oid} — <b>chek avtomatik tasdiqlandi</b>: {money(int(_digits(info.get('amount'))))} → karta "
             f"*{_digits(CARD_NUMBER)[-4:]}, {html.escape(str(info.get('datetime')))}.\nVaqtingiz bo'lganda kartangizga tushganini tekshirib qo'ying.")
+    if trusted:
+        note += "\n⭐ Doimiy mijoz — kichik farqlar kechirildi:\n• " + "\n• ".join(html.escape(r) for r in reasons)
+    if extra_orders:
+        note += "\n🧾 Shu chek bilan yana to'landi: " + ", ".join(f"#{x}" for x in extra_orders)
     await approve_order(bot, oid, None, note)
+    for x in extra_orders:  # bitta chek — bir nechta buyurtma
+        try:
+            set_status(x, "paid")
+            await approve_order(bot, x, None, f"✅ #{x} — #{oid} bilan bitta chekda to'langan, avtomatik tasdiqlandi.")
+        except Exception as e:
+            logging.warning("qo'shimcha buyurtma #%s: %s", x, e)
 
 
 @router.message(Command("avto", "auto"))
