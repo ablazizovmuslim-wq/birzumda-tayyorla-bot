@@ -295,7 +295,7 @@ def init_db():
             ("orders", "qty", "INTEGER DEFAULT 1"), ("orders", "paid_at", "TEXT"), ("orders", "remind_pay", "INTEGER DEFAULT 0"),
             ("orders", "remind_adm", "INTEGER DEFAULT 0"), ("orders", "shop_id", "INTEGER"),
             ("orders", "ai_cost", "REAL DEFAULT 0"), ("orders", "auto", "TEXT DEFAULT ''"),
-            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("promos", "expires_at", "TEXT")]:
+            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("promos", "expires_at", "TEXT")]:
             cols = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
@@ -1935,6 +1935,9 @@ async def ig_got(m: Message, state: FSMContext, bot: Bot):
         return await m.answer(IG_TX["bad"][lang])
     ig = mt.group(1).strip(".")
     set_ig(uid, ig, "ok")  # avtomatik ochiladi, admin keyin tekshirib bekor qilishi mumkin
+    with db() as con:  # to'lanmagan buyurtmalarga ham chegirma (agar boshqa chegirma bo'lmasa)
+        con.execute("""UPDATE orders SET discount=(full_price*?/100/1000)*1000, price=full_price-(full_price*?/100/1000)*1000
+                       WHERE user_id=? AND status='new' AND COALESCE(discount,0)=0 AND full_price>0""", (IG_PCT, IG_PCT, uid))
     await m.answer(IG_TX["ok"][lang].format(pct=IG_PCT))
     u = m.from_user
     await notify_admins(bot,
@@ -4295,6 +4298,323 @@ async def check_reminders(bot: Bot):
                                 admin_kb(o["id"], "work"))
 
 
+# ====================================================================== 🤖 AGENTLAR
+# 📊 Hisobotchi — kunlik hisobot (9:00 kechagi kun, 21:00 bugun) + /hisobot + /savol
+# 💰 Sotuvchi   — to'lanmagan buyurtmaga 2-eslatma, buyurtma bermagan yangi mijozga bir martalik taklif
+# 📢 Kontentchi — har kuni 10:00 da kanal/Instagram uchun post qoralamasi (admin tasdiqlaydi)
+AGENT_MODEL = os.getenv("AGENT_MODEL", "claude-haiku-5-5")   # arzon va tez model
+AGENTS = {"rep": "📊 Hisobotchi", "sell": "💰 Sotuvchi", "post": "📢 Kontentchi"}
+NUDGE_DAYS = (2, 14)       # ro'yxatdan o'tganiga 2–14 kun bo'lgan, hali buyurtma bermagan mijozlar
+NUDGE_PER_TICK = 15        # har 5 daqiqada ko'pi bilan shuncha xabar (spam bo'lmasin)
+
+
+def agent_on(key: str) -> bool:
+    return get_setting(f"agent_{key}", "1") == "1"
+
+
+async def agent_ask(system: str, prompt: str, max_tokens: int = 1200, schema: dict | None = None) -> str:
+    """Agentlar uchun Claude chaqiruvi (arzon model). Kalit yo'q bo'lsa — bo'sh qaytaradi."""
+    if not AG.API_KEY:
+        return ""
+    import aiohttp
+    body = {"model": AGENT_MODEL, "max_tokens": max_tokens, "system": system,
+            "messages": [{"role": "user", "content": prompt}]}
+    if schema:
+        body["output_config"] = {"format": {"type": "json_schema", "schema": schema}}
+    headers = {"x-api-key": AG.API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as s:
+            async with s.post(AG.API_URL, json=body, headers=headers) as r:
+                data = await r.json(content_type=None)
+                if r.status != 200:
+                    logging.warning("agent_ask %s: %s", r.status, str(data)[:300])
+                    return ""
+                return "".join(x.get("text", "") for x in data.get("content", []) if x.get("type") == "text").strip()
+    except Exception as e:
+        logging.warning("agent_ask: %s", e)
+        return ""
+
+
+def biz_snapshot(start: datetime, end: datetime) -> dict:
+    """Davr bo'yicha biznes ko'rsatkichlari (UTC vaqt, bazadagi kabi)."""
+    a, b_ = start.strftime("%Y-%m-%d %H:%M"), end.strftime("%Y-%m-%d %H:%M")
+    with db() as con:
+        q = lambda sql, *p: con.execute(sql, p).fetchone()[0]
+        new_users = q("SELECT COUNT(*) FROM users WHERE joined_at>=? AND joined_at<?", a, b_)
+        active = q("SELECT COUNT(*) FROM users WHERE last_seen>=? AND last_seen<?", a, b_)
+        orders = q("SELECT COUNT(*) FROM orders WHERE created_at>=? AND created_at<?", a, b_)
+        paid_rows = con.execute("SELECT * FROM orders WHERE paid_at>=? AND paid_at<? AND status IN ('work','done')",
+                                (a, b_)).fetchall()
+        by_svc: dict[str, int] = {}
+        for o in paid_rows:
+            k = service_label(o)
+            by_svc[k] = by_svc.get(k, 0) + 1
+        snap = {
+            "new_users": new_users, "active_users": active, "orders_created": orders,
+            "paid_orders": len(paid_rows), "revenue": sum(o["price"] or 0 for o in paid_rows),
+            "discounts_given": sum(o["discount"] or 0 for o in paid_rows),
+            "top_services": sorted(by_svc.items(), key=lambda x: -x[1])[:5],
+            "ai_cost_usd": round(q("SELECT COALESCE(SUM(ai_cost),0) FROM orders WHERE created_at>=? AND created_at<?", a, b_) or 0, 2),
+            # hozirgi holat
+            "waiting_payment": q("SELECT COUNT(*) FROM orders WHERE status='new'"),
+            "cheque_to_check": q("SELECT COUNT(*) FROM orders WHERE status='paid'"),
+            "in_work": q("SELECT COUNT(*) FROM orders WHERE status='work'"),
+            "price_talk": q("SELECT COUNT(*) FROM orders WHERE status='quote'"),
+            "users_total": q("SELECT COUNT(*) FROM users"),
+            "blocked_total": q("SELECT COUNT(*) FROM users WHERE blocked=1"),
+            "ig_followers": q("SELECT COUNT(*) FROM users WHERE ig_sub='ok'"),
+            "conversion_pct": 0,
+        }
+    if new_users:
+        snap["conversion_pct"] = round(100 * len({o["user_id"] for o in paid_rows}) / new_users, 1)
+    return snap
+
+
+def report_text(title: str, s: dict) -> str:
+    f = lambda n: f"{n:,}".replace(",", " ")
+    top = "\n".join(f"   • {html.escape(k)} — {v}" for k, v in s["top_services"]) or "   —"
+    return (f"📊 <b>{title}</b>\n\n"
+            f"👥 Yangi mijozlar: <b>{s['new_users']}</b> · faol: <b>{s['active_users']}</b>\n"
+            f"📦 Yangi buyurtmalar: <b>{s['orders_created']}</b> · to'langan: <b>{s['paid_orders']}</b>\n"
+            f"💰 Tushum: <b>{f(s['revenue'])}</b> so'm · chegirmalar: {f(s['discounts_given'])} so'm\n"
+            f"📈 Konversiya (yangi → to'lagan): <b>{s['conversion_pct']}%</b>\n"
+            f"🏆 Eng ko'p sotilgan:\n{top}\n\n"
+            f"⏳ To'lov kutilmoqda: <b>{s['waiting_payment']}</b> · 🧾 Chek: <b>{s['cheque_to_check']}</b> · "
+            f"🛠 Ishda: <b>{s['in_work']}</b> · 💬 Narx: <b>{s['price_talk']}</b>\n"
+            f"👤 Jami: {f(s['users_total'])} · 🚫 bloklagan: {s['blocked_total']} · 📸 Instagram: {s['ig_followers']}\n"
+            f"🤖 AI xarajati: ${s['ai_cost_usd']}")
+
+
+AGENT_SYS = ("Sen «Birzumda Tayyorla» biznesining tahlilchi-maslahatchisisan. Biznes: Telegram bot orqali talabalar va "
+             "o'qituvchilarga slayd, mustaqil ish, kurs ishi, referat va boshqalarni arzon (5 000–20 000 so'm) tayyorlab beradi. "
+             "Egasi — 18 yoshli talaba, maqsadi: mijozlar va faollikni oshirish. Javobni o'zbek tilida (lotin), qisqa, aniq, "
+             "raqamlarga tayanib yoz. Faqat berilgan ma'lumotdan foydalan, o'ylab topma. HTML teglar ishlatma, faqat oddiy matn.")
+
+
+async def report_insight(s: dict) -> str:
+    txt = await agent_ask(AGENT_SYS, "Ko'rsatkichlar (JSON):\n" + json.dumps(s, ensure_ascii=False)
+                          + "\n\n2–3 ta qisqa xulosa va bugun qilinadigan 1–2 ta aniq amaliy maslahat yoz (jami 600 belgigacha).",
+                          max_tokens=500)
+    return f"\n\n🧠 <b>Agent xulosasi</b>\n{html.escape(txt)}" if txt else ""
+
+
+async def send_report(bot: Bot, kind: str):
+    now = datetime.now()
+    if kind == "morning":
+        loc = local_now()
+        day0 = (loc - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=TZ_OFFSET)
+        s, title = biz_snapshot(day0, day0 + timedelta(days=1)), "Kechagi kun hisoboti"
+    elif kind == "week":
+        s, title = biz_snapshot(now - timedelta(days=7), now), "Oxirgi 7 kun"
+    elif kind == "month":
+        s, title = biz_snapshot(now - timedelta(days=30), now), "Oxirgi 30 kun"
+    else:
+        day0 = local_now().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=TZ_OFFSET)
+        s, title = biz_snapshot(day0, now), "Bugungi hisobot"
+    await notify_admins(bot, report_text(title, s) + await report_insight(s))
+
+
+@router.message(Command("hisobot", "report"))
+async def hisobot_cmd(m: Message, command: CommandObject, bot: Bot):
+    if not is_admin(m.from_user.id):
+        return
+    arg = (command.args or "").strip().lower()
+    kind = {"hafta": "week", "week": "week", "oy": "month", "month": "month", "kecha": "morning"}.get(arg, "today")
+    await m.answer("📊 Hisobot tayyorlanyapti…")
+    await send_report(bot, kind)
+
+
+@router.message(Command("savol", "ask"))
+async def savol_cmd(m: Message, command: CommandObject):
+    if not is_admin(m.from_user.id):
+        return
+    q_ = (command.args or "").strip()
+    if not q_:
+        return await m.answer("Masalan: <code>/savol bu hafta qaysi xizmat ko'p sotildi va nima qilsam ko'proq sotiladi?</code>")
+    if not AG.API_KEY:
+        return await m.answer("⚠️ ANTHROPIC_API_KEY yo'q — Railway → Variables'ga qo'shing.")
+    now = datetime.now()
+    data = {"oxirgi_24_soat": biz_snapshot(now - timedelta(days=1), now),
+            "oxirgi_7_kun": biz_snapshot(now - timedelta(days=7), now),
+            "oxirgi_30_kun": biz_snapshot(now - timedelta(days=30), now),
+            "narxlar": {aud: {k: (v.get("price") or {p: x[1] for p, x in (v.get("packages") or {}).items()})
+                              for k, v in c.get("services", {}).items()} for aud, c in CATALOG.items()},
+            "instagram_chegirma_pct": IG_PCT}
+    await m.answer("🧠 O'ylayapman…")
+    ans = await agent_ask(AGENT_SYS, f"Ma'lumotlar (JSON):\n{json.dumps(data, ensure_ascii=False)}\n\nEgasining savoli: {q_}",
+                          max_tokens=900)
+    await m.answer(html.escape(ans) if ans else "⚠️ Javob olinmadi, keyinroq urinib ko'ring.")
+
+
+# --- 💰 Sotuvchi
+SELL_TX = {
+    "pay2": {"uz": "👋 #{oid} buyurtmangiz hali sizni kutyapti!\n\n📸 Instagram sahifamizga obuna bo'lsangiz, narx <b>−{pct}%</b> arzonlashadi — /insta\n"
+                   "Savol bo'lsa: @Birzumda_Support_bot",
+             "ru": "👋 Ваш заказ #{oid} всё ещё ждёт вас!\n\n📸 Подпишитесь на наш Instagram — цена станет <b>−{pct}%</b> ниже — /insta\n"
+                   "Вопросы: @Birzumda_Support_bot",
+             "en": "👋 Your order #{oid} is still waiting!\n\n📸 Follow our Instagram and the price drops <b>−{pct}%</b> — /insta\n"
+                   "Questions: @Birzumda_Support_bot"},
+    "nudge": {"uz": "👋 Salom! Slayd, mustaqil ish yoki referat kerakmi?\n\n"
+                    "✨ Oddiy slayd — atigi <b>5 000 so'm</b>, 1 soatda tayyor\n👀 To'lovdan oldin 1-slaydni <b>bepul</b> ko'rasiz\n"
+                    "📸 Instagram'ga obuna bo'lsangiz — yana <b>−{pct}%</b> (/insta)\n\nBuyurtma berish uchun tugmani bosing 👇",
+              "ru": "👋 Привет! Нужны слайды, самостоятельная или реферат?\n\n"
+                    "✨ Простые слайды — всего <b>5 000 сум</b>, готово за 1 час\n👀 Первый слайд вы увидите <b>бесплатно</b> до оплаты\n"
+                    "📸 Подписка на Instagram — ещё <b>−{pct}%</b> (/insta)\n\nНажмите кнопку, чтобы заказать 👇",
+              "en": "👋 Hi! Need slides, an essay or a paper?\n\n"
+                    "✨ Simple slides — just <b>5,000 UZS</b>, ready in 1 hour\n👀 See slide 1 <b>for free</b> before paying\n"
+                    "📸 Follow our Instagram — another <b>−{pct}%</b> (/insta)\n\nTap the button to order 👇"},
+}
+
+
+async def sell_tick(bot: Bot):
+    now = datetime.now()
+    with db() as con:
+        unpaid = con.execute("SELECT * FROM orders WHERE status='new' AND remind_pay=1 AND price>0").fetchall()
+    for o in unpaid:
+        created = parse_dt(o["created_at"])
+        if not created or not (timedelta(hours=24) <= now - created <= timedelta(days=5)):
+            continue
+        with db() as con:
+            con.execute("UPDATE orders SET remind_pay=2 WHERE id=?", (o["id"],))
+        lang = L(o["user_id"])
+        if ig_ok(o["user_id"]) or not IG_PCT:
+            continue  # chegirmasi allaqachon bor — ortiqcha bezovta qilmaymiz
+        try:
+            await bot.send_message(o["user_id"], SELL_TX["pay2"][lang].format(oid=o["id"], pct=IG_PCT))
+        except Exception as e:
+            logging.info("sell pay2: %s", e)
+    lo = (now - timedelta(days=NUDGE_DAYS[1])).strftime("%Y-%m-%d %H:%M")
+    hi = (now - timedelta(days=NUDGE_DAYS[0])).strftime("%Y-%m-%d %H:%M")
+    with db() as con:
+        rows = con.execute("""SELECT user_id FROM users WHERE nudged=0 AND blocked=0 AND joined_at>=? AND joined_at<=?
+                              AND user_id NOT IN (SELECT DISTINCT user_id FROM orders) LIMIT ?""",
+                           (lo, hi, NUDGE_PER_TICK)).fetchall()
+    for r in rows:
+        uid = r["user_id"]
+        if is_admin(uid):
+            continue
+        with db() as con:
+            con.execute("UPDATE users SET nudged=1 WHERE user_id=?", (uid,))
+        lang = L(uid)
+        try:
+            await bot.send_message(uid, SELL_TX["nudge"][lang].format(pct=IG_PCT),
+                                   reply_markup=ikb([[(b(lang, "order"), "go_order", "success", "order")]]))
+        except Exception as e:
+            logging.info("sell nudge %s: %s", uid, e)
+        await asyncio.sleep(0.1)
+
+
+# --- 📢 Kontentchi
+POST_TOPICS = ["Oddiy slayd atigi 5 000 so'm — 1 soatda tayyor", "Instagram'ga obuna bo'lsang −50% chegirma",
+               "🐢 Toshbaqa o'qituvchi — slaydda gapirib tushuntiradi", "To'lovdan oldin 1-slayd bepul namuna",
+               "Do'stingni taklif qil — 5 ta do'st = bepul Start slayd", "Kurs ishi va mustaqil ish — tez va arzon",
+               "Talabalar uchun foydali maslahat: yaxshi taqdimot qilish sirlari", "O'qituvchilar uchun: O'UM, dars ishlanmasi, testlar",
+               "Mijozlar fikri va natijalar", "Imtihon/sessiya oldidan tayyorgarlik — vaqtni tejash"]
+POST_SCHEMA = {"type": "object", "additionalProperties": False,
+               "properties": {"post": {"type": "string"}, "ig_caption": {"type": "string"}, "story": {"type": "string"}},
+               "required": ["post", "ig_caption", "story"]}
+
+
+async def make_post(bot: Bot, topic: str | None = None):
+    loc = local_now()
+    topic = topic or POST_TOPICS[loc.timetuple().tm_yday % len(POST_TOPICS)]
+    raw = await agent_ask(
+        "Sen «Birzumda Tayyorla» (@Birzumda_Tayyorla_bot) uchun SMM-kontentchisan. Auditoriya — O'zbekiston talabalari va "
+        "o'qituvchilari. O'zbek tilida (lotin), jonli, emojilar bilan, sotuvchi lekin halol yoz: faqat berilgan faktlar — "
+        "narxlar: Oddiy slayd 5 000, Start 10 000, Pro 15 000, Premium 20 000 so'm; referat 10 000, kurs ishi 20 000; "
+        "Instagram (birzumda.bots) obunachilariga −50%; 1-slayd bepul namuna; tuzatish bepul. O'ylab topilgan raqam yozma.",
+        f"Bugungi mavzu: {topic}.\npost — Telegram kanal uchun (500–700 belgi, oxirida @Birzumda_Tayyorla_bot), "
+        "ig_caption — Instagram uchun (400 belgigacha + 8–12 ta heshteg), story — bitta storis g'oyasi (nima tasvir, qanday matn).",
+        max_tokens=1200, schema=POST_SCHEMA)
+    try:
+        d = json.loads(raw)
+    except Exception:
+        d = {}
+    if not d.get("post"):
+        return
+    set_setting("agent_post_last", json.dumps(d, ensure_ascii=False))
+    kb_rows = [[("🔄 Boshqasi", "agp:new", "primary")]]
+    if CHANNEL:
+        kb_rows.insert(0, [("📢 Kanalga joylash", "agp:pub", "success")])
+    await notify_admins(bot, f"📢 <b>Kontentchi — bugungi post</b>\n<i>Mavzu: {html.escape(topic)}</i>\n\n"
+                             f"<b>Telegram kanal:</b>\n{html.escape(d['post'])}", ikb(kb_rows))
+    await notify_admins(bot, f"📸 <b>Instagram caption:</b>\n<code>{html.escape(d['ig_caption'])}</code>\n\n"
+                             f"🎬 <b>Storis g'oyasi:</b>\n{html.escape(d['story'])}")
+
+
+@admin_router.callback_query(F.data.in_({"agp:pub", "agp:new"}))
+async def agent_post_cb(c: CallbackQuery, bot: Bot):
+    if c.data == "agp:new":
+        await c.answer("Yangisi tayyorlanyapti…")
+        import random
+        return await make_post(bot, random.choice(POST_TOPICS))
+    d = json.loads(get_setting("agent_post_last") or "{}")
+    if not d.get("post") or not CHANNEL:
+        return await c.answer("Post yoki kanal yo'q", show_alert=True)
+    try:
+        await bot.send_message(CHANNEL if CHANNEL.startswith("@") or CHANNEL.lstrip("-").isdigit() else "@" + CHANNEL.rstrip("/").split("/")[-1],
+                               html.escape(d["post"]))
+        await c.answer("✅ Kanalga joylandi")
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception as e:
+        await c.answer(f"Xato: {e}"[:190], show_alert=True)
+
+
+@router.message(Command("post_ai", "kontent"))
+async def kontent_cmd(m: Message, command: CommandObject, bot: Bot):
+    if not is_admin(m.from_user.id):
+        return
+    await m.answer("📢 Post tayyorlanyapti…")
+    await make_post(bot, (command.args or "").strip() or None)
+
+
+# --- boshqaruv va jadval
+@router.message(Command("agentlar", "agents"))
+async def agents_cmd(m: Message):
+    if not is_admin(m.from_user.id):
+        return
+    await m.answer(agents_text(), reply_markup=agents_kb())
+
+
+def agents_text() -> str:
+    key = "✅ bor" if AG.API_KEY else "❌ yo'q (Railway → ANTHROPIC_API_KEY)"
+    return ("🤖 <b>Agentlar</b>\n\n"
+            "📊 <b>Hisobotchi</b> — har kuni 9:00 (kecha) va 21:00 (bugun) hisobot. /hisobot [hafta|oy], /savol &lt;savol&gt;\n"
+            "💰 <b>Sotuvchi</b> — to'lanmagan buyurtmaga 24 soatdan keyin 2-eslatma (Instagram −50% bilan); "
+            "2–14 kun oldin kelib buyurtma bermaganlarga bir martalik taklif\n"
+            "📢 <b>Kontentchi</b> — har kuni 10:00 da kanal posti, Instagram caption va storis g'oyasi. /kontent [mavzu]\n\n"
+            f"🔑 Claude kaliti: {key} · model: <code>{AGENT_MODEL}</code>")
+
+
+def agents_kb():
+    return ikb([[(f"{'🟢' if agent_on(k) else '🔴'} {n}", f"agt:{k}", "success" if agent_on(k) else "danger")]
+                for k, n in AGENTS.items()])
+
+
+@admin_router.callback_query(F.data.startswith("agt:"))
+async def agents_toggle(c: CallbackQuery):
+    k = c.data.split(":")[1]
+    if k in AGENTS:
+        set_setting(f"agent_{k}", "0" if agent_on(k) else "1")
+    await c.answer("OK")
+    await c.message.edit_text(agents_text(), reply_markup=agents_kb())
+
+
+async def agents_tick(bot: Bot):
+    loc = local_now()
+    day = loc.strftime("%Y-%m-%d")
+    if agent_on("rep"):
+        for hour, kind in ((9, "morning"), (21, "today")):
+            if loc.hour == hour and get_setting(f"agent_rep_{kind}") != day:
+                set_setting(f"agent_rep_{kind}", day)
+                await send_report(bot, kind)
+    if agent_on("post") and AG.API_KEY and loc.hour == 10 and get_setting("agent_post_day") != day:
+        set_setting("agent_post_day", day)
+        await make_post(bot)
+    if agent_on("sell") and 10 <= loc.hour < 21:  # mijozlarni kechasi bezovta qilmaymiz
+        await sell_tick(bot)
+
+
 async def reminders_loop(bot: Bot):
     await asyncio.sleep(20)
     while True:
@@ -4306,6 +4626,10 @@ async def reminders_loop(bot: Bot):
             await check_monthly_promo(bot)
         except Exception as e:
             logging.warning("Oylik aksiya xatosi: %s", e)
+        try:
+            await agents_tick(bot)
+        except Exception as e:
+            logging.warning("Agentlar xatosi: %s", e)
         await asyncio.sleep(300)  # har 5 daqiqada
 
 
