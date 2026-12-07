@@ -1188,8 +1188,39 @@ def safe_name(s: str) -> str:
     return (re.sub(r"\s+", "_", s)[:50] or "ish")
 
 
-async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
-    """→ (fayl_nomi, baytlar, qisqa_hisobot). progress(stage, done, total) — holat xabarini yangilash uchun."""
+FIX_RULES = """
+================ TUZATISH ================
+MIJOZNING TUZATISH TALABI (eng muhim — albatta to'liq bajar):
+{fix}
+
+AVVALGI VARIANT (mijozga yuborilgan):
+{prev}
+
+VAZIFA: avvalgi variantni asos qilib ol. Mijoz so'ramagan joylarni o'zgartirma — mazmun, tartib va matnlar saqlansin.
+Faqat so'ralgan o'zgarishlarni kirit: qo'shish so'ralsa — yangi slaydlar qo'sh (mavzu bo'yicha mos joyga), olib tashlash yoki
+o'zgartirish so'ralsa — shuni qil. Raqam/fakt so'ralsa — faqat ishonchli, umum qabul qilingan ma'lumot yoz.
+Bu tuzatishda slaydlar soni qoidasi o'rniga: "slides" uzunligi {lo}–{hi} ta bo'lsin."""
+
+
+def deck_text(pptx_bytes: bytes) -> str:
+    """Tayyor PPTX dan slaydlar matni (eski buyurtmalar uchun — JSON saqlanmagan bo'lsa)."""
+    from pptx import Presentation
+    prs = Presentation(io.BytesIO(pptx_bytes))
+    out = []
+    for i, sl in enumerate(prs.slides, 1):
+        t = []
+        for sh in sl.shapes:
+            if sh.has_text_frame:
+                x = " ".join(p.text.strip() for p in sh.text_frame.paragraphs if p.text.strip())
+                if x and not re.fullmatch(r"\d{1,2}|VS|\d{4}", x):
+                    t.append(x)
+        out.append(f"[{i}-slayd] " + " | ".join(t))
+    return "\n".join(out)
+
+
+async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: str = "", prev=None, out: dict | None = None):
+    """→ (fayl_nomi, baytlar, qisqa_hisobot). progress(stage, done, total) — holat xabarini yangilash uchun.
+    fix — mijozning tuzatish talabi; prev — avvalgi variant (JSON dict yoki slaydlar matni); out["json"] — slaydlar JSON."""
 
     async def step(stage, done=0, total=0):
         if progress:
@@ -1214,9 +1245,20 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
         n = slide_count(o)
         await step("write")
         notes = (o["package"] or "") in ("pro", "premium")
-        raw = await claude(SLIDES_SYSTEM, content_blocks(slides_prompt(ctx, lang, n, len(images), notes), images, blocks, texts),
-                           max_tokens=12000, schema=SLIDES_SCHEMA)
+        prompt = slides_prompt(ctx, lang, n, len(images), notes)
+        if fix:
+            if isinstance(prev, dict):
+                lo = len(prev.get("slides") or []) or max(n - 4, 2)
+                prev_s = json.dumps(prev, ensure_ascii=False)
+            else:
+                lo = max(n - 4, 2, len(re.findall(r"\[\d+-slayd\]", prev or "")) - 4)
+                prev_s = prev or "(saqlanmagan — buyurtma bo'yicha qaytadan, tuzatishni hisobga olib yoz)"
+            prompt += FIX_RULES.format(fix=fix, prev=prev_s[:30000], lo=lo, hi=lo + 6)
+        raw = await claude(SLIDES_SYSTEM, content_blocks(prompt, images, blocks, texts),
+                           max_tokens=16000 if fix else 12000, schema=SLIDES_SCHEMA)
         d = parse_json(raw)
+        if out is not None:
+            out["json"] = d
         await step("build")
         tn, subj, tier = deck_design(o)
         if tier == "oddiy":
@@ -1230,6 +1272,8 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None):
         return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, {design}, animatsiyali"
 
     pages = page_count(o, kind)
+    if fix:
+        ctx += ("\n\nMIJOZNING TUZATISH TALABI (avvalgi variantga; eng muhim — albatta bajar): " + fix)
     await step("plan")
     outline = parse_json(await claude(PAPER_SYSTEM, content_blocks(paper_outline_prompt(ctx, lang, pages, kind), images, blocks, texts),
                                       max_tokens=4000, schema=OUTLINE_SCHEMA))

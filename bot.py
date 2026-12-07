@@ -3693,7 +3693,28 @@ async def live_edit(bot: Bot, targets: list, text_for):
             pass
 
 
-async def run_auto(bot: Bot, oid: int, to_client: bool = True):
+async def prev_variant(bot: Bot, oid: int):
+    """Avvalgi avtomatik variant: saqlangan JSON yoki yuborilgan PPTX matni."""
+    raw = get_setting(f"ai_json_{oid}")
+    if raw:
+        try:
+            return json.loads(raw)
+        except Exception:
+            pass
+    fid = get_setting(f"ai_file_{oid}")
+    if fid:
+        try:
+            f = await bot.get_file(fid)
+            buf = await bot.download_file(f.file_path)
+            data = buf.read()
+            if data[:2] == b"PK":
+                return AG.deck_text(data)
+        except Exception as e:
+            logging.warning("Avvalgi variant o'qilmadi #%s: %s", oid, e)
+    return None
+
+
+async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
     o = get_order(oid)
     if not o:
         return
@@ -3723,12 +3744,17 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True):
     async def progress(stage, done=0, total=0):
         await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, stage, done, total, state["note"]))
 
+    prev = await prev_variant(bot, oid) if fix else None
     try:
         last_err = None
         for attempt in range(2):  # bitta nosozlikda — butun ishni yana bir marta urinib ko'ramiz
             try:
+                gen_out = {}
                 name, data, report = await asyncio.wait_for(
-                    AG.generate(bot, o, svc_tr(o["audience"], o["service"], "uz")[0], ul, progress=progress), timeout=900)
+                    AG.generate(bot, o, svc_tr(o["audience"], o["service"], "uz")[0], ul, progress=progress,
+                                fix=fix, prev=prev, out=gen_out), timeout=900)
+                if gen_out.get("json"):
+                    set_setting(f"ai_json_{oid}", json.dumps(gen_out["json"], ensure_ascii=False))
                 break
             except AG.AutoError as e:
                 last_err = e
@@ -3746,7 +3772,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True):
             con.execute("UPDATE orders SET auto='ok', ai_cost=COALESCE(ai_cost,0)+? WHERE id=?", (cost, oid))
         kb = ikb([[("🔁 Qayta yaratish", f"adm:regen:{oid}", None)]] +
                  ([] if to_client else [[("📤 Mijozga yuborish", f"adm:pushai:{oid}", "success")]]))
-        cap = (f"🤖 #{oid} — {'mijozga yuborildi ✅' if to_client else 'yangi variant (mijoz hali ko‘rmadi)'}\n"
+        cap = (f"🤖 #{oid}{' · ✏️ tuzatildi' if fix else ''} — {'mijozga yuborildi ✅' if to_client else 'yangi variant (mijoz hali ko‘rmadi)'}\n"
                f"{html.escape(service_label(o))} · {report}\n💵 ${cost:.2f}")
         sent_fid = None
         for aid in ADMIN_IDS:
@@ -3767,7 +3793,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True):
                 sent_fid = sent_fid or msg.document.file_id
             set_status(oid, "done")
             await bot.send_message(o["user_id"], tr(ul, "done", oid=oid, contact=CONTACT), reply_markup=fix_kb(oid, ul))
-            if not is_admin(o["user_id"]):
+            if not is_admin(o["user_id"]) and not fix:
                 await ask_review(bot, get_order(oid))
         if sent_fid:
             set_setting(f"ai_file_{oid}", sent_fid)
@@ -4151,6 +4177,14 @@ async def fix_start(c: CallbackQuery, state: FSMContext):
     await c.message.answer(CX["fix_ask"][L(c.from_user.id)].format(oid=oid))
 
 
+AUTO_FIX_MAX = 3  # bitta buyurtmaga nechta avtomatik tuzatish (keyin — admin qo'lda)
+FIX_TX = {
+    "auto": {"uz": "🤖 Qabul qilindi! Tuzatishni bot hozir o'zi bajaradi — yangi fayl bir necha daqiqada shu chatga keladi.",
+             "ru": "🤖 Принято! Бот сейчас сам внесёт правки — новый файл придёт в этот чат через несколько минут.",
+             "en": "🤖 Got it! The bot is making the changes now — the new file will arrive here in a few minutes."},
+}
+
+
 @router.message(FixReq.text, ~F.text.startswith("/") | ~F.text)
 async def fix_got(m: Message, state: FSMContext, bot: Bot):
     oid = (await state.get_data()).get("fix_oid")
@@ -4159,14 +4193,29 @@ async def fix_got(m: Message, state: FSMContext, bot: Bot):
     lang = L(m.from_user.id)
     with db() as con:
         con.execute("UPDATE orders SET status='work' WHERE id=?", (oid,))
+    text = (m.text or m.caption or "").strip()
+    try:
+        n_fix = int(get_setting(f"fix_n_{oid}", "0") or 0)
+    except ValueError:
+        n_fix = 0
+    # avtomatik: bot o'zi yasagan ish, matnli so'rov, rasm/fayl yo'q, limit tugamagan
+    auto = (o and auto_ready(o) and text and not (m.photo or m.document or m.video)
+            and get_setting(f"ai_file_{oid}") and n_fix < AUTO_FIX_MAX)
     for aid in ADMIN_IDS:
         try:
             await bot.send_message(aid, f"✏️ <b>Tuzatish so'raldi</b> — #{oid} {html.escape(service_label(o))}\n"
                                         f"👤 {html.escape(m.from_user.full_name)} (<code>{m.from_user.id}</code>)\n\n"
-                                        f"Tuzatilgan faylni yuborish: /yubor_{oid}")
+                                        + (f"🤖 Bot avtomatik tuzatyapti ({n_fix + 1}/{AUTO_FIX_MAX}). "
+                                           f"Natija sizga ham keladi; o'zingiz yubormoqchi bo'lsangiz: /yubor_{oid}" if auto else
+                                           f"Tuzatilgan faylni yuborish: /yubor_{oid}"))
             await bot.copy_message(aid, m.chat.id, m.message_id)
         except Exception as e:
             logging.warning("Tuzatish so'rovi yuborilmadi: %s", e)
+    if auto:
+        set_setting(f"fix_n_{oid}", str(n_fix + 1))
+        await m.answer(FIX_TX["auto"].get(lang) or FIX_TX["auto"]["uz"], reply_markup=mkb(m.from_user.id))
+        asyncio.create_task(run_auto(bot, oid, True, fix=text[:2000]))
+        return
     await m.answer(CX["fix_ok"][lang], reply_markup=mkb(m.from_user.id))
 
 
