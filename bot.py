@@ -1242,14 +1242,113 @@ async def choose_pkg(c: CallbackQuery, state: FSMContext):
     await c.answer()
 
 
+TSUG_TX = {
+    "btn": {"uz": "💡 Mavzu tanlay olmayapman — taklif qiling", "ru": "💡 Не могу выбрать тему — предложите", "en": "💡 Can't pick a topic — suggest one"},
+    "ask": {"uz": "🎓 <b>Mavzu tanlashda yordam beraman!</b>\n\nQaysi <b>fan</b> bo'yicha va qaysi <b>kurs/sinf</b>? Xohlasangiz, qiziqishingizni ham yozing.\n"
+                  "Masalan: «Jismoniy tarbiya, 2-kurs, bolalar bilan ishlash»",
+            "ru": "🎓 <b>Помогу выбрать тему!</b>\n\nПо какому <b>предмету</b> и какой <b>курс/класс</b>? Можно добавить, что вам интересно.\n"
+                  "Например: «Физкультура, 2 курс, работа с детьми»",
+            "en": "🎓 <b>I'll help you pick a topic!</b>\n\nWhich <b>subject</b> and which <b>year/grade</b>? You can add your interests too.\n"
+                  "E.g. «Physical education, 2nd year, working with children»"},
+    "wait": {"uz": "⏳ Mavzular tayyorlanmoqda…", "ru": "⏳ Подбираю темы…", "en": "⏳ Picking topics…"},
+    "list": {"uz": "🎓 <b>Sizga mos mavzular:</b>\n\n{items}\n\nRaqamini tanlang yoki o'z mavzuingizni yozing 👇",
+             "ru": "🎓 <b>Подходящие темы:</b>\n\n{items}\n\nВыберите номер или напишите свою тему 👇",
+             "en": "🎓 <b>Topics for you:</b>\n\n{items}\n\nPick a number or type your own topic 👇"},
+    "more": {"uz": "🔄 Boshqa mavzular", "ru": "🔄 Другие темы", "en": "🔄 Other topics"},
+    "fail": {"uz": "Hozir mavzu taklif qila olmadim 😔 Iltimos, mavzuni o'zingiz yozing.",
+             "ru": "Сейчас не получилось подобрать темы 😔 Пожалуйста, напишите тему сами.",
+             "en": "Couldn't suggest topics right now 😔 Please type your topic."},
+}
+TSUG_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["topics"],
+               "properties": {"topics": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                                    "required": ["title", "why"],
+                                                                    "properties": {"title": {"type": "string"}, "why": {"type": "string"}}}}}}
+
+
+def tsug_enabled() -> bool:
+    return agent_on("topic") and bool(AG.API_KEY)
+
+
 async def ask_topic(m: Message, state: FSMContext, header: str, lang: str = DEFAULT_LANG):
     await state.set_state(Order.topic)
-    await m.answer(tr(lang, "topic_ask", header=header))
+    await state.update_data(tsug=0)
+    kb = ikb([[(TSUG_TX["btn"].get(lang) or TSUG_TX["btn"]["uz"], "tsug", None)]]) if tsug_enabled() else None
+    await m.answer(tr(lang, "topic_ask", header=header), reply_markup=kb)
+
+
+@router.callback_query(Order.topic, F.data == "tsug")
+async def tsug_start(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    await c.answer()
+    await state.update_data(tsug=1)
+    await c.message.answer(TSUG_TX["ask"].get(lang) or TSUG_TX["ask"]["uz"])
+
+
+async def tsug_suggest(m: Message, state: FSMContext, lang: str, subject: str):
+    data = await state.get_data()
+    svc = data.get("svc", "")
+    name = svc_tr(data.get("aud", "s"), svc, "uz")[0] if svc else "ish"
+    seen = data.get("tsug_seen") or []
+    wait = await m.answer(TSUG_TX["wait"].get(lang) or TSUG_TX["wait"]["uz"])
+    lang_name = {"uz": "o'zbek (lotin)", "ru": "rus", "en": "ingliz"}.get(lang, "o'zbek (lotin)")
+    raw = await agent_ask(
+        "Sen O'zbekiston OTM va maktablari uchun ilmiy-amaliy mavzular taklif qiluvchi tajribali o'qituvchisan. Faqat JSON qaytar.",
+        f"Ish turi: {name}. Mijoz yozdi: «{subject[:300]}».\n"
+        f"5 ta aniq, dolzarb, yozishga qulay mavzu taklif qil ({lang_name} tilida). Har biri ≤ 80 belgi.\n"
+        f"\"why\" — nega yaxshi tanlov ekanini 1 qisqa gapda (≤ 90 belgi) ayt.\n"
+        + (f"Bular avval taklif qilingan, takrorlama: {'; '.join(seen[-15:])}\n" if seen else ""),
+        max_tokens=900, schema=TSUG_SCHEMA)
+    try:
+        await wait.delete()
+    except Exception:
+        pass
+    try:
+        topics = [t for t in json.loads(raw).get("topics", []) if t.get("title")][:5]
+    except Exception:
+        topics = []
+    if not topics:
+        await state.update_data(tsug=0)
+        await m.answer(TSUG_TX["fail"].get(lang) or TSUG_TX["fail"]["uz"])
+        return
+    titles = [t["title"].strip()[:120] for t in topics]
+    await state.update_data(tsug=2, tsug_list=titles, tsug_subject=subject, tsug_seen=seen + titles)
+    items = "\n\n".join(f"<b>{i + 1}. {html.escape(t['title'])}</b>\n<i>{html.escape(t['why'])}</i>" for i, t in enumerate(topics))
+    rows = [[(str(i + 1), f"tpick:{i}", "primary") for i in range(len(titles))],
+            [(TSUG_TX["more"].get(lang) or TSUG_TX["more"]["uz"], "tmore", None)]]
+    await m.answer((TSUG_TX["list"].get(lang) or TSUG_TX["list"]["uz"]).format(items=items), reply_markup=ikb(rows))
+
+
+@router.callback_query(Order.topic, F.data == "tmore")
+async def tsug_more(c: CallbackQuery, state: FSMContext):
+    await c.answer()
+    data = await state.get_data()
+    await tsug_suggest(c.message, state, L(c.from_user.id), data.get("tsug_subject", ""))
+
+
+@router.callback_query(Order.topic, F.data.startswith("tpick:"))
+async def tsug_pick(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    data = await state.get_data()
+    lst = data.get("tsug_list") or []
+    i = int(c.data.split(":")[1])
+    await c.answer()
+    if i >= len(lst):
+        return
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await c.message.answer(f"✅ <b>{html.escape(lst[i])}</b>")
+    await state.update_data(topic=lst[i], tsug=0)
+    await start_brief(c.message, state, lang)
 
 
 @router.message(Order.topic, F.text)
 async def got_topic(m: Message, state: FSMContext):
     lang = L(m.from_user.id)
+    if (await state.get_data()).get("tsug") == 1 and not m.text.startswith("/"):
+        await tsug_suggest(m, state, lang, m.text.strip())
+        return
     if len(m.text) > 300:
         await m.answer(tr(lang, "topic_long"))
         return
@@ -3708,6 +3807,50 @@ async def live_edit(bot: Bot, targets: list, text_for):
             pass
 
 
+QA_NOTE = {"uz": "🔍 Sifat tekshiruvi: kichik kamchilik topildi — tuzatilmoqda…",
+           "ru": "🔍 Проверка качества: нашли недочёт — исправляем…",
+           "en": "🔍 Quality check: found a small issue — fixing it…"}
+QA_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["score", "ok", "issues", "fix"],
+             "properties": {"score": {"type": "integer"}, "ok": {"type": "boolean"},
+                            "issues": {"type": "array", "items": {"type": "string"}}, "fix": {"type": "string"}}}
+
+
+def docx_text(data: bytes) -> str:
+    from docx import Document as _Doc
+    d = _Doc(io.BytesIO(data))
+    return "\n".join(p.text.strip() for p in d.paragraphs if p.text.strip())
+
+
+async def qa_review(o, name: str, data: bytes, lang: str):
+    """🔍 Sifat nazoratchisi: tayyor ishni buyurtma bilan solishtiradi. → {ok, score, issues, fix} yoki None."""
+    if not AG.API_KEY:
+        return None
+    try:
+        text = AG.deck_text(data) if name.endswith(".pptx") else docx_text(data)
+    except Exception as e:
+        logging.warning("QA o'qish: %s", e)
+        return None
+    b = AG.brief_dict(o)
+    want = "; ".join(f"{k}: {v}" for k, v in b.items() if v)[:1500]
+    if len(text) > 9000:
+        text = text[:6000] + "\n…\n" + text[-2500:]
+    raw = await agent_ask(
+        "Sen talabalar ishlari (taqdimot, mustaqil ish, referat) sifatini tekshiruvchi qattiqqo'l, lekin adolatli muharrirsan. Faqat JSON qaytar.",
+        f"BUYURTMA: xizmat — {o['service']}, mavzu — «{o['topic']}».\nMijoz talablari: {want or '—'}\n\n"
+        f"TAYYOR ISH MATNI:\n{text}\n\n"
+        "Tekshir: 1) mavzuga to'liq mosmi; 2) til va yozuv (lotin/kirill) talabga mosmi; 3) slayd/bet soni so'ralganiga yaqinmi; "
+        "4) mijoz «albatta bo'lsin» degan narsalar bormi; 5) bo'sh, chala, takroriy yoki «Lorem/…/[matn]» kabi joylar yo'qmi; "
+        "6) aniq xato faktlar yo'qmi.\n"
+        "score — 1..10. ok=true agar score ≥ 7 va jiddiy muammo bo'lmasa. Mayda didga oid narsalar uchun ok=false qilma.\n"
+        "fix — ok=false bo'lsa, nimani aniq tuzatish kerakligi (≤ 400 belgi), aks holda bo'sh.",
+        max_tokens=700, schema=QA_SCHEMA)
+    try:
+        r = json.loads(raw)
+        return r if isinstance(r, dict) and "ok" in r else None
+    except Exception:
+        return None
+
+
 async def prev_variant(bot: Bot, oid: int):
     """Avvalgi avtomatik variant: saqlangan JSON yoki yuborilgan PPTX matni."""
     raw = get_setting(f"ai_json_{oid}")
@@ -3768,6 +3911,22 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
                 name, data, report = await asyncio.wait_for(
                     AG.generate(bot, o, svc_tr(o["audience"], o["service"], "uz")[0], ul, progress=progress,
                                 fix=fix, prev=prev, out=gen_out), timeout=900)
+                qa = await qa_review(o, name, data, ul) if agent_on("qa") else None
+                if qa and not qa.get("ok") and qa.get("fix"):
+                    logging.info("QA #%s: %s ball — qayta yasaladi: %s", oid, qa.get("score"), qa.get("fix"))
+                    await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, "build", note=QA_NOTE.get(lg) or QA_NOTE["uz"]))
+                    prev2 = gen_out.get("json") or (AG.deck_text(data) if name.endswith(".pptx") else None)
+                    fix2 = ((fix + "\n\n") if fix else "") + "SIFAT TEKSHIRUVI TOPGAN KAMCHILIKLAR (albatta tuzat): " + qa["fix"]
+                    try:
+                        gen_out = {}
+                        name, data, report = await asyncio.wait_for(
+                            AG.generate(bot, o, svc_tr(o["audience"], o["service"], "uz")[0], ul, progress=progress,
+                                        fix=fix2, prev=prev2, out=gen_out), timeout=900)
+                        report += " · 🔍 QA: qayta yasaldi"
+                    except Exception as e:
+                        logging.warning("QA qayta yasash #%s: %s", oid, e)
+                elif qa:
+                    report += f" · 🔍 QA {qa.get('score', '?')}/10"
                 if gen_out.get("json"):
                     set_setting(f"ai_json_{oid}", json.dumps(gen_out["json"], ensure_ascii=False))
                 break
@@ -4439,7 +4598,8 @@ async def check_reminders(bot: Bot):
 # 💰 Sotuvchi   — to'lanmagan buyurtmaga 2-eslatma, buyurtma bermagan yangi mijozga bir martalik taklif
 # 📢 Kontentchi — har kuni 10:00 da kanal/Instagram uchun post qoralamasi (admin tasdiqlaydi)
 AGENT_MODEL = os.getenv("AGENT_MODEL", "claude-haiku-5-5")   # arzon va tez model
-AGENTS = {"rep": "📊 Hisobotchi", "sell": "💰 Sotuvchi", "post": "📢 Kontentchi"}
+AGENTS = {"rep": "📊 Hisobotchi", "sell": "💰 Sotuvchi", "post": "📢 Kontentchi",
+          "qa": "🔍 Sifat nazoratchisi", "topic": "🎓 Mavzu taklifchisi"}
 NUDGE_DAYS = (2, 14)       # ro'yxatdan o'tganiga 2–14 kun bo'lgan, hali buyurtma bermagan mijozlar
 NUDGE_PER_TICK = 15        # har 5 daqiqada ko'pi bilan shuncha xabar (spam bo'lmasin)
 
