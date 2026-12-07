@@ -3731,7 +3731,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             targets.append((o["user_id"], msg.message_id, ul))
         except Exception as e:
             logging.warning("Holat xabari: %s", e)
-    for aid in ADMIN_IDS:
+    for aid in ([] if fix else ADMIN_IDS):  # tuzatish — adminni bezovta qilmaymiz
         if to_client and aid == o["user_id"]:
             continue  # admin o'zi buyurtma bergan — bitta xabar yetadi
         try:
@@ -3775,7 +3775,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
         cap = (f"🤖 #{oid}{' · ✏️ tuzatildi' if fix else ''} — {'mijozga yuborildi ✅' if to_client else 'yangi variant (mijoz hali ko‘rmadi)'}\n"
                f"{html.escape(service_label(o))} · {report}\n💵 ${cost:.2f}")
         sent_fid = None
-        for aid in ADMIN_IDS:
+        for aid in ([] if fix else ADMIN_IDS):
             if to_client and aid == o["user_id"]:
                 continue  # o'zi buyurtmachi — fayl pastda mijoz sifatida keladi
             try:
@@ -4177,11 +4177,14 @@ async def fix_start(c: CallbackQuery, state: FSMContext):
     await c.message.answer(CX["fix_ask"][L(c.from_user.id)].format(oid=oid))
 
 
-AUTO_FIX_MAX = 3  # bitta buyurtmaga nechta avtomatik tuzatish (keyin — admin qo'lda)
+AUTO_FIX_MAX = 1000  # amalda cheksiz — tuzatishlar to'liq avtomatik
 FIX_TX = {
     "auto": {"uz": "🤖 Qabul qilindi! Tuzatishni bot hozir o'zi bajaradi — yangi fayl bir necha daqiqada shu chatga keladi.",
              "ru": "🤖 Принято! Бот сейчас сам внесёт правки — новый файл придёт в этот чат через несколько минут.",
              "en": "🤖 Got it! The bot is making the changes now — the new file will arrive here in a few minutes."},
+    "need_text": {"uz": "✍️ Iltimos, nimani o'zgartirish kerakligini <b>matn bilan</b> yozing (masalan: «5-slaydga yugurish masofalarini qo'shing»).",
+                  "ru": "✍️ Пожалуйста, напишите <b>текстом</b>, что нужно изменить (например: «добавьте на 5-й слайд дистанции бега»).",
+                  "en": "✍️ Please describe the changes <b>in text</b> (e.g. «add running distances to slide 5»)."},
 }
 
 
@@ -4199,9 +4202,14 @@ async def fix_got(m: Message, state: FSMContext, bot: Bot):
     except ValueError:
         n_fix = 0
     # avtomatik: bot o'zi yasagan ish, matnli so'rov, rasm/fayl yo'q, limit tugamagan
-    auto = (o and auto_ready(o) and text and not (m.photo or m.document or m.video)
-            and get_setting(f"ai_file_{oid}") and n_fix < AUTO_FIX_MAX)
-    for aid in ADMIN_IDS:
+    auto = bool(o and auto_ready(o) and text and n_fix < AUTO_FIX_MAX)
+    if not text and o and auto_ready(o):
+        # faqat rasm/fayl, izohsiz — mijozdan nimani o'zgartirishni yozishni so'raymiz
+        await state.set_state(FixReq.text)
+        await state.update_data(fix_oid=oid)
+        await m.answer(FIX_TX["need_text"].get(lang) or FIX_TX["need_text"]["uz"])
+        return
+    for aid in ([] if auto else ADMIN_IDS):  # avtomatik bo'lsa adminga hech narsa yubormaymiz
         try:
             await bot.send_message(aid, f"✏️ <b>Tuzatish so'raldi</b> — #{oid} {html.escape(service_label(o))}\n"
                                         f"👤 {html.escape(m.from_user.full_name)} (<code>{m.from_user.id}</code>)\n\n"
