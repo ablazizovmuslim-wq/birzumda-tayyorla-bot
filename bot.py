@@ -2209,6 +2209,21 @@ async def send_order_files(bot: Bot, oid: int, files: list):
                     logging.warning("Fayllar yuborilmadi #%s: %s", oid, e)
 
 
+PAYBTN_TX = {"uz": "💳 To'lov ma'lumotlari", "ru": "💳 Реквизиты для оплаты", "en": "💳 Payment details"}
+
+
+def pay_btn_kb(oid: int, lang: str):
+    return ikb([[(PAYBTN_TX.get(lang) or PAYBTN_TX["uz"], f"payinfo:{oid}", "success")]])
+
+
+def pay_disc() -> int:
+    """24 soatdan keyingi eslatmadagi chegirma, % (0 — o'chiq). Admin: /eslatma chegirma N"""
+    try:
+        return max(0, min(50, int(get_setting("pay_disc", "10") or 0)))
+    except ValueError:
+        return 10
+
+
 def payment_text(oid: int, price: int, lang: str = DEFAULT_LANG) -> str:
     return tr(lang, "payment", oid=oid, card=CARD_NUMBER, owner=CARD_OWNER, sum=money(price, lang))
 
@@ -4227,6 +4242,40 @@ async def fix_got(m: Message, state: FSMContext, bot: Bot):
     await m.answer(CX["fix_ok"][lang], reply_markup=mkb(m.from_user.id))
 
 
+@router.callback_query(F.data.startswith("payinfo:"))
+async def payinfo_cb(c: CallbackQuery):
+    oid = int(c.data.split(":")[1])
+    o = get_order(oid)
+    lang = L(c.from_user.id)
+    await c.answer()
+    if not o or o["user_id"] != c.from_user.id:
+        return
+    if o["status"] != "new":
+        await c.message.answer({"uz": "✅ Bu buyurtma to'lovi allaqachon qabul qilingan.",
+                                "ru": "✅ Оплата этого заказа уже принята.",
+                                "en": "✅ This order is already paid."}.get(lang, "✅"))
+        return
+    await c.message.answer(payment_text(oid, o["price"], lang))
+
+
+@router.message(Command("eslatma"))
+async def eslatma_cmd(m: Message):
+    if not is_admin(m.from_user.id):
+        return
+    parts = (m.text or "").split()
+    if len(parts) >= 3 and parts[1] in ("chegirma", "skidka") and parts[2].isdigit():
+        set_setting("pay_disc", str(max(0, min(50, int(parts[2])))))
+    d = pay_disc()
+    with db() as con:
+        n = con.execute("SELECT COUNT(*) FROM orders WHERE status='new' AND price>0").fetchone()[0]
+    await m.answer("⏰ <b>To'lov eslatmalari</b>\n\n"
+                   f"• {REMIND_PAY_HOURS} soatdan keyin: «to'lov kutilmoqda» + bepul 1-slayd namunasi + 💳 tugma\n"
+                   f"• 24 soatdan keyin (Sotuvchi agent, 10:00–21:00): Instagram taklifi yoki <b>−{d}%</b> chegirma"
+                   + (" (o'chiq)" if not d else "") + "\n\n"
+                   f"Hozir to'lov kutilayotgan: <b>{n}</b> ta\n\n"
+                   "Chegirmani o'zgartirish: <code>/eslatma chegirma 15</code> (0 — o'chirish)")
+
+
 @router.callback_query(F.data.startswith("help:"))
 async def help_cb(c: CallbackQuery, state: FSMContext):
     lang = L(c.from_user.id)
@@ -4366,7 +4415,8 @@ async def check_reminders(bot: Bot):
             with db() as con:
                 con.execute("UPDATE orders SET remind_pay=1 WHERE id=?", (o["id"],))
             try:
-                await bot.send_message(o["user_id"], fx(L(o["user_id"]), "pay_remind", oid=o["id"]))
+                await bot.send_message(o["user_id"], fx(L(o["user_id"]), "pay_remind", oid=o["id"]),
+                                       reply_markup=pay_btn_kb(o["id"], L(o["user_id"])))
                 await send_cover_preview(bot, o, L(o["user_id"]))
             except Exception as e:
                 logging.info("To'lov eslatmasi yuborilmadi: %s", e)
@@ -4534,6 +4584,15 @@ async def savol_cmd(m: Message, command: CommandObject):
 
 # --- 💰 Sotuvchi
 SELL_TX = {
+    "pay3": {"uz": "🎁 #{oid} buyurtmangiz hali kutyapti — siz uchun <b>−{pct}% chegirma</b>!\n\n"
+                   "Narx: <s>{old}</s> → <b>{new}</b>\nTo'lovni yuborsangiz, ishni darhol boshlaymiz 👇",
+             "ru": "🎁 Ваш заказ #{oid} всё ещё ждёт — для вас <b>скидка −{pct}%</b>!\n\n"
+                   "Цена: <s>{old}</s> → <b>{new}</b>\nОплатите — и мы сразу начнём 👇",
+             "en": "🎁 Order #{oid} is still waiting — here's <b>−{pct}% off</b> for you!\n\n"
+                   "Price: <s>{old}</s> → <b>{new}</b>\nPay and we'll start right away 👇"},
+    "pay4": {"uz": "👋 #{oid} buyurtmangiz hali sizni kutyapti! To'lovni yuborsangiz, ishni darhol boshlaymiz 👇",
+             "ru": "👋 Ваш заказ #{oid} всё ещё ждёт вас! Оплатите — и мы сразу начнём 👇",
+             "en": "👋 Order #{oid} is still waiting for you! Pay and we'll start right away 👇"},
     "pay2": {"uz": "👋 #{oid} buyurtmangiz hali sizni kutyapti!\n\n📸 Instagram sahifamizga obuna bo'lsangiz, narx <b>−{pct}%</b> arzonlashadi — /insta\n"
                    "Savol bo'lsa: @Birzumda_Support_bot",
              "ru": "👋 Ваш заказ #{oid} всё ещё ждёт вас!\n\n📸 Подпишитесь на наш Instagram — цена станет <b>−{pct}%</b> ниже — /insta\n"
@@ -4563,10 +4622,23 @@ async def sell_tick(bot: Bot):
         with db() as con:
             con.execute("UPDATE orders SET remind_pay=2 WHERE id=?", (o["id"],))
         lang = L(o["user_id"])
-        if ig_ok(o["user_id"]) or not IG_PCT:
-            continue  # chegirmasi allaqachon bor — ortiqcha bezovta qilmaymiz
         try:
-            await bot.send_message(o["user_id"], SELL_TX["pay2"][lang].format(oid=o["id"], pct=IG_PCT))
+            if not ig_ok(o["user_id"]) and IG_PCT:
+                await bot.send_message(o["user_id"], SELL_TX["pay2"][lang].format(oid=o["id"], pct=IG_PCT),
+                                       reply_markup=pay_btn_kb(o["id"], lang))
+                continue
+            d = pay_disc()
+            full = o["full_price"] or o["price"]
+            if d and not (o["discount"] or 0) and full:
+                cut = (full * d // 100) // 1000 * 1000
+                if cut > 0:
+                    with db() as con:
+                        con.execute("UPDATE orders SET discount=?, price=? WHERE id=? AND status='new'", (cut, full - cut, o["id"]))
+                    await bot.send_message(o["user_id"], SELL_TX["pay3"][lang].format(oid=o["id"], pct=d, old=money(full, lang),
+                                                                                      new=money(full - cut, lang)),
+                                           reply_markup=pay_btn_kb(o["id"], lang))
+                    continue
+            await bot.send_message(o["user_id"], SELL_TX["pay4"][lang].format(oid=o["id"]), reply_markup=pay_btn_kb(o["id"], lang))
         except Exception as e:
             logging.info("sell pay2: %s", e)
     lo = (now - timedelta(days=NUDGE_DAYS[1])).strftime("%Y-%m-%d %H:%M")
