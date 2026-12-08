@@ -295,7 +295,8 @@ def init_db():
             ("orders", "qty", "INTEGER DEFAULT 1"), ("orders", "paid_at", "TEXT"), ("orders", "remind_pay", "INTEGER DEFAULT 0"),
             ("orders", "remind_adm", "INTEGER DEFAULT 0"), ("orders", "shop_id", "INTEGER"),
             ("orders", "ai_cost", "REAL DEFAULT 0"), ("orders", "auto", "TEXT DEFAULT ''"),
-            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("promos", "expires_at", "TEXT")]:
+            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("promos", "expires_at", "TEXT"),
+            ("subs", "daily", "INTEGER DEFAULT 0"), ("subs", "win_start", "TEXT DEFAULT ''"), ("subs", "win_used", "INTEGER DEFAULT 0")]:
             cols = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
@@ -2115,15 +2116,18 @@ async def show_confirm(m: Message, state: FSMContext):
     sub = active_sub(uid) if price and qty == 1 else None
     sub_line, sub_use = "", False
     if sub:
-        if sub_covers(data["aud"], data["svc"], tk, data.get("pkg") or ""):
+        left, rs = sub_day(sub)
+        if sub_covers(data["aud"], data["svc"], tk, data.get("pkg") or "") and left > 0:
             sub_use = True
             calc.update(price=0, discount=calc["full_price"], bonus_used=0, welcome=0, promo_off=0)
-            sub_line = SUB_TX["covered"][lang].format(left=sub["quota"] - sub["used"] - 1)
+            sub_line = SUB_TX["covered"][lang].format(left=left - 1)
         else:
             off = round(calc["price"] * SUB_DISC / 100 / 1000) * 1000
             calc["price"] -= off
             calc["discount"] += off
             sub_line = SUB_TX["disc"][lang].format(pct=SUB_DISC, sum=money(off, lang))
+            if sub_covers(data["aud"], data["svc"], tk, data.get("pkg") or "") and left <= 0 and rs:
+                sub_line = SUB_TX["limit"][lang].format(daily=sub_daily(sub), t=fmt_local(rs)) + "\n" + sub_line
     free = ""
     if price and not sub_use:
         admin_free = is_admin(uid) and not promo  # admin promokod yozsa — sinov: mijoz kabi narx ko'rsatamiz
@@ -2414,21 +2418,22 @@ async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
     quote = not data.get("full_price", data.get("price"))
     if data.get("sub_use") and not quote:
         sub = active_sub(c.from_user.id)
-        if not sub:
+        if not sub or sub_day(sub)[0] <= 0:
             await c.answer(SUB_TX["gone"][lang], show_alert=True)
             await show_confirm(c.message, state)
             return
         oid = create_order(dict(data, price=0, bonus_used=0, welcome=0, promo=""), c.from_user)
+        left = sub_day(sub)[0] - 1
+        sub_take(sub)
         with db() as con:
-            con.execute("UPDATE subs SET used=used+1 WHERE id=?", (sub["id"],))
             con.execute("UPDATE orders SET status='paid', details=details || ? WHERE id=?", (f" [💎 obuna #{sub['id']}]", oid))
         await state.clear()
-        await c.message.answer(SUB_TX["used_ok"][lang].format(left=sub["quota"] - sub["used"] - 1), reply_markup=MAIN_KBS[lang])
+        await c.message.answer(SUB_TX["used_ok"][lang].format(left=left), reply_markup=MAIN_KBS[lang])
         o = get_order(oid)
         await notify_admins(bot, f"💎 <b>Obuna bilan buyurtma</b> (to'lovsiz)\n🌐 {LANGS[lang]}\n\n" + order_text(o, True))
         await send_order_files(bot, oid, data.get("files", []))
         await send_tz(bot, o)
-        await approve_order(bot, oid, None, f"💎 #{oid} — obuna hisobidan (qoldi {sub['quota'] - sub['used'] - 1} ta).")
+        await approve_order(bot, oid, None, f"💎 #{oid} — obuna hisobidan (bugun qoldi {left}/{sub_daily(sub)} ta).")
         await c.answer()
         return
     if data.get("free") and not quote:
@@ -4235,9 +4240,9 @@ async def approve_order(bot: Bot, oid: int, reply_to: Message | None = None, aut
         s = activate_sub(o)
         set_status(oid, "done")
         await bot.send_message(o["user_id"], SUB_TX["active"][ul].format(
-            plan=SUB_TX["name"][ul][o["package"]], till=fmt_local(datetime.strptime(s["ends"], "%Y-%m-%d %H:%M")), n=s["quota"]),
+            plan=SUB_TX["name"][ul][o["package"]], till=fmt_local(datetime.strptime(s["ends"], "%Y-%m-%d %H:%M")), n=sub_daily(s)),
             reply_markup=MAIN_KBS[ul])
-        await tell((auto_note + "\n" if auto_note else "") + f"💎 #{oid} — obuna faollashtirildi: {o['package']}, {s['quota']} ta ish.")
+        await tell((auto_note + "\n" if auto_note else "") + f"💎 #{oid} — obuna faollashtirildi: {o['package']}, kuniga {sub_daily(s)} ta ish.")
         return
     set_status(oid, "work")
     o = get_order(oid)
@@ -4405,7 +4410,9 @@ async def avto_cmd(m: Message, command: CommandObject, bot: Bot):
 
 
 # ------------------------------------------------------------------ 💎 obuna
-SUB_PLANS = {"day": (15000, 1, 3), "week": (29000, 7, 7), "month": (69000, 30, 20), "year": (249000, 365, 100)}
+SUB_DAILY = int(os.getenv("SUB_DAILY", "7"))  # haftalik/oylik/yillik obunada kuniga nechta ish (24 soatda yangilanadi)
+# (narx, kun, KUNIGA ish) — limit har 24 soatda qayta to'ladi
+SUB_PLANS = {"day": (15000, 1, 3), "week": (29000, 7, SUB_DAILY), "month": (69000, 30, SUB_DAILY), "year": (249000, 365, SUB_DAILY)}
 SUB_DISC = 30  # obunachilarga qolgan (qo'lda) ishlarga chegirma, %
 SUB_TX = {
     "name": {"uz": {"day": "Kunlik obuna", "week": "Haftalik obuna", "month": "Oylik obuna", "year": "Yillik obuna"},
@@ -4414,27 +4421,66 @@ SUB_TX = {
     "menu": {"uz": "💎 <b>Obuna — ko'p ish, kam pul</b>\n\nObuna davomida <b>avtomatik ishlar</b> (slayd Start/Pro, mustaqil ish, referat, kurs ishi, maqola, test, dars ishlanmasi) <b>to'lovsiz</b> — bir necha daqiqada tayyor.\nPremium, portfolio, O'UM va boshqa ishlarga — <b>−{pct}%</b>.\n\n{plans}\n\n{status}",
              "ru": "💎 <b>Подписка — больше работ, меньше денег</b>\n\nВо время подписки <b>автоматические работы</b> (слайды Start/Pro, самостоятельная, реферат, курсовая, статья, тест, разработка урока) — <b>без оплаты</b>, готово за минуты.\nНа Premium, портфолио, УМК и др. — <b>−{pct}%</b>.\n\n{plans}\n\n{status}",
              "en": "💎 <b>Subscription — more work, less money</b>\n\nWhile subscribed, <b>automatic works</b> (Start/Pro slides, papers, essays, term papers, articles, tests, lesson plans) are <b>free</b> — ready in minutes.\nPremium, portfolio and other works — <b>−{pct}%</b>.\n\n{plans}\n\n{status}"},
-    "plan": {"uz": "• <b>{name}</b> — {price} · {n} ta ish", "ru": "• <b>{name}</b> — {price} · {n} работ", "en": "• <b>{name}</b> — {price} · {n} works"},
+    "plan": {"uz": "• <b>{name}</b> — {price} · kuniga <b>{n}</b> ta ish", "ru": "• <b>{name}</b> — {price} · <b>{n}</b> работ в день",
+             "en": "• <b>{name}</b> — {price} · <b>{n}</b> works a day"},
+    "rule": {"uz": "🔄 Limit har <b>24 soatda</b> qayta to'ladi: bugungi ishlar tugasa, 24 soatdan keyin yana to'liq limit.",
+             "ru": "🔄 Лимит обновляется каждые <b>24 часа</b>: закончились работы — через 24 часа снова полный лимит.",
+             "en": "🔄 The limit refills every <b>24 hours</b>: used them up — full limit again 24h later."},
     "none": {"uz": "Hozir obunangiz yo'q 👇 Tarifni tanlang:", "ru": "Сейчас подписки нет 👇 Выберите тариф:", "en": "No active plan 👇 Pick one:"},
-    "have": {"uz": "✅ <b>Faol obuna:</b> {plan}\n⏰ {till} gacha · qoldi <b>{left}</b> ta ish", "ru": "✅ <b>Активна:</b> {plan}\n⏰ до {till} · осталось <b>{left}</b> работ",
-             "en": "✅ <b>Active:</b> {plan}\n⏰ until {till} · <b>{left}</b> works left"},
-    "covered": {"uz": "💎 Obuna hisobidan: <b>0 so'm</b> (keyin qoladi: {left} ta)", "ru": "💎 По подписке: <b>0 сум</b> (останется: {left})",
-                "en": "💎 Covered by plan: <b>0</b> ({left} left after)"},
+    "have": {"uz": "✅ <b>Faol obuna:</b> {plan}\n⏰ {till} gacha\n📊 Bugun qoldi: <b>{left}/{daily}</b> ta ish{reset}",
+             "ru": "✅ <b>Активна:</b> {plan}\n⏰ до {till}\n📊 Сегодня осталось: <b>{left}/{daily}</b>{reset}",
+             "en": "✅ <b>Active:</b> {plan}\n⏰ until {till}\n📊 Left today: <b>{left}/{daily}</b>{reset}"},
+    "reset": {"uz": " · 🔄 {t} da yangilanadi", "ru": " · 🔄 обновится в {t}", "en": " · 🔄 refills at {t}"},
+    "limit": {"uz": "💎 Bugungi obuna limiti tugadi ({daily}/{daily}) · 🔄 {t} da yangilanadi. Hozircha obunachi chegirmasi bilan:",
+              "ru": "💎 Дневной лимит подписки исчерпан ({daily}/{daily}) · 🔄 обновится в {t}. Пока — со скидкой подписчика:",
+              "en": "💎 Today's plan limit is used up ({daily}/{daily}) · 🔄 refills at {t}. For now — subscriber discount:"},
+    "covered": {"uz": "💎 Obuna hisobidan: <b>0 so'm</b> (bugun yana qoladi: {left} ta)", "ru": "💎 По подписке: <b>0 сум</b> (сегодня останется: {left})",
+                "en": "💎 Covered by plan: <b>0</b> ({left} left today)"},
     "disc": {"uz": "💎 Obunachi chegirmasi {pct}%: −{sum}", "ru": "💎 Скидка подписчика {pct}%: −{sum}", "en": "💎 Subscriber discount {pct}%: −{sum}"},
-    "used_ok": {"uz": "💎 Obuna hisobidan qabul qilindi! Ish hozir tayyorlanmoqda ⚡ (qoldi: {left} ta)", "ru": "💎 Принято по подписке! Работа уже готовится ⚡ (осталось: {left})",
-                "en": "💎 Accepted on your plan! Your work is being prepared ⚡ ({left} left)"},
+    "used_ok": {"uz": "💎 Obuna hisobidan qabul qilindi! Ish hozir tayyorlanmoqda ⚡ (bugun qoldi: {left} ta)", "ru": "💎 Принято по подписке! Работа уже готовится ⚡ (сегодня осталось: {left})",
+                "en": "💎 Accepted on your plan! Your work is being prepared ⚡ ({left} left today)"},
     "gone": {"uz": "Obuna tugagan yoki limit tugadi", "ru": "Подписка закончилась или лимит исчерпан", "en": "Plan expired or limit reached"},
-    "active": {"uz": "🎉 <b>{plan} faollashtirildi!</b>\n⏰ {till} gacha · {n} ta ish.\nEndi buyurtma berganda avtomatik ishlar to'lovsiz bo'ladi 💎",
-               "ru": "🎉 <b>{plan} активирована!</b>\n⏰ до {till} · {n} работ.\nТеперь автоматические работы — без оплаты 💎",
-               "en": "🎉 <b>{plan} activated!</b>\n⏰ until {till} · {n} works.\nAutomatic works are now free for you 💎"},
+    "active": {"uz": "🎉 <b>{plan} faollashtirildi!</b>\n⏰ {till} gacha · kuniga {n} ta ish (har 24 soatda yangilanadi).\nEndi buyurtma berganda avtomatik ishlar to'lovsiz bo'ladi 💎",
+               "ru": "🎉 <b>{plan} активирована!</b>\n⏰ до {till} · {n} работ в день (обновляется каждые 24 ч).\nТеперь автоматические работы — без оплаты 💎",
+               "en": "🎉 <b>{plan} activated!</b>\n⏰ until {till} · {n} works a day (refills every 24h).\nAutomatic works are now free for you 💎"},
 }
 
 
 def active_sub(uid: int):
+    """Muddati tugamagan obuna (kunlik limitdan qat'i nazar)."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     with db() as con:
-        return con.execute("SELECT * FROM subs WHERE user_id=? AND ends>? AND used<quota ORDER BY ends DESC LIMIT 1",
+        return con.execute("SELECT * FROM subs WHERE user_id=? AND ends>? ORDER BY ends DESC LIMIT 1",
                            (uid, now)).fetchone()
+
+
+def sub_daily(s) -> int:
+    return (s["daily"] if "daily" in s.keys() and s["daily"] else 0) or SUB_PLANS.get(s["plan"], (0, 0, 3))[2]
+
+
+def sub_day(s):
+    """(bugun qolgan ishlar, yangilanish vaqti yoki None). Oyna — birinchi ishlatilgandan 24 soat."""
+    from datetime import timedelta
+    daily = sub_daily(s)
+    ws = s["win_start"] if "win_start" in s.keys() else ""
+    if ws:
+        start = datetime.strptime(ws, "%Y-%m-%d %H:%M")
+        if datetime.now() < start + timedelta(hours=24):
+            return max(daily - (s["win_used"] or 0), 0), start + timedelta(hours=24)
+    return daily, None
+
+
+def sub_take(s):
+    """Bitta ishni obunadan yechadi (24 soatlik oyna bilan)."""
+    from datetime import timedelta
+    now = datetime.now()
+    ws = s["win_start"] if "win_start" in s.keys() else ""
+    fresh = not ws or now >= datetime.strptime(ws, "%Y-%m-%d %H:%M") + timedelta(hours=24)
+    with db() as con:
+        if fresh:
+            con.execute("UPDATE subs SET used=used+1, win_start=?, win_used=1 WHERE id=?", (now.strftime("%Y-%m-%d %H:%M"), s["id"]))
+        else:
+            con.execute("UPDATE subs SET used=used+1, win_used=win_used+1 WHERE id=?", (s["id"],))
 
 
 def sub_covers(aud: str, svc: str, tk, pkg: str = "") -> bool:
@@ -4450,17 +4496,23 @@ def activate_sub(o):
         cur = con.execute("SELECT * FROM subs WHERE user_id=? AND ends>? ORDER BY ends DESC LIMIT 1", (o["user_id"], now.strftime("%Y-%m-%d %H:%M"))).fetchone()
         start = datetime.strptime(cur["ends"], "%Y-%m-%d %H:%M") if cur else now  # uzaytirish — oxiriga qo'shiladi
         ends = (start + timedelta(days=days)).strftime("%Y-%m-%d %H:%M")
-        con.execute("INSERT INTO subs(user_id, plan, starts, ends, quota, used, order_id, created_at) VALUES(?,?,?,?,?,0,?,?)",
-                    (o["user_id"], o["package"], start.strftime("%Y-%m-%d %H:%M"), ends, quota, o["id"], now.strftime("%Y-%m-%d %H:%M")))
+        con.execute("INSERT INTO subs(user_id, plan, starts, ends, quota, used, order_id, created_at, daily) VALUES(?,?,?,?,?,0,?,?,?)",
+                    (o["user_id"], o["package"], start.strftime("%Y-%m-%d %H:%M"), ends, quota * days, o["id"],
+                     now.strftime("%Y-%m-%d %H:%M"), quota))
         return con.execute("SELECT * FROM subs WHERE order_id=?", (o["id"],)).fetchone()
 
 
 def sub_menu_text(uid: int, lang: str) -> str:
     plans = "\n".join(SUB_TX["plan"][lang].format(name=SUB_TX["name"][lang][k], price=money(p, lang), n=q) for k, (p, d, q) in SUB_PLANS.items())
     s = active_sub(uid)
-    status = (SUB_TX["have"][lang].format(plan=SUB_TX["name"][lang][s["plan"]], till=fmt_local(datetime.strptime(s["ends"], "%Y-%m-%d %H:%M")),
-                                         left=s["quota"] - s["used"]) if s else SUB_TX["none"][lang])
-    return SUB_TX["menu"][lang].format(pct=SUB_DISC, plans=plans, status=status)
+    if s:
+        left, rs = sub_day(s)
+        status = SUB_TX["have"][lang].format(plan=SUB_TX["name"][lang][s["plan"]], till=fmt_local(datetime.strptime(s["ends"], "%Y-%m-%d %H:%M")),
+                                             left=left, daily=sub_daily(s),
+                                             reset=SUB_TX["reset"][lang].format(t=fmt_local(rs)) if rs and left < sub_daily(s) else "")
+    else:
+        status = SUB_TX["none"][lang]
+    return SUB_TX["menu"][lang].format(pct=SUB_DISC, plans=plans + "\n\n" + SUB_TX["rule"][lang], status=status)
 
 
 def sub_kb(lang: str):
@@ -4511,7 +4563,7 @@ async def subs_admin(m: Message):
     if not rows:
         await m.answer("Faol obuna yo'q.")
         return
-    lines = [f"• {html.escape(r['full_name'] or str(r['user_id']))} — {r['plan']}, {r['used']}/{r['quota']}, "
+    lines = [f"• {html.escape(r['full_name'] or str(r['user_id']))} — {r['plan']}, bugun {sub_daily(r) - sub_day(r)[0]}/{sub_daily(r)}, jami {r['used']}, "
              f"{fmt_local(datetime.strptime(r['ends'], '%Y-%m-%d %H:%M'))} gacha" for r in rows]
     await m.answer("💎 <b>Faol obunalar</b>\n\n" + "\n".join(lines))
 
@@ -5397,7 +5449,7 @@ def user_card(uid: int) -> str:
     if "bonus" in keys:
         lines.append(f"🎁 Bonus: <b>{(u['bonus'] or 0):,}</b> so'm".replace(",", " "))
     if sub:
-        lines.append(f"💎 Obuna: {sub['plan']} · {sub['used']}/{sub['quota']} · {sub['ends']} gacha")
+        lines.append(f"💎 Obuna: {sub['plan']} · bugun {sub_daily(sub) - sub_day(sub)[0]}/{sub_daily(sub)} · jami {sub['used']} · {sub['ends']} gacha")
     if u["blocked"]:
         lines.append("🚫 Botni bloklagan")
     if last:

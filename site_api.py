@@ -201,7 +201,7 @@ def register(app: web.Application, *, db, bot_token: str, admin_ids, ref_link, r
         return web.json_response({"token": make_token(uid), "admin": uid in admin_ids, "user": v["user"]})
 
     async def catalog(_):
-        subs = [{"id": k, "price": v[0], "days": v[1], "works": v[2],
+        subs = [{"id": k, "price": v[0], "days": v[1], "works": v[2], "per_day": True,
                  "name": {lang: (sub_names or {}).get(lang, {}).get(k, k) for lang in ("uz", "ru", "en")}}
                 for k, v in (sub_plans or {}).items()]
         return web.json_response({"catalog": catalog_json() if catalog_json else {},
