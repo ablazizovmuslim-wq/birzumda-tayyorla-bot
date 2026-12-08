@@ -1324,7 +1324,9 @@ def design_candidates(field: str, pkg: str, topic: str, uid: int) -> list:
     import random as _r
     fallback, motifs = FIELDS.get(field, FIELDS["boshqa"])[1:]
     subj = AG.SD.detect(topic) or fallback
-    out = [("s", subj)]
+    arts = AG.AD.FIELD_ART.get(field, AG.AD.ORDER[:2])
+    # 🖼 rasmli art dizayn (videodagidek) — birinchi tavsiya, keyin fanga mos, keyin ikkinchi art
+    out = [("a", arts[0]), ("s", subj), ("a", arts[1])] if pkg in ("start", "pro", "premium") else [("s", subj)]
     allowed = tpl_allowed(pkg)
     extra = getattr(AG, "THEME_MOTIF", {})
     own = [n for n in allowed if extra.get(n) in motifs and TPL_TIER.get(n) == pkg]
@@ -1337,6 +1339,8 @@ def design_candidates(field: str, pkg: str, topic: str, uid: int) -> list:
 
 def design_label(cand, lang: str) -> str:
     kind, v = cand
+    if kind == "a":
+        return AG.AD.label(v, lang)
     if kind == "s":
         return DESIGN_TX["subj"][lang].format(s=AG.SD.NAMES.get(v, v))
     return tpl_label(v, lang)
@@ -1354,8 +1358,17 @@ async def show_design(m: Message, state: FSMContext, lang: str):
     o = _R(id=0, package=data.get("pkg") or "", topic=data.get("topic") or "", details="", service=data.get("svc"),
            audience=data.get("aud"), turtle="", qty=1, user_id=m.chat.id,
            brief=json.dumps([["style", label]], ensure_ascii=False))
+    photo = None
+    if cand[0] == "a":  # art dizayn — namunaga mavzuga yaqin haqiqiy foto (8 soniyadan oshmasin)
+        fld = data.get("field") or "boshqa"
+        subj = AG.SD.detect(data.get("topic") or "") or FIELDS.get(fld, FIELDS["boshqa"])[1]
+        try:
+            photo = await asyncio.wait_for(AG.wiki_image(AG.AD.SUBJ_QUERY.get(subj, "landscape"),
+                                                         prefer_png=AG.AD.STYLES[cand[1]]["png"]), 8)
+        except Exception:
+            photo = None
     try:
-        img = await asyncio.to_thread(AG.cover_preview, o, lang)
+        img = await asyncio.to_thread(AG.cover_preview, o, lang, photo)
     except Exception as e:
         logging.warning("dizayn tavsiyasi: %s", e)
         return await start_brief(m, state, lang)
