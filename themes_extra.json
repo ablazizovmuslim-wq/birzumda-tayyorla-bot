@@ -161,602 +161,782 @@
  },
  "46": {
   "tier": "start",
-  "motif": "waves",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Marjon To'lqin",
-   "ru": "Коралл · Волны",
-   "en": "Coral Waves"
+   "uz": "Yumshoq Pushti",
+   "ru": "Нежный · Розовый",
+   "en": "Soft Pink"
   },
   "pal": {
-   "bg": "FBF7F5",
-   "a1": "9C391B",
-   "a2": "DFAF3E",
-   "tx": "2C1A15",
-   "mu": "77645E",
+   "bg": "FFF6F9",
+   "a1": "D81B60",
+   "a2": "8E44AD",
+   "tx": "2A1A33",
+   "mu": "6E5A78",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "EBD2CB",
+   "border": "FFB3D1",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 0,
+   "deco": 0
   }
  },
  "47": {
   "tier": "start",
-  "motif": "waves",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Limon To'lqin",
-   "ru": "Лимон · Волны",
-   "en": "Lemon Waves"
+   "uz": "Duo Qirmizi",
+   "ru": "Дуо · Багровый",
+   "en": "Duo Crimson"
   },
   "pal": {
-   "bg": "FBFBF5",
-   "a1": "9C931B",
-   "a2": "9EDF3E",
-   "tx": "2C2B15",
-   "mu": "77765E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBE9CB",
-   "light": true
+   "bg": "3A0820",
+   "a1": "FAD4E2",
+   "a2": "FF8A65",
+   "tx": "FFF1F5",
+   "mu": "F4BFD0",
+   "card": "7A1240",
+   "ca": 60,
+   "border": "FAD4E2",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 0,
+   "deco": 1
   }
  },
  "48": {
   "tier": "start",
-  "motif": "waves",
+  "motif": "art_epic",
   "names": {
-   "uz": "Moviy To'lqin",
-   "ru": "Лазурь · Волны",
-   "en": "Azure Waves"
+   "uz": "Epik Shafaq",
+   "ru": "Эпик · Закат",
+   "en": "Epic Sunset"
   },
   "pal": {
-   "bg": "F5FAFB",
-   "a1": "1B7B9C",
-   "a2": "3E6BDF",
-   "tx": "15262C",
-   "mu": "5E7177",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CBE3EB",
-   "light": true
+   "bg": "14030C",
+   "a1": "FFB45C",
+   "a2": "E0306E",
+   "tx": "FFFFFF",
+   "mu": "FFE3D0",
+   "card": "2A0619",
+   "ca": 70,
+   "border": "FFB45C",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 0,
+   "deco": 2
   }
  },
  "49": {
   "tier": "start",
-  "motif": "waves",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Indigo To'lqin",
-   "ru": "Индиго · Волны",
-   "en": "Indigo Waves"
+   "uz": "Yumshoq Marjon",
+   "ru": "Нежный · Коралл",
+   "en": "Soft Coral"
   },
   "pal": {
-   "bg": "F6F5FB",
-   "a1": "261B9C",
-   "a2": "963EDF",
-   "tx": "17152C",
-   "mu": "605E77",
+   "bg": "FFF7F6",
+   "a1": "D82B1B",
+   "a2": "AD449D",
+   "tx": "331A31",
+   "mu": "785A74",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CDCBEB",
+   "border": "FFB7B3",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 27,
+   "deco": 3
   }
  },
  "50": {
   "tier": "start",
-  "motif": "dots",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Limon Nuqta",
-   "ru": "Лимон · Точки",
-   "en": "Lemon Dots"
+   "uz": "Duo Malina",
+   "ru": "Дуо · Малина",
+   "en": "Duo Raspberry"
   },
   "pal": {
-   "bg": "FBFBF5",
-   "a1": "9C931B",
-   "a2": "9EDF3E",
-   "tx": "2C2B15",
-   "mu": "77765E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBE9CB",
-   "light": true
+   "bg": "3A0813",
+   "a1": "FAD4D8",
+   "a2": "FFB065",
+   "tx": "FFF1F2",
+   "mu": "F4BFC3",
+   "card": "7A1226",
+   "ca": 60,
+   "border": "FAD4D8",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 15,
+   "deco": 4
   }
  },
  "51": {
   "tier": "start",
-  "motif": "dots",
+  "motif": "art_epic",
   "names": {
-   "uz": "Firuza Nuqta",
-   "ru": "Бирюза · Точки",
-   "en": "Teal Dots"
+   "uz": "Epik Olov",
+   "ru": "Эпик · Пламя",
+   "en": "Epic Flame"
   },
   "pal": {
-   "bg": "F5FBFA",
-   "a1": "1B9C8A",
-   "a2": "3EA9DF",
-   "tx": "152C29",
-   "mu": "5E7774",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CBEBE7",
-   "light": true
+   "bg": "140307",
+   "a1": "FFE55C",
+   "a2": "E03039",
+   "tx": "FFFFFF",
+   "mu": "FFF1D0",
+   "card": "2A060E",
+   "ca": 70,
+   "border": "FFE55C",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 18,
+   "deco": 5
   }
  },
  "52": {
   "tier": "start",
-  "motif": "dots",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Indigo Nuqta",
-   "ru": "Индиго · Точки",
-   "en": "Indigo Dots"
+   "uz": "Yumshoq Oltin",
+   "ru": "Нежный · Золото",
+   "en": "Soft Gold"
   },
   "pal": {
-   "bg": "F6F5FB",
-   "a1": "261B9C",
-   "a2": "963EDF",
-   "tx": "17152C",
-   "mu": "605E77",
+   "bg": "FFFDF6",
+   "a1": "D8A91B",
+   "a2": "AD4457",
+   "tx": "331A20",
+   "mu": "785A60",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CDCBEB",
+   "border": "FFEAB3",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 67,
+   "deco": 6
   }
  },
  "53": {
   "tier": "start",
-  "motif": "dots",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Binafsha Nuqta",
-   "ru": "Фиолет · Точки",
-   "en": "Violet Dots"
+   "uz": "Duo Zang",
+   "ru": "Дуо · Ржавчина",
+   "en": "Duo Rust"
   },
   "pal": {
-   "bg": "F8F5FB",
-   "a1": "571B9C",
-   "a2": "D43EDF",
-   "tx": "20152C",
-   "mu": "6A5E77",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "DACBEB",
-   "light": true
+   "bg": "3A1108",
+   "a1": "FADFD4",
+   "a2": "FFF165",
+   "tx": "FFF6F1",
+   "mu": "F4D1BF",
+   "card": "7A2912",
+   "ca": 60,
+   "border": "FADFD4",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 40,
+   "deco": 7
   }
  },
  "54": {
   "tier": "start",
-  "motif": "diag",
+  "motif": "art_epic",
   "names": {
-   "uz": "Qizil Chiziq",
-   "ru": "Красный · Полосы",
-   "en": "Red Stripes"
+   "uz": "Epik Atirgul",
+   "ru": "Эпик · Роза",
+   "en": "Epic Rose"
   },
   "pal": {
-   "bg": "FBF5F5",
-   "a1": "9C1B1B",
-   "a2": "DF893E",
-   "tx": "2C1515",
-   "mu": "775E5E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBCBCB",
-   "light": true
+   "bg": "140313",
+   "a1": "FF705C",
+   "a2": "E030B7",
+   "tx": "FFFFFF",
+   "mu": "FFD0D1",
+   "card": "2A0628",
+   "ca": 70,
+   "border": "FF705C",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 335,
+   "deco": 8
   }
  },
  "55": {
   "tier": "start",
-  "motif": "diag",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Ko'k Chiziq",
-   "ru": "Синий · Полосы",
-   "en": "Blue Stripes"
+   "uz": "Yumshoq Yashil",
+   "ru": "Нежный · Зелёный",
+   "en": "Soft Green"
   },
   "pal": {
-   "bg": "F5F7FB",
-   "a1": "1B4A9C",
-   "a2": "4E3EDF",
-   "tx": "151E2C",
-   "mu": "5E6777",
+   "bg": "F9FFF6",
+   "a1": "60D81B",
+   "a2": "AD8E44",
+   "tx": "332A1A",
+   "mu": "786E5A",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CBD7EB",
+   "border": "D1FFB3",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 120,
+   "deco": 9
   }
  },
  "56": {
   "tier": "start",
-  "motif": "tri",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Olovrang Uchburchak",
-   "ru": "Оранж · Треугольники",
-   "en": "Orange Triangles"
+   "uz": "Duo Kahrabo",
+   "ru": "Дуо · Янтарь",
+   "en": "Duo Amber"
   },
   "pal": {
-   "bg": "FBF8F5",
-   "a1": "9C571B",
-   "a2": "DFD43E",
-   "tx": "2C2015",
-   "mu": "776A5E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBDACB",
-   "light": true
+   "bg": "3A2208",
+   "a1": "FAECD4",
+   "a2": "DAFF65",
+   "tx": "FFFBF1",
+   "mu": "F4E3BF",
+   "card": "7A4C12",
+   "ca": 60,
+   "border": "FAECD4",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 60,
+   "deco": 0
   }
  },
  "57": {
   "tier": "start",
-  "motif": "tri",
+  "motif": "art_epic",
   "names": {
-   "uz": "Moviy Uchburchak",
-   "ru": "Лазурь · Треугольники",
-   "en": "Azure Triangles"
+   "uz": "Epik Afsona",
+   "ru": "Эпик · Легенда",
+   "en": "Epic Myth"
   },
   "pal": {
-   "bg": "F5FAFB",
-   "a1": "1B7B9C",
-   "a2": "3E6BDF",
-   "tx": "15262C",
-   "mu": "5E7177",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CBE3EB",
-   "light": true
+   "bg": "0B0314",
+   "a1": "FF5CA7",
+   "a2": "A230E0",
+   "tx": "FFFFFF",
+   "mu": "FFD0EC",
+   "card": "17062A",
+   "ca": 70,
+   "border": "FF5CA7",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 300,
+   "deco": 1
   }
  },
  "58": {
   "tier": "start",
-  "motif": "tri",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Pushti Uchburchak",
-   "ru": "Розовый · Треугольники",
-   "en": "Pink Triangles"
+   "uz": "Yumshoq Yalpiz",
+   "ru": "Нежный · Мята",
+   "en": "Soft Mint"
   },
   "pal": {
-   "bg": "FBF5F9",
-   "a1": "9C1B75",
-   "a2": "DF3E63",
-   "tx": "2C1525",
-   "mu": "775E70",
+   "bg": "F6FFFB",
+   "a1": "1BD87A",
+   "a2": "71AD44",
+   "tx": "26331A",
+   "mu": "68785A",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "EBCBE1",
+   "border": "B3FFD7",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 172,
+   "deco": 2
   }
  },
  "59": {
   "tier": "start",
-  "motif": "tri",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Malina Uchburchak",
-   "ru": "Малина · Треугольники",
-   "en": "Raspberry Triangles"
+   "uz": "Duo O'rmon",
+   "ru": "Дуо · Лес",
+   "en": "Duo Forest"
   },
   "pal": {
-   "bg": "FBF5F7",
-   "a1": "9C1B46",
-   "a2": "DF533E",
-   "tx": "2C151D",
-   "mu": "775E66",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBCBD5",
-   "light": true
+   "bg": "083A16",
+   "a1": "D4FAE2",
+   "a2": "65FFFE",
+   "tx": "F1FFF8",
+   "mu": "BFF4D6",
+   "card": "127A32",
+   "ca": 60,
+   "border": "D4FAE2",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 165,
+   "deco": 3
   }
  },
  "60": {
   "tier": "start",
-  "motif": "circles",
+  "motif": "art_epic",
   "names": {
-   "uz": "Limon Doira",
-   "ru": "Лимон · Круги",
-   "en": "Lemon Circles"
+   "uz": "Epik Tun",
+   "ru": "Эпик · Ночь",
+   "en": "Epic Night"
   },
   "pal": {
-   "bg": "FBFBF5",
-   "a1": "9C931B",
-   "a2": "9EDF3E",
-   "tx": "2C2B15",
-   "mu": "77765E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBE9CB",
-   "light": true
+   "bg": "030614",
+   "a1": "EA5CFF",
+   "a2": "3033E0",
+   "tx": "FFFFFF",
+   "mu": "F3D0FF",
+   "card": "060D2A",
+   "ca": 70,
+   "border": "EA5CFF",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 260,
+   "deco": 4
   }
  },
  "61": {
   "tier": "start",
-  "motif": "circles",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Zumrad Doira",
-   "ru": "Изумруд · Круги",
-   "en": "Emerald Circles"
+   "uz": "Yumshoq Firuza",
+   "ru": "Нежный · Бирюза",
+   "en": "Soft Aqua"
   },
   "pal": {
-   "bg": "F5FBF8",
-   "a1": "1B9C5B",
-   "a2": "3EDFDA",
-   "tx": "152C21",
-   "mu": "5E776B",
+   "bg": "F6FFFF",
+   "a1": "1BD8D8",
+   "a2": "44AD4C",
+   "tx": "1A331A",
+   "mu": "5A785B",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CBEBDB",
+   "border": "B3FFFD",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 202,
+   "deco": 5
   }
  },
  "62": {
   "tier": "start",
-  "motif": "circles",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Moviy Doira",
-   "ru": "Лазурь · Круги",
-   "en": "Azure Circles"
+   "uz": "Duo Firuza",
+   "ru": "Дуо · Бирюза",
+   "en": "Duo Teal"
   },
   "pal": {
-   "bg": "F5FAFB",
-   "a1": "1B7B9C",
-   "a2": "3E6BDF",
-   "tx": "15262C",
-   "mu": "5E7177",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CBE3EB",
-   "light": true
+   "bg": "083A37",
+   "a1": "D4F8FA",
+   "a2": "659AFF",
+   "tx": "F1FDFF",
+   "mu": "BFEFF4",
+   "card": "127A77",
+   "ca": 60,
+   "border": "D4F8FA",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 205,
+   "deco": 6
   }
  },
  "63": {
   "tier": "start",
-  "motif": "circles",
+  "motif": "art_epic",
   "names": {
-   "uz": "Ko'k Doira",
-   "ru": "Синий · Круги",
-   "en": "Blue Circles"
+   "uz": "Epik Kosmos",
+   "ru": "Эпик · Космос",
+   "en": "Epic Cosmos"
   },
   "pal": {
-   "bg": "F5F7FB",
-   "a1": "1B4A9C",
-   "a2": "4E3EDF",
-   "tx": "151E2C",
-   "mu": "5E6777",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CBD7EB",
-   "light": true
+   "bg": "030F14",
+   "a1": "995CFF",
+   "a2": "308BE0",
+   "tx": "FFFFFF",
+   "mu": "DBD0FF",
+   "card": "061F2A",
+   "ca": 70,
+   "border": "995CFF",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 230,
+   "deco": 7
   }
  },
  "64": {
   "tier": "start",
-  "motif": "leaves",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Qizil Barg",
-   "ru": "Красный · Листья",
-   "en": "Red Leaves"
+   "uz": "Yumshoq Moviy",
+   "ru": "Нежный · Лазурь",
+   "en": "Soft Sky"
   },
   "pal": {
-   "bg": "FBF5F5",
-   "a1": "9C1B1B",
-   "a2": "DF893E",
-   "tx": "2C1515",
-   "mu": "775E5E",
+   "bg": "F6FBFF",
+   "a1": "1B89D8",
+   "a2": "44AD77",
+   "tx": "1A3325",
+   "mu": "5A7867",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "EBCBCB",
+   "border": "B3E1FF",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 227,
+   "deco": 8
   }
  },
  "65": {
   "tier": "start",
-  "motif": "leaves",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Yashil Barg",
-   "ru": "Зелёный · Листья",
-   "en": "Green Leaves"
+   "uz": "Duo Dengiz",
+   "ru": "Дуо · Море",
+   "en": "Duo Navy"
   },
   "pal": {
-   "bg": "F8FBF5",
-   "a1": "519C1B",
-   "a2": "3EDF46",
-   "tx": "1F2C15",
-   "mu": "68775E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "D8EBCB",
-   "light": true
+   "bg": "08203A",
+   "a1": "D4E2FA",
+   "a2": "8A65FF",
+   "tx": "F1F5FF",
+   "mu": "BFD0F4",
+   "card": "12407A",
+   "ca": 60,
+   "border": "D4E2FA",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 240,
+   "deco": 9
   }
  },
  "66": {
   "tier": "start",
-  "motif": "leaves",
+  "motif": "art_epic",
   "names": {
-   "uz": "Zumrad Barg",
-   "ru": "Изумруд · Листья",
-   "en": "Emerald Leaves"
+   "uz": "Epik Muz",
+   "ru": "Эпик · Лёд",
+   "en": "Epic Ice"
   },
   "pal": {
-   "bg": "F5FBF8",
-   "a1": "1B9C5B",
-   "a2": "3EDFDA",
-   "tx": "152C21",
-   "mu": "5E776B",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CBEBDB",
-   "light": true
+   "bg": "031411",
+   "a1": "5C71FF",
+   "a2": "30E0DD",
+   "tx": "FFFFFF",
+   "mu": "D0DCFF",
+   "card": "062A23",
+   "ca": 70,
+   "border": "5C71FF",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 200,
+   "deco": 0
   }
  },
  "67": {
   "tier": "start",
-  "motif": "leaves",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Moviy Barg",
-   "ru": "Лазурь · Листья",
-   "en": "Azure Leaves"
+   "uz": "Yumshoq Ko'k",
+   "ru": "Нежный · Синий",
+   "en": "Soft Blue"
   },
   "pal": {
-   "bg": "F5FAFB",
-   "a1": "1B7B9C",
-   "a2": "3E6BDF",
-   "tx": "15262C",
-   "mu": "5E7177",
+   "bg": "F6F7FF",
+   "a1": "1B3AD8",
+   "a2": "44ADA3",
+   "tx": "1A332F",
+   "mu": "5A7874",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CBE3EB",
+   "border": "B3C2FF",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 252,
+   "deco": 1
   }
  },
  "68": {
   "tier": "start",
-  "motif": "hex",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Marjon Asalari",
-   "ru": "Коралл · Соты",
-   "en": "Coral Honeycomb"
+   "uz": "Duo Indigo",
+   "ru": "Дуо · Индиго",
+   "en": "Duo Indigo"
   },
   "pal": {
-   "bg": "FBF7F5",
-   "a1": "9C391B",
-   "a2": "DFAF3E",
-   "tx": "2C1A15",
-   "mu": "77645E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBD2CB",
-   "light": true
+   "bg": "080B3A",
+   "a1": "D6D4FA",
+   "a2": "CA65FF",
+   "tx": "F3F1FF",
+   "mu": "C4BFF4",
+   "card": "12157A",
+   "ca": 60,
+   "border": "D6D4FA",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 265,
+   "deco": 2
   }
  },
  "69": {
   "tier": "start",
-  "motif": "hex",
+  "motif": "art_epic",
   "names": {
-   "uz": "Oltin Asalari",
-   "ru": "Золото · Соты",
-   "en": "Gold Honeycomb"
+   "uz": "Epik Okean",
+   "ru": "Эпик · Океан",
+   "en": "Epic Ocean"
   },
   "pal": {
-   "bg": "FBF9F5",
-   "a1": "9C751B",
-   "a2": "C4DF3E",
-   "tx": "2C2515",
-   "mu": "77705E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBE1CB",
-   "light": true
+   "bg": "031405",
+   "a1": "5CDDFF",
+   "a2": "30E067",
+   "tx": "FFFFFF",
+   "mu": "D0FCFF",
+   "card": "062A0B",
+   "ca": 70,
+   "border": "5CDDFF",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 160,
+   "deco": 3
   }
  },
  "70": {
   "tier": "start",
-  "motif": "hex",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Ko'k Asalari",
-   "ru": "Синий · Соты",
-   "en": "Blue Honeycomb"
+   "uz": "Yumshoq Lavanda",
+   "ru": "Нежный · Лаванда",
+   "en": "Soft Lavender"
   },
   "pal": {
-   "bg": "F5F7FB",
-   "a1": "1B4A9C",
-   "a2": "4E3EDF",
-   "tx": "151E2C",
-   "mu": "5E6777",
+   "bg": "FAF6FF",
+   "a1": "6A1BD8",
+   "a2": "447AAD",
+   "tx": "1A2833",
+   "mu": "5A6A78",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CBD7EB",
+   "border": "D1B3FF",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 287,
+   "deco": 4
   }
  },
  "71": {
   "tier": "start",
-  "motif": "hex",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Lavanda Asalari",
-   "ru": "Лаванда · Соты",
-   "en": "Lavender Honeycomb"
+   "uz": "Duo Binafsha",
+   "ru": "Дуо · Фиолет",
+   "en": "Duo Purple"
   },
   "pal": {
-   "bg": "FAF5FB",
-   "a1": "861B9C",
-   "a2": "DF3EAF",
-   "tx": "28152C",
-   "mu": "735E77",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "E6CBEB",
-   "light": true
+   "bg": "22083A",
+   "a1": "ECD4FA",
+   "a2": "FF65DA",
+   "tx": "FBF1FF",
+   "mu": "E3BFF4",
+   "card": "4C127A",
+   "ca": 60,
+   "border": "ECD4FA",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 300,
+   "deco": 5
   }
  },
  "72": {
   "tier": "start",
-  "motif": "paper",
+  "motif": "art_epic",
   "names": {
-   "uz": "Marjon Daftar",
-   "ru": "Коралл · Тетрадь",
-   "en": "Coral Notebook"
+   "uz": "Epik Changalzor",
+   "ru": "Эпик · Джунгли",
+   "en": "Epic Jungle"
   },
   "pal": {
-   "bg": "FBF7F5",
-   "a1": "9C391B",
-   "a2": "DFAF3E",
-   "tx": "2C1A15",
-   "mu": "77645E",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "EBD2CB",
-   "light": true
+   "bg": "0F1403",
+   "a1": "5CFF99",
+   "a2": "8BE030",
+   "tx": "FFFFFF",
+   "mu": "D0FFDB",
+   "card": "1F2A06",
+   "ca": 70,
+   "border": "5CFF99",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 110,
+   "deco": 6
   }
  },
  "73": {
   "tier": "start",
-  "motif": "paper",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Moviy Daftar",
-   "ru": "Лазурь · Тетрадь",
-   "en": "Azure Notebook"
+   "uz": "Yumshoq Orxideya",
+   "ru": "Нежный · Орхидея",
+   "en": "Soft Orchid"
   },
   "pal": {
-   "bg": "F5FAFB",
-   "a1": "1B7B9C",
-   "a2": "3E6BDF",
-   "tx": "15262C",
-   "mu": "5E7177",
+   "bg": "FFF6FF",
+   "a1": "D81BD8",
+   "a2": "4B44AD",
+   "tx": "1A1A33",
+   "mu": "5B5A78",
    "card": "FFFFFF",
    "ca": 92,
-   "border": "CBE3EB",
+   "border": "FDB3FF",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "start",
+   "hue": 322,
+   "deco": 7
   }
  },
  "74": {
   "tier": "start",
-  "motif": "paper",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Indigo Daftar",
-   "ru": "Индиго · Тетрадь",
-   "en": "Indigo Notebook"
+   "uz": "Duo Olxo'ri",
+   "ru": "Дуо · Слива",
+   "en": "Duo Plum"
   },
   "pal": {
-   "bg": "F6F5FB",
-   "a1": "261B9C",
-   "a2": "963EDF",
-   "tx": "17152C",
-   "mu": "605E77",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "CDCBEB",
-   "light": true
+   "bg": "37083A",
+   "a1": "FAD4F8",
+   "a2": "FF659A",
+   "tx": "FFF1FD",
+   "mu": "F4BFEF",
+   "card": "77127A",
+   "ca": 60,
+   "border": "FAD4F8",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "start",
+   "hue": 325,
+   "deco": 8
   }
  },
  "75": {
   "tier": "start",
-  "motif": "paper",
+  "motif": "art_epic",
   "names": {
-   "uz": "Binafsha Daftar",
-   "ru": "Фиолет · Тетрадь",
-   "en": "Violet Notebook"
+   "uz": "Epik Oltin",
+   "ru": "Эпик · Золото",
+   "en": "Epic Gold"
   },
   "pal": {
-   "bg": "F8F5FB",
-   "a1": "571B9C",
-   "a2": "D43EDF",
-   "tx": "20152C",
-   "mu": "6A5E77",
-   "card": "FFFFFF",
-   "ca": 92,
-   "border": "DACBEB",
-   "light": true
+   "bg": "140503",
+   "a1": "DDFF5C",
+   "a2": "E06730",
+   "tx": "FFFFFF",
+   "mu": "FCFFD0",
+   "card": "2A0B06",
+   "ca": 70,
+   "border": "DDFF5C",
+   "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "start",
+   "hue": 40,
+   "deco": 9
   }
  },
  "76": {
@@ -961,602 +1141,782 @@
  },
  "86": {
   "tier": "pro",
-  "motif": "circuit",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Firuza Sxema",
-   "ru": "Бирюза · Схема",
-   "en": "Teal Circuit"
+   "uz": "Yumshoq Pushti Pro",
+   "ru": "Нежный · Розовый Pro",
+   "en": "Soft Pink Pro"
   },
   "pal": {
-   "bg": "031513",
-   "a1": "65FFEA",
-   "a2": "47FF4D",
-   "tx": "EEFAF9",
-   "mu": "B5CECA",
-   "card": "0F2D29",
-   "ca": 72,
-   "border": "70FFEB",
-   "light": false
+   "bg": "FFF6F9",
+   "a1": "D81B60",
+   "a2": "8E44AD",
+   "tx": "2A1A33",
+   "mu": "6E5A78",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FFB3D1",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 0,
+   "deco": 0
   }
  },
  "87": {
   "tier": "pro",
-  "motif": "circuit",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Lavanda Sxema",
-   "ru": "Лаванда · Схема",
-   "en": "Lavender Circuit"
+   "uz": "Duo Qirmizi Pro",
+   "ru": "Дуо · Багровый Pro",
+   "en": "Duo Crimson Pro"
   },
   "pal": {
-   "bg": "120315",
-   "a1": "E565FF",
-   "a2": "4747FF",
-   "tx": "F8EEFA",
-   "mu": "C9B5CE",
-   "card": "280F2D",
-   "ca": 72,
-   "border": "E770FF",
+   "bg": "3A0820",
+   "a1": "FAD4E2",
+   "a2": "FF8A65",
+   "tx": "FFF1F5",
+   "mu": "F4BFD0",
+   "card": "7A1240",
+   "ca": 60,
+   "border": "FAD4E2",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 0,
+   "deco": 1
   }
  },
  "88": {
   "tier": "pro",
-  "motif": "neon",
+  "motif": "art_epic",
   "names": {
-   "uz": "Marjon Neon",
-   "ru": "Коралл · Неон",
-   "en": "Coral Neon"
+   "uz": "Epik Shafaq Pro",
+   "ru": "Эпик · Закат Pro",
+   "en": "Epic Sunset Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FF8965",
-   "a2": "FF47B5",
-   "tx": "FAF1EE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FF9170",
+   "bg": "14030C",
+   "a1": "FFB45C",
+   "a2": "E0306E",
+   "tx": "FFFFFF",
+   "mu": "FFE3D0",
+   "card": "2A0619",
+   "ca": 70,
+   "border": "FFB45C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 0,
+   "deco": 2
   }
  },
  "89": {
   "tier": "pro",
-  "motif": "neon",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Olovrang Neon",
-   "ru": "Оранж · Неон",
-   "en": "Orange Neon"
+   "uz": "Yumshoq Marjon Pro",
+   "ru": "Нежный · Коралл Pro",
+   "en": "Soft Coral Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FFAD65",
-   "a2": "FF478A",
-   "tx": "FAF4EE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FFB270",
-   "light": false
+   "bg": "FFF7F6",
+   "a1": "D82B1B",
+   "a2": "AD449D",
+   "tx": "331A31",
+   "mu": "785A74",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FFB7B3",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 27,
+   "deco": 3
   }
  },
  "90": {
   "tier": "pro",
-  "motif": "neon",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Moviy Neon",
-   "ru": "Лазурь · Неон",
-   "en": "Azure Neon"
+   "uz": "Duo Malina Pro",
+   "ru": "Дуо · Малина Pro",
+   "en": "Duo Raspberry Pro"
   },
   "pal": {
-   "bg": "031115",
-   "a1": "65D8FF",
-   "a2": "47FF93",
-   "tx": "EEF7FA",
-   "mu": "B5C7CE",
-   "card": "0F262D",
-   "ca": 72,
-   "border": "70DBFF",
+   "bg": "3A0813",
+   "a1": "FAD4D8",
+   "a2": "FFB065",
+   "tx": "FFF1F2",
+   "mu": "F4BFC3",
+   "card": "7A1226",
+   "ca": 60,
+   "border": "FAD4D8",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 15,
+   "deco": 4
   }
  },
  "91": {
   "tier": "pro",
-  "motif": "neon",
+  "motif": "art_epic",
   "names": {
-   "uz": "Binafsha Neon",
-   "ru": "Фиолет · Неон",
-   "en": "Violet Neon"
+   "uz": "Epik Olov Pro",
+   "ru": "Эпик · Пламя Pro",
+   "en": "Epic Flame Pro"
   },
   "pal": {
-   "bg": "0C0315",
-   "a1": "AD65FF",
-   "a2": "478AFF",
-   "tx": "F4EEFA",
-   "mu": "C0B5CE",
-   "card": "1D0F2D",
-   "ca": 72,
-   "border": "B270FF",
+   "bg": "140307",
+   "a1": "FFE55C",
+   "a2": "E03039",
+   "tx": "FFFFFF",
+   "mu": "FFF1D0",
+   "card": "2A060E",
+   "ca": 70,
+   "border": "FFE55C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 18,
+   "deco": 5
   }
  },
  "92": {
   "tier": "pro",
-  "motif": "mesh",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Olovrang Gradient",
-   "ru": "Оранж · Градиент",
-   "en": "Orange Gradient"
+   "uz": "Yumshoq Oltin Pro",
+   "ru": "Нежный · Золото Pro",
+   "en": "Soft Gold Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FFAD65",
-   "a2": "FF478A",
-   "tx": "FAF4EE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FFB270",
-   "light": false
+   "bg": "FFFDF6",
+   "a1": "D8A91B",
+   "a2": "AD4457",
+   "tx": "331A20",
+   "mu": "785A60",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FFEAB3",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 67,
+   "deco": 6
   }
  },
  "93": {
   "tier": "pro",
-  "motif": "mesh",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Limon Gradient",
-   "ru": "Лимон · Градиент",
-   "en": "Lemon Gradient"
+   "uz": "Duo Zang Pro",
+   "ru": "Дуо · Ржавчина Pro",
+   "en": "Duo Rust Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FFF465",
-   "a2": "FF5947",
-   "tx": "FAFAEE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FFF570",
+   "bg": "3A1108",
+   "a1": "FADFD4",
+   "a2": "FFF165",
+   "tx": "FFF6F1",
+   "mu": "F4D1BF",
+   "card": "7A2912",
+   "ca": 60,
+   "border": "FADFD4",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 40,
+   "deco": 7
   }
  },
  "94": {
   "tier": "pro",
-  "motif": "mesh",
+  "motif": "art_epic",
   "names": {
-   "uz": "Binafsha Gradient",
-   "ru": "Фиолет · Градиент",
-   "en": "Violet Gradient"
+   "uz": "Epik Atirgul Pro",
+   "ru": "Эпик · Роза Pro",
+   "en": "Epic Rose Pro"
   },
   "pal": {
-   "bg": "0C0315",
-   "a1": "AD65FF",
-   "a2": "478AFF",
-   "tx": "F4EEFA",
-   "mu": "C0B5CE",
-   "card": "1D0F2D",
-   "ca": 72,
-   "border": "B270FF",
+   "bg": "140313",
+   "a1": "FF705C",
+   "a2": "E030B7",
+   "tx": "FFFFFF",
+   "mu": "FFD0D1",
+   "card": "2A0628",
+   "ca": 70,
+   "border": "FF705C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 335,
+   "deco": 8
   }
  },
  "95": {
   "tier": "pro",
-  "motif": "mesh",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Lavanda Gradient",
-   "ru": "Лаванда · Градиент",
-   "en": "Lavender Gradient"
+   "uz": "Yumshoq Yashil Pro",
+   "ru": "Нежный · Зелёный Pro",
+   "en": "Soft Green Pro"
   },
   "pal": {
-   "bg": "120315",
-   "a1": "E565FF",
-   "a2": "4747FF",
-   "tx": "F8EEFA",
-   "mu": "C9B5CE",
-   "card": "280F2D",
-   "ca": 72,
-   "border": "E770FF",
-   "light": false
+   "bg": "F9FFF6",
+   "a1": "60D81B",
+   "a2": "AD8E44",
+   "tx": "332A1A",
+   "mu": "786E5A",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "D1FFB3",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 120,
+   "deco": 9
   }
  },
  "96": {
   "tier": "pro",
-  "motif": "rings",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Zumrad Halqa",
-   "ru": "Изумруд · Кольца",
-   "en": "Emerald Rings"
+   "uz": "Duo Kahrabo Pro",
+   "ru": "Дуо · Янтарь Pro",
+   "en": "Duo Amber Pro"
   },
   "pal": {
-   "bg": "030E15",
-   "a1": "65FFB2",
-   "a2": "84FF47",
-   "tx": "EEFAF4",
-   "mu": "B5C3CE",
-   "card": "0F212D",
-   "ca": 72,
-   "border": "70FFB7",
+   "bg": "3A2208",
+   "a1": "FAECD4",
+   "a2": "DAFF65",
+   "tx": "FFFBF1",
+   "mu": "F4E3BF",
+   "card": "7A4C12",
+   "ca": 60,
+   "border": "FAECD4",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 60,
+   "deco": 0
   }
  },
  "97": {
   "tier": "pro",
-  "motif": "rings",
+  "motif": "art_epic",
   "names": {
-   "uz": "Moviy Halqa",
-   "ru": "Лазурь · Кольца",
-   "en": "Azure Rings"
+   "uz": "Epik Afsona Pro",
+   "ru": "Эпик · Легенда Pro",
+   "en": "Epic Myth Pro"
   },
   "pal": {
-   "bg": "031115",
-   "a1": "65D8FF",
-   "a2": "47FF93",
-   "tx": "EEF7FA",
-   "mu": "B5C7CE",
-   "card": "0F262D",
-   "ca": 72,
-   "border": "70DBFF",
+   "bg": "0B0314",
+   "a1": "FF5CA7",
+   "a2": "A230E0",
+   "tx": "FFFFFF",
+   "mu": "FFD0EC",
+   "card": "17062A",
+   "ca": 70,
+   "border": "FF5CA7",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 300,
+   "deco": 1
   }
  },
  "98": {
   "tier": "pro",
-  "motif": "rings",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Binafsha Halqa",
-   "ru": "Фиолет · Кольца",
-   "en": "Violet Rings"
+   "uz": "Yumshoq Yalpiz Pro",
+   "ru": "Нежный · Мята Pro",
+   "en": "Soft Mint Pro"
   },
   "pal": {
-   "bg": "0C0315",
-   "a1": "AD65FF",
-   "a2": "478AFF",
-   "tx": "F4EEFA",
-   "mu": "C0B5CE",
-   "card": "1D0F2D",
-   "ca": 72,
-   "border": "B270FF",
-   "light": false
+   "bg": "F6FFFB",
+   "a1": "1BD87A",
+   "a2": "71AD44",
+   "tx": "26331A",
+   "mu": "68785A",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3FFD7",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 172,
+   "deco": 2
   }
  },
  "99": {
   "tier": "pro",
-  "motif": "rings",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Pushti Halqa",
-   "ru": "Розовый · Кольца",
-   "en": "Pink Rings"
+   "uz": "Duo O'rmon Pro",
+   "ru": "Дуо · Лес Pro",
+   "en": "Duo Forest Pro"
   },
   "pal": {
-   "bg": "150310",
-   "a1": "FF65D1",
-   "a2": "9D47FF",
-   "tx": "FAEEF7",
-   "mu": "CEB5C6",
-   "card": "2D0F24",
-   "ca": 72,
-   "border": "FF70D4",
+   "bg": "083A16",
+   "a1": "D4FAE2",
+   "a2": "65FFFE",
+   "tx": "F1FFF8",
+   "mu": "BFF4D6",
+   "card": "127A32",
+   "ca": 60,
+   "border": "D4FAE2",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 165,
+   "deco": 3
   }
  },
  "100": {
   "tier": "pro",
-  "motif": "bokeh",
+  "motif": "art_epic",
   "names": {
-   "uz": "Limon Uchqun",
-   "ru": "Лимон · Искры",
-   "en": "Lemon Sparks"
+   "uz": "Epik Tun Pro",
+   "ru": "Эпик · Ночь Pro",
+   "en": "Epic Night Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FFF465",
-   "a2": "FF5947",
-   "tx": "FAFAEE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FFF570",
+   "bg": "030614",
+   "a1": "EA5CFF",
+   "a2": "3033E0",
+   "tx": "FFFFFF",
+   "mu": "F3D0FF",
+   "card": "060D2A",
+   "ca": 70,
+   "border": "EA5CFF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 260,
+   "deco": 4
   }
  },
  "101": {
   "tier": "pro",
-  "motif": "bokeh",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Ko'k Uchqun",
-   "ru": "Синий · Искры",
-   "en": "Blue Sparks"
+   "uz": "Yumshoq Firuza Pro",
+   "ru": "Нежный · Бирюза Pro",
+   "en": "Soft Aqua Pro"
   },
   "pal": {
-   "bg": "030A15",
-   "a1": "659EFF",
-   "a2": "47FFDA",
-   "tx": "EEF3FA",
-   "mu": "B5BECE",
-   "card": "0F1A2D",
-   "ca": 72,
-   "border": "70A4FF",
-   "light": false
+   "bg": "F6FFFF",
+   "a1": "1BD8D8",
+   "a2": "44AD4C",
+   "tx": "1A331A",
+   "mu": "5A785B",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3FFFD",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 202,
+   "deco": 5
   }
  },
  "102": {
   "tier": "pro",
-  "motif": "bokeh",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Indigo Uchqun",
-   "ru": "Индиго · Искры",
-   "en": "Indigo Sparks"
+   "uz": "Duo Firuza Pro",
+   "ru": "Дуо · Бирюза Pro",
+   "en": "Duo Teal Pro"
   },
   "pal": {
-   "bg": "050315",
-   "a1": "7265FF",
-   "a2": "47D1FF",
-   "tx": "EFEEFA",
-   "mu": "B7B5CE",
-   "card": "110F2D",
-   "ca": 72,
-   "border": "7C70FF",
+   "bg": "083A37",
+   "a1": "D4F8FA",
+   "a2": "659AFF",
+   "tx": "F1FDFF",
+   "mu": "BFEFF4",
+   "card": "127A77",
+   "ca": 60,
+   "border": "D4F8FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 205,
+   "deco": 6
   }
  },
  "103": {
   "tier": "pro",
-  "motif": "bokeh",
+  "motif": "art_epic",
   "names": {
-   "uz": "Lavanda Uchqun",
-   "ru": "Лаванда · Искры",
-   "en": "Lavender Sparks"
+   "uz": "Epik Kosmos Pro",
+   "ru": "Эпик · Космос Pro",
+   "en": "Epic Cosmos Pro"
   },
   "pal": {
-   "bg": "120315",
-   "a1": "E565FF",
-   "a2": "4747FF",
-   "tx": "F8EEFA",
-   "mu": "C9B5CE",
-   "card": "280F2D",
-   "ca": 72,
-   "border": "E770FF",
+   "bg": "030F14",
+   "a1": "995CFF",
+   "a2": "308BE0",
+   "tx": "FFFFFF",
+   "mu": "DBD0FF",
+   "card": "061F2A",
+   "ca": 70,
+   "border": "995CFF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 230,
+   "deco": 7
   }
  },
  "104": {
   "tier": "pro",
-  "motif": "beams",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Olovrang Nur",
-   "ru": "Оранж · Лучи",
-   "en": "Orange Beams"
+   "uz": "Yumshoq Moviy Pro",
+   "ru": "Нежный · Лазурь Pro",
+   "en": "Soft Sky Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FFAD65",
-   "a2": "FF478A",
-   "tx": "FAF4EE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FFB270",
-   "light": false
+   "bg": "F6FBFF",
+   "a1": "1B89D8",
+   "a2": "44AD77",
+   "tx": "1A3325",
+   "mu": "5A7867",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3E1FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 227,
+   "deco": 8
   }
  },
  "105": {
   "tier": "pro",
-  "motif": "beams",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Limon Nur",
-   "ru": "Лимон · Лучи",
-   "en": "Lemon Beams"
+   "uz": "Duo Dengiz Pro",
+   "ru": "Дуо · Море Pro",
+   "en": "Duo Navy Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FFF465",
-   "a2": "FF5947",
-   "tx": "FAFAEE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FFF570",
+   "bg": "08203A",
+   "a1": "D4E2FA",
+   "a2": "8A65FF",
+   "tx": "F1F5FF",
+   "mu": "BFD0F4",
+   "card": "12407A",
+   "ca": 60,
+   "border": "D4E2FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 240,
+   "deco": 9
   }
  },
  "106": {
   "tier": "pro",
-  "motif": "beams",
+  "motif": "art_epic",
   "names": {
-   "uz": "Indigo Nur",
-   "ru": "Индиго · Лучи",
-   "en": "Indigo Beams"
+   "uz": "Epik Muz Pro",
+   "ru": "Эпик · Лёд Pro",
+   "en": "Epic Ice Pro"
   },
   "pal": {
-   "bg": "050315",
-   "a1": "7265FF",
-   "a2": "47D1FF",
-   "tx": "EFEEFA",
-   "mu": "B7B5CE",
-   "card": "110F2D",
-   "ca": 72,
-   "border": "7C70FF",
+   "bg": "031411",
+   "a1": "5C71FF",
+   "a2": "30E0DD",
+   "tx": "FFFFFF",
+   "mu": "D0DCFF",
+   "card": "062A23",
+   "ca": 70,
+   "border": "5C71FF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 200,
+   "deco": 0
   }
  },
  "107": {
   "tier": "pro",
-  "motif": "beams",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Malina Nur",
-   "ru": "Малина · Лучи",
-   "en": "Raspberry Beams"
+   "uz": "Yumshoq Ko'k Pro",
+   "ru": "Нежный · Синий Pro",
+   "en": "Soft Blue Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FF6598",
-   "a2": "E047FF",
-   "tx": "FAEEF2",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FF709F",
-   "light": false
+   "bg": "F6F7FF",
+   "a1": "1B3AD8",
+   "a2": "44ADA3",
+   "tx": "1A332F",
+   "mu": "5A7874",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3C2FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 252,
+   "deco": 1
   }
  },
  "108": {
   "tier": "pro",
-  "motif": "hexglow",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Qizil Kiber",
-   "ru": "Красный · Кибер",
-   "en": "Red Cyber"
+   "uz": "Duo Indigo Pro",
+   "ru": "Дуо · Индиго Pro",
+   "en": "Duo Indigo Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FF6565",
-   "a2": "FF47E0",
-   "tx": "FAEEEE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FF7070",
+   "bg": "080B3A",
+   "a1": "D6D4FA",
+   "a2": "CA65FF",
+   "tx": "F3F1FF",
+   "mu": "C4BFF4",
+   "card": "12157A",
+   "ca": 60,
+   "border": "D6D4FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 265,
+   "deco": 2
   }
  },
  "109": {
   "tier": "pro",
-  "motif": "hexglow",
+  "motif": "art_epic",
   "names": {
-   "uz": "Firuza Kiber",
-   "ru": "Бирюза · Кибер",
-   "en": "Teal Cyber"
+   "uz": "Epik Okean Pro",
+   "ru": "Эпик · Океан Pro",
+   "en": "Epic Ocean Pro"
   },
   "pal": {
-   "bg": "031513",
-   "a1": "65FFEA",
-   "a2": "47FF4D",
-   "tx": "EEFAF9",
-   "mu": "B5CECA",
-   "card": "0F2D29",
-   "ca": 72,
-   "border": "70FFEB",
+   "bg": "031405",
+   "a1": "5CDDFF",
+   "a2": "30E067",
+   "tx": "FFFFFF",
+   "mu": "D0FCFF",
+   "card": "062A0B",
+   "ca": 70,
+   "border": "5CDDFF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 160,
+   "deco": 3
   }
  },
  "110": {
   "tier": "pro",
-  "motif": "hexglow",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Indigo Kiber",
-   "ru": "Индиго · Кибер",
-   "en": "Indigo Cyber"
+   "uz": "Yumshoq Lavanda Pro",
+   "ru": "Нежный · Лаванда Pro",
+   "en": "Soft Lavender Pro"
   },
   "pal": {
-   "bg": "050315",
-   "a1": "7265FF",
-   "a2": "47D1FF",
-   "tx": "EFEEFA",
-   "mu": "B7B5CE",
-   "card": "110F2D",
-   "ca": 72,
-   "border": "7C70FF",
-   "light": false
+   "bg": "FAF6FF",
+   "a1": "6A1BD8",
+   "a2": "447AAD",
+   "tx": "1A2833",
+   "mu": "5A6A78",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "D1B3FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 287,
+   "deco": 4
   }
  },
  "111": {
   "tier": "pro",
-  "motif": "hexglow",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Pushti Kiber",
-   "ru": "Розовый · Кибер",
-   "en": "Pink Cyber"
+   "uz": "Duo Binafsha Pro",
+   "ru": "Дуо · Фиолет Pro",
+   "en": "Duo Purple Pro"
   },
   "pal": {
-   "bg": "150310",
-   "a1": "FF65D1",
-   "a2": "9D47FF",
-   "tx": "FAEEF7",
-   "mu": "CEB5C6",
-   "card": "2D0F24",
-   "ca": 72,
-   "border": "FF70D4",
+   "bg": "22083A",
+   "a1": "ECD4FA",
+   "a2": "FF65DA",
+   "tx": "FBF1FF",
+   "mu": "E3BFF4",
+   "card": "4C127A",
+   "ca": 60,
+   "border": "ECD4FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 300,
+   "deco": 5
   }
  },
  "112": {
   "tier": "pro",
-  "motif": "lowpoly",
+  "motif": "art_epic",
   "names": {
-   "uz": "Qizil Kristall",
-   "ru": "Красный · Кристалл",
-   "en": "Red Crystal"
+   "uz": "Epik Changalzor Pro",
+   "ru": "Эпик · Джунгли Pro",
+   "en": "Epic Jungle Pro"
   },
   "pal": {
-   "bg": "060315",
-   "a1": "FF6565",
-   "a2": "FF47E0",
-   "tx": "FAEEEE",
-   "mu": "B9B5CE",
-   "card": "140F2D",
-   "ca": 72,
-   "border": "FF7070",
+   "bg": "0F1403",
+   "a1": "5CFF99",
+   "a2": "8BE030",
+   "tx": "FFFFFF",
+   "mu": "D0FFDB",
+   "card": "1F2A06",
+   "ca": 70,
+   "border": "5CFF99",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 110,
+   "deco": 6
   }
  },
  "113": {
   "tier": "pro",
-  "motif": "lowpoly",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Yashil Kristall",
-   "ru": "Зелёный · Кристалл",
-   "en": "Green Crystal"
+   "uz": "Yumshoq Orxideya Pro",
+   "ru": "Нежный · Орхидея Pro",
+   "en": "Soft Orchid Pro"
   },
   "pal": {
-   "bg": "030E15",
-   "a1": "A5FF65",
-   "a2": "FFD147",
-   "tx": "F3FAEE",
-   "mu": "B5C3CE",
-   "card": "0F212D",
-   "ca": 72,
-   "border": "ABFF70",
-   "light": false
+   "bg": "FFF6FF",
+   "a1": "D81BD8",
+   "a2": "4B44AD",
+   "tx": "1A1A33",
+   "mu": "5B5A78",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FDB3FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "pro",
+   "hue": 322,
+   "deco": 7
   }
  },
  "114": {
   "tier": "pro",
-  "motif": "lowpoly",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Firuza Kristall",
-   "ru": "Бирюза · Кристалл",
-   "en": "Teal Crystal"
+   "uz": "Duo Olxo'ri Pro",
+   "ru": "Дуо · Слива Pro",
+   "en": "Duo Plum Pro"
   },
   "pal": {
-   "bg": "031513",
-   "a1": "65FFEA",
-   "a2": "47FF4D",
-   "tx": "EEFAF9",
-   "mu": "B5CECA",
-   "card": "0F2D29",
-   "ca": 72,
-   "border": "70FFEB",
+   "bg": "37083A",
+   "a1": "FAD4F8",
+   "a2": "FF659A",
+   "tx": "FFF1FD",
+   "mu": "F4BFEF",
+   "card": "77127A",
+   "ca": 60,
+   "border": "FAD4F8",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "pro",
+   "hue": 325,
+   "deco": 8
   }
  },
  "115": {
   "tier": "pro",
-  "motif": "lowpoly",
+  "motif": "art_epic",
   "names": {
-   "uz": "Lavanda Kristall",
-   "ru": "Лаванда · Кристалл",
-   "en": "Lavender Crystal"
+   "uz": "Epik Oltin Pro",
+   "ru": "Эпик · Золото Pro",
+   "en": "Epic Gold Pro"
   },
   "pal": {
-   "bg": "120315",
-   "a1": "E565FF",
-   "a2": "4747FF",
-   "tx": "F8EEFA",
-   "mu": "C9B5CE",
-   "card": "280F2D",
-   "ca": 72,
-   "border": "E770FF",
+   "bg": "140503",
+   "a1": "DDFF5C",
+   "a2": "E06730",
+   "tx": "FFFFFF",
+   "mu": "FCFFD0",
+   "card": "2A0B06",
+   "ca": 70,
+   "border": "DDFF5C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "pro",
+   "hue": 40,
+   "deco": 9
   }
  },
  "116": {
@@ -1661,602 +2021,782 @@
  },
  "121": {
   "tier": "premium",
-  "motif": "marble",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Zumrad Marmar",
-   "ru": "Изумруд · Мрамор",
-   "en": "Emerald Marble"
+   "uz": "Yumshoq Pushti 3D",
+   "ru": "Нежный · Розовый 3D",
+   "en": "Soft Pink 3D"
   },
   "pal": {
-   "bg": "F5F9F7",
-   "a1": "A57B26",
-   "a2": "4DCB8C",
-   "tx": "16261E",
-   "mu": "60756B",
+   "bg": "FFF6F9",
+   "a1": "D81B60",
+   "a2": "8E44AD",
+   "tx": "2A1A33",
+   "mu": "6E5A78",
    "card": "FFFFFF",
-   "ca": 88,
-   "border": "DBC593",
+   "ca": 92,
+   "border": "FFB3D1",
    "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 0,
+   "deco": 0
   }
  },
  "122": {
   "tier": "premium",
-  "motif": "marble",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Moviy Marmar",
-   "ru": "Лазурь · Мрамор",
-   "en": "Azure Marble"
+   "uz": "Duo Qirmizi 3D",
+   "ru": "Дуо · Багровый 3D",
+   "en": "Duo Crimson 3D"
   },
   "pal": {
-   "bg": "F5F8F9",
-   "a1": "A57B26",
-   "a2": "4DABCB",
-   "tx": "162226",
-   "mu": "607075",
-   "card": "FFFFFF",
-   "ca": 88,
-   "border": "DBC593",
-   "light": true
+   "bg": "3A0820",
+   "a1": "FAD4E2",
+   "a2": "FF8A65",
+   "tx": "FFF1F5",
+   "mu": "F4BFD0",
+   "card": "7A1240",
+   "ca": 60,
+   "border": "FAD4E2",
+   "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 0,
+   "deco": 1
   }
  },
  "123": {
   "tier": "premium",
-  "motif": "marble",
+  "motif": "art_epic",
   "names": {
-   "uz": "Pushti Marmar",
-   "ru": "Розовый · Мрамор",
-   "en": "Pink Marble"
+   "uz": "Epik Shafaq 3D",
+   "ru": "Эпик · Закат 3D",
+   "en": "Epic Sunset 3D"
   },
   "pal": {
-   "bg": "12040E",
-   "a1": "E9CA7B",
-   "a2": "E655BB",
-   "tx": "F6EDF4",
-   "mu": "CAB8C5",
-   "card": "280F21",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "14030C",
+   "a1": "FFB45C",
+   "a2": "E0306E",
+   "tx": "FFFFFF",
+   "mu": "FFE3D0",
+   "card": "2A0619",
+   "ca": 70,
+   "border": "FFB45C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 0,
+   "deco": 2
   }
  },
  "124": {
   "tier": "premium",
-  "motif": "deco",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Marjon Deko",
-   "ru": "Коралл · Деко",
-   "en": "Coral Deco"
+   "uz": "Yumshoq Marjon 3D",
+   "ru": "Нежный · Коралл 3D",
+   "en": "Soft Coral 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E67755",
-   "tx": "F6EFED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "FFF7F6",
+   "a1": "D82B1B",
+   "a2": "AD449D",
+   "tx": "331A31",
+   "mu": "785A74",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FFB7B3",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 27,
+   "deco": 3
   }
  },
  "125": {
   "tier": "premium",
-  "motif": "deco",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Oltin Deko",
-   "ru": "Золото · Деко",
-   "en": "Gold Deco"
+   "uz": "Duo Malina 3D",
+   "ru": "Дуо · Малина 3D",
+   "en": "Duo Raspberry 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6BB55",
-   "tx": "F6F4ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "3A0813",
+   "a1": "FAD4D8",
+   "a2": "FFB065",
+   "tx": "FFF1F2",
+   "mu": "F4BFC3",
+   "card": "7A1226",
+   "ca": 60,
+   "border": "FAD4D8",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 15,
+   "deco": 4
   }
  },
  "126": {
   "tier": "premium",
-  "motif": "glass",
+  "motif": "art_epic",
   "names": {
-   "uz": "Marjon Shisha",
-   "ru": "Коралл · Стекло",
-   "en": "Coral Glass"
+   "uz": "Epik Olov 3D",
+   "ru": "Эпик · Пламя 3D",
+   "en": "Epic Flame 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E67755",
-   "tx": "F6EFED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "140307",
+   "a1": "FFE55C",
+   "a2": "E03039",
+   "tx": "FFFFFF",
+   "mu": "FFF1D0",
+   "card": "2A060E",
+   "ca": 70,
+   "border": "FFE55C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 18,
+   "deco": 5
   }
  },
  "127": {
   "tier": "premium",
-  "motif": "glass",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Oltin Shisha",
-   "ru": "Золото · Стекло",
-   "en": "Gold Glass"
+   "uz": "Yumshoq Oltin 3D",
+   "ru": "Нежный · Золото 3D",
+   "en": "Soft Gold 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6BB55",
-   "tx": "F6F4ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "FFFDF6",
+   "a1": "D8A91B",
+   "a2": "AD4457",
+   "tx": "331A20",
+   "mu": "785A60",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FFEAB3",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 67,
+   "deco": 6
   }
  },
  "128": {
   "tier": "premium",
-  "motif": "glass",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Yashil Shisha",
-   "ru": "Зелёный · Стекло",
-   "en": "Green Glass"
+   "uz": "Duo Zang 3D",
+   "ru": "Дуо · Ржавчина 3D",
+   "en": "Duo Rust 3D"
   },
   "pal": {
-   "bg": "040C12",
-   "a1": "E9CA7B",
-   "a2": "91E655",
-   "tx": "F1F6ED",
-   "mu": "B8C3CA",
-   "card": "0F1E28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "3A1108",
+   "a1": "FADFD4",
+   "a2": "FFF165",
+   "tx": "FFF6F1",
+   "mu": "F4D1BF",
+   "card": "7A2912",
+   "ca": 60,
+   "border": "FADFD4",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 40,
+   "deco": 7
   }
  },
  "129": {
   "tier": "premium",
-  "motif": "glass",
+  "motif": "art_epic",
   "names": {
-   "uz": "Binafsha Shisha",
-   "ru": "Фиолет · Стекло",
-   "en": "Violet Glass"
+   "uz": "Epik Atirgul 3D",
+   "ru": "Эпик · Роза 3D",
+   "en": "Epic Rose 3D"
   },
   "pal": {
-   "bg": "0B0412",
-   "a1": "E9CA7B",
-   "a2": "9955E6",
-   "tx": "F1EDF6",
-   "mu": "C1B8CA",
-   "card": "1B0F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "140313",
+   "a1": "FF705C",
+   "a2": "E030B7",
+   "tx": "FFFFFF",
+   "mu": "FFD0D1",
+   "card": "2A0628",
+   "ca": 70,
+   "border": "FF705C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 335,
+   "deco": 8
   }
  },
  "130": {
   "tier": "premium",
-  "motif": "nebula",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Marjon Galaktika",
-   "ru": "Коралл · Галактика",
-   "en": "Coral Galaxy"
+   "uz": "Yumshoq Yashil 3D",
+   "ru": "Нежный · Зелёный 3D",
+   "en": "Soft Green 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E67755",
-   "tx": "F6EFED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "F9FFF6",
+   "a1": "60D81B",
+   "a2": "AD8E44",
+   "tx": "332A1A",
+   "mu": "786E5A",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "D1FFB3",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 120,
+   "deco": 9
   }
  },
  "131": {
   "tier": "premium",
-  "motif": "nebula",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Olovrang Galaktika",
-   "ru": "Оранж · Галактика",
-   "en": "Orange Galaxy"
+   "uz": "Duo Kahrabo 3D",
+   "ru": "Дуо · Янтарь 3D",
+   "en": "Duo Amber 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E69955",
-   "tx": "F6F1ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "3A2208",
+   "a1": "FAECD4",
+   "a2": "DAFF65",
+   "tx": "FFFBF1",
+   "mu": "F4E3BF",
+   "card": "7A4C12",
+   "ca": 60,
+   "border": "FAECD4",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 60,
+   "deco": 0
   }
  },
  "132": {
   "tier": "premium",
-  "motif": "nebula",
+  "motif": "art_epic",
   "names": {
-   "uz": "Oltin Galaktika",
-   "ru": "Золото · Галактика",
-   "en": "Gold Galaxy"
+   "uz": "Epik Afsona 3D",
+   "ru": "Эпик · Легенда 3D",
+   "en": "Epic Myth 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6BB55",
-   "tx": "F6F4ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "0B0314",
+   "a1": "FF5CA7",
+   "a2": "A230E0",
+   "tx": "FFFFFF",
+   "mu": "FFD0EC",
+   "card": "17062A",
+   "ca": 70,
+   "border": "FF5CA7",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 300,
+   "deco": 1
   }
  },
  "133": {
   "tier": "premium",
-  "motif": "nebula",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Moviy Galaktika",
-   "ru": "Лазурь · Галактика",
-   "en": "Azure Galaxy"
+   "uz": "Yumshoq Yalpiz 3D",
+   "ru": "Нежный · Мята 3D",
+   "en": "Soft Mint 3D"
   },
   "pal": {
-   "bg": "040E12",
-   "a1": "E9CA7B",
-   "a2": "55C2E6",
-   "tx": "EDF4F6",
-   "mu": "B8C6CA",
-   "card": "0F2228",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "F6FFFB",
+   "a1": "1BD87A",
+   "a2": "71AD44",
+   "tx": "26331A",
+   "mu": "68785A",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3FFD7",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 172,
+   "deco": 2
   }
  },
  "134": {
   "tier": "premium",
-  "motif": "silk",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Limon Ipak",
-   "ru": "Лимон · Шёлк",
-   "en": "Lemon Silk"
+   "uz": "Duo O'rmon 3D",
+   "ru": "Дуо · Лес 3D",
+   "en": "Duo Forest 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6DD55",
-   "tx": "F6F6ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "083A16",
+   "a1": "D4FAE2",
+   "a2": "65FFFE",
+   "tx": "F1FFF8",
+   "mu": "BFF4D6",
+   "card": "127A32",
+   "ca": 60,
+   "border": "D4FAE2",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 165,
+   "deco": 3
   }
  },
  "135": {
   "tier": "premium",
-  "motif": "silk",
+  "motif": "art_epic",
   "names": {
-   "uz": "Zumrad Ipak",
-   "ru": "Изумруд · Шёлк",
-   "en": "Emerald Silk"
+   "uz": "Epik Tun 3D",
+   "ru": "Эпик · Ночь 3D",
+   "en": "Epic Night 3D"
   },
   "pal": {
-   "bg": "040C12",
-   "a1": "E9CA7B",
-   "a2": "55E69E",
-   "tx": "EDF6F2",
-   "mu": "B8C3CA",
-   "card": "0F1E28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "030614",
+   "a1": "EA5CFF",
+   "a2": "3033E0",
+   "tx": "FFFFFF",
+   "mu": "F3D0FF",
+   "card": "060D2A",
+   "ca": 70,
+   "border": "EA5CFF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 260,
+   "deco": 4
   }
  },
  "136": {
   "tier": "premium",
-  "motif": "silk",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Pushti Ipak",
-   "ru": "Розовый · Шёлк",
-   "en": "Pink Silk"
+   "uz": "Yumshoq Firuza 3D",
+   "ru": "Нежный · Бирюза 3D",
+   "en": "Soft Aqua 3D"
   },
   "pal": {
-   "bg": "12040E",
-   "a1": "E9CA7B",
-   "a2": "E655BB",
-   "tx": "F6EDF4",
-   "mu": "CAB8C5",
-   "card": "280F21",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "F6FFFF",
+   "a1": "1BD8D8",
+   "a2": "44AD4C",
+   "tx": "1A331A",
+   "mu": "5A785B",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3FFFD",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 202,
+   "deco": 5
   }
  },
  "137": {
   "tier": "premium",
-  "motif": "constel",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Oltin Yulduzlar",
-   "ru": "Золото · Созвездие",
-   "en": "Gold Stars"
+   "uz": "Duo Firuza 3D",
+   "ru": "Дуо · Бирюза 3D",
+   "en": "Duo Teal 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6BB55",
-   "tx": "F6F4ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "083A37",
+   "a1": "D4F8FA",
+   "a2": "659AFF",
+   "tx": "F1FDFF",
+   "mu": "BFEFF4",
+   "card": "127A77",
+   "ca": 60,
+   "border": "D4F8FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 205,
+   "deco": 6
   }
  },
  "138": {
   "tier": "premium",
-  "motif": "constel",
+  "motif": "art_epic",
   "names": {
-   "uz": "Yashil Yulduzlar",
-   "ru": "Зелёный · Созвездие",
-   "en": "Green Stars"
+   "uz": "Epik Kosmos 3D",
+   "ru": "Эпик · Космос 3D",
+   "en": "Epic Cosmos 3D"
   },
   "pal": {
-   "bg": "040C12",
-   "a1": "E9CA7B",
-   "a2": "91E655",
-   "tx": "F1F6ED",
-   "mu": "B8C3CA",
-   "card": "0F1E28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "030F14",
+   "a1": "995CFF",
+   "a2": "308BE0",
+   "tx": "FFFFFF",
+   "mu": "DBD0FF",
+   "card": "061F2A",
+   "ca": 70,
+   "border": "995CFF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 230,
+   "deco": 7
   }
  },
  "139": {
   "tier": "premium",
-  "motif": "constel",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Binafsha Yulduzlar",
-   "ru": "Фиолет · Созвездие",
-   "en": "Violet Stars"
+   "uz": "Yumshoq Moviy 3D",
+   "ru": "Нежный · Лазурь 3D",
+   "en": "Soft Sky 3D"
   },
   "pal": {
-   "bg": "0B0412",
-   "a1": "E9CA7B",
-   "a2": "9955E6",
-   "tx": "F1EDF6",
-   "mu": "C1B8CA",
-   "card": "1B0F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "F6FBFF",
+   "a1": "1B89D8",
+   "a2": "44AD77",
+   "tx": "1A3325",
+   "mu": "5A7867",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3E1FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 227,
+   "deco": 8
   }
  },
  "140": {
   "tier": "premium",
-  "motif": "mandala",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Oltin Naqsh",
-   "ru": "Золото · Узор",
-   "en": "Gold Ornament"
+   "uz": "Duo Dengiz 3D",
+   "ru": "Дуо · Море 3D",
+   "en": "Duo Navy 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6BB55",
-   "tx": "F6F4ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "08203A",
+   "a1": "D4E2FA",
+   "a2": "8A65FF",
+   "tx": "F1F5FF",
+   "mu": "BFD0F4",
+   "card": "12407A",
+   "ca": 60,
+   "border": "D4E2FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 240,
+   "deco": 9
   }
  },
  "141": {
   "tier": "premium",
-  "motif": "mandala",
+  "motif": "art_epic",
   "names": {
-   "uz": "Ko'k Naqsh",
-   "ru": "Синий · Узор",
-   "en": "Blue Ornament"
+   "uz": "Epik Muz 3D",
+   "ru": "Эпик · Лёд 3D",
+   "en": "Epic Ice 3D"
   },
   "pal": {
-   "bg": "040912",
-   "a1": "E9CA7B",
-   "a2": "558AE6",
-   "tx": "EDF1F6",
-   "mu": "B8BFCA",
-   "card": "0F1828",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "031411",
+   "a1": "5C71FF",
+   "a2": "30E0DD",
+   "tx": "FFFFFF",
+   "mu": "D0DCFF",
+   "card": "062A23",
+   "ca": 70,
+   "border": "5C71FF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 200,
+   "deco": 0
   }
  },
  "142": {
   "tier": "premium",
-  "motif": "mandala",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Binafsha Naqsh",
-   "ru": "Фиолет · Узор",
-   "en": "Violet Ornament"
+   "uz": "Yumshoq Ko'k 3D",
+   "ru": "Нежный · Синий 3D",
+   "en": "Soft Blue 3D"
   },
   "pal": {
-   "bg": "0B0412",
-   "a1": "E9CA7B",
-   "a2": "9955E6",
-   "tx": "F1EDF6",
-   "mu": "C1B8CA",
-   "card": "1B0F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "F6F7FF",
+   "a1": "1B3AD8",
+   "a2": "44ADA3",
+   "tx": "1A332F",
+   "mu": "5A7874",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "B3C2FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 252,
+   "deco": 1
   }
  },
  "143": {
   "tier": "premium",
-  "motif": "mandala",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Pushti Naqsh",
-   "ru": "Розовый · Узор",
-   "en": "Pink Ornament"
+   "uz": "Duo Indigo 3D",
+   "ru": "Дуо · Индиго 3D",
+   "en": "Duo Indigo 3D"
   },
   "pal": {
-   "bg": "12040E",
-   "a1": "E9CA7B",
-   "a2": "E655BB",
-   "tx": "F6EDF4",
-   "mu": "CAB8C5",
-   "card": "280F21",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "080B3A",
+   "a1": "D6D4FA",
+   "a2": "CA65FF",
+   "tx": "F3F1FF",
+   "mu": "C4BFF4",
+   "card": "12157A",
+   "ca": 60,
+   "border": "D6D4FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 265,
+   "deco": 2
   }
  },
  "144": {
   "tier": "premium",
-  "motif": "geogold",
+  "motif": "art_epic",
   "names": {
-   "uz": "Marjon Olmos",
-   "ru": "Коралл · Бриллиант",
-   "en": "Coral Diamond"
+   "uz": "Epik Okean 3D",
+   "ru": "Эпик · Океан 3D",
+   "en": "Epic Ocean 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E67755",
-   "tx": "F6EFED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "031405",
+   "a1": "5CDDFF",
+   "a2": "30E067",
+   "tx": "FFFFFF",
+   "mu": "D0FCFF",
+   "card": "062A0B",
+   "ca": 70,
+   "border": "5CDDFF",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 160,
+   "deco": 3
   }
  },
  "145": {
   "tier": "premium",
-  "motif": "geogold",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Oltin Olmos",
-   "ru": "Золото · Бриллиант",
-   "en": "Gold Diamond"
+   "uz": "Yumshoq Lavanda 3D",
+   "ru": "Нежный · Лаванда 3D",
+   "en": "Soft Lavender 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E6BB55",
-   "tx": "F6F4ED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "FAF6FF",
+   "a1": "6A1BD8",
+   "a2": "447AAD",
+   "tx": "1A2833",
+   "mu": "5A6A78",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "D1B3FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 287,
+   "deco": 4
   }
  },
  "146": {
   "tier": "premium",
-  "motif": "geogold",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Yashil Olmos",
-   "ru": "Зелёный · Бриллиант",
-   "en": "Green Diamond"
+   "uz": "Duo Binafsha 3D",
+   "ru": "Дуо · Фиолет 3D",
+   "en": "Duo Purple 3D"
   },
   "pal": {
-   "bg": "040C12",
-   "a1": "E9CA7B",
-   "a2": "91E655",
-   "tx": "F1F6ED",
-   "mu": "B8C3CA",
-   "card": "0F1E28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "22083A",
+   "a1": "ECD4FA",
+   "a2": "FF65DA",
+   "tx": "FBF1FF",
+   "mu": "E3BFF4",
+   "card": "4C127A",
+   "ca": 60,
+   "border": "ECD4FA",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 300,
+   "deco": 5
   }
  },
  "147": {
   "tier": "premium",
-  "motif": "geogold",
+  "motif": "art_epic",
   "names": {
-   "uz": "Indigo Olmos",
-   "ru": "Индиго · Бриллиант",
-   "en": "Indigo Diamond"
+   "uz": "Epik Changalzor 3D",
+   "ru": "Эпик · Джунгли 3D",
+   "en": "Epic Jungle 3D"
   },
   "pal": {
-   "bg": "050412",
-   "a1": "E9CA7B",
-   "a2": "6155E6",
-   "tx": "EEEDF6",
-   "mu": "BAB8CA",
-   "card": "110F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "0F1403",
+   "a1": "5CFF99",
+   "a2": "8BE030",
+   "tx": "FFFFFF",
+   "mu": "D0FFDB",
+   "card": "1F2A06",
+   "ca": 70,
+   "border": "5CFF99",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 110,
+   "deco": 6
   }
  },
  "148": {
   "tier": "premium",
-  "motif": "velvet",
+  "motif": "art_soft3d",
   "names": {
-   "uz": "Marjon Baxmal",
-   "ru": "Коралл · Бархат",
-   "en": "Coral Velvet"
+   "uz": "Yumshoq Orxideya 3D",
+   "ru": "Нежный · Орхидея 3D",
+   "en": "Soft Orchid 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E67755",
-   "tx": "F6EFED",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
-   "light": false
+   "bg": "FFF6FF",
+   "a1": "D81BD8",
+   "a2": "4B44AD",
+   "tx": "1A1A33",
+   "mu": "5B5A78",
+   "card": "FFFFFF",
+   "ca": 92,
+   "border": "FDB3FF",
+   "light": true
+  },
+  "art": {
+   "fam": "soft3d",
+   "tier": "premium",
+   "hue": 322,
+   "deco": 7
   }
  },
  "149": {
   "tier": "premium",
-  "motif": "velvet",
+  "motif": "art_crimson",
   "names": {
-   "uz": "Firuza Baxmal",
-   "ru": "Бирюза · Бархат",
-   "en": "Teal Velvet"
+   "uz": "Duo Olxo'ri 3D",
+   "ru": "Дуо · Слива 3D",
+   "en": "Duo Plum 3D"
   },
   "pal": {
-   "bg": "041210",
-   "a1": "E9CA7B",
-   "a2": "55E6D3",
-   "tx": "EDF6F5",
-   "mu": "B8CAC8",
-   "card": "0F2825",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "37083A",
+   "a1": "FAD4F8",
+   "a2": "FF659A",
+   "tx": "FFF1FD",
+   "mu": "F4BFEF",
+   "card": "77127A",
+   "ca": 60,
+   "border": "FAD4F8",
    "light": false
+  },
+  "art": {
+   "fam": "crimson",
+   "tier": "premium",
+   "hue": 325,
+   "deco": 8
   }
  },
  "150": {
   "tier": "premium",
-  "motif": "velvet",
+  "motif": "art_epic",
   "names": {
-   "uz": "Malina Baxmal",
-   "ru": "Малина · Бархат",
-   "en": "Raspberry Velvet"
+   "uz": "Epik Oltin 3D",
+   "ru": "Эпик · Золото 3D",
+   "en": "Epic Gold 3D"
   },
   "pal": {
-   "bg": "060412",
-   "a1": "E9CA7B",
-   "a2": "E65585",
-   "tx": "F6EDF0",
-   "mu": "BBB8CA",
-   "card": "130F28",
-   "ca": 78,
-   "border": "E9CA7B",
+   "bg": "140503",
+   "a1": "DDFF5C",
+   "a2": "E06730",
+   "tx": "FFFFFF",
+   "mu": "FCFFD0",
+   "card": "2A0B06",
+   "ca": 70,
+   "border": "DDFF5C",
    "light": false
+  },
+  "art": {
+   "fam": "epic",
+   "tier": "premium",
+   "hue": 40,
+   "deco": 9
   }
  }
 }

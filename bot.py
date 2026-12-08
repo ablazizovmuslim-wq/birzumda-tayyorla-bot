@@ -1289,13 +1289,13 @@ async def gender_set(c: CallbackQuery):
 # ------------------------------------------------------------------ 🧭 yo'nalish (fan) → 🎨 AI dizayn tavsiyasi
 FIELDS = {
     "aniq": ({"uz": "🔬 Aniq va tabiiy fanlar", "ru": "🔬 Точные и естественные науки", "en": "🔬 STEM & natural sciences"},
-             "informatika", ["circuit", "hexglow", "lowpoly", "rings", "hex", "dots", "synth", "constel", "geogold"]),
+             "informatika", ["art_soft3d", "circuit", "hexglow", "lowpoly", "rings", "hex", "dots", "synth", "constel", "geogold"]),
     "ijt": ({"uz": "📜 Tarix va ijtimoiy fanlar", "ru": "📜 История и общественные науки", "en": "📜 History & social sciences"},
-            "tarix", ["goldframe", "deco", "marble", "paper", "arcs", "mandala", "velvet", "silk"]),
+            "tarix", ["art_epic", "art_crimson", "goldframe", "deco", "marble", "paper", "arcs", "mandala", "velvet", "silk"]),
     "til": ({"uz": "📚 Til, adabiyot, pedagogika", "ru": "📚 Языки, литература, педагогика", "en": "📚 Languages, literature, pedagogy"},
-            "adabiyot", ["leaves", "paper", "waves", "silk", "blobs", "circles", "marble"]),
+            "adabiyot", ["art_crimson", "art_soft3d", "leaves", "paper", "waves", "silk", "blobs", "circles", "marble"]),
     "boshqa": ({"uz": "🎨 San'at, sport va boshqa", "ru": "🎨 Искусство, спорт и другое", "en": "🎨 Arts, sports & other"},
-               "sanat", ["aurora", "bokeh", "neon", "mesh", "glass", "nebula", "tri", "beams"]),
+               "sanat", ["art_epic", "art_soft3d", "aurora", "bokeh", "neon", "mesh", "glass", "nebula", "tri", "beams"]),
 }
 DESIGN_TX = {
     "field": {"uz": "🧭 <b>Qaysi yo'nalish bo'yicha?</b>\nShunga qarab dizaynni o'zim tanlab beraman ✨",

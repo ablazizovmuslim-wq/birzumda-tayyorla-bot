@@ -100,6 +100,7 @@ THEMES = {  # 1–12 Start · 13–22 Professional · 23–37 Premium
 TIER = {n: ('start' if n <= 12 else 'pro' if n <= 22 else 'premium') for n in THEMES}
 # 38–150: tools/make_templates.py yaratgan shablonlar (har bir daraja jami 50 ta)
 THEME_MOTIF: dict = {}
+ART_THEMES: dict = {}  # 🖼 art shablonlar: raqam → {fam, tier, hue, deco}
 try:
     for _n, _e in json.loads((BASE / "themes_extra.json").read_text(encoding="utf-8")).items():
         _p = _e["pal"]
@@ -107,6 +108,8 @@ try:
                            _p["border"], _p["light"], "Arial")
         TIER[int(_n)] = _e["tier"]
         THEME_MOTIF[int(_n)] = _e["motif"]
+        if _e.get("art"):
+            ART_THEMES[int(_n)] = _e["art"]
 except Exception as _ex:  # fayl bo'lmasa — 37 ta eski shablon bilan ishlayveradi
     logging.warning("themes_extra.json: %s", _ex)
 TIER_RANK = {"start": 1, "pro": 2, "premium": 3}
@@ -677,7 +680,7 @@ async def attach_web_images(d: dict, tier: str, art: str | None = None):
     if tier == "oddiy":
         return
     jobs, keys = [], []
-    png = bool(art and AD.STYLES[art]["png"])
+    png = bool(art and AD.STYLES[art["fam"]]["png"])
     for i, sl in enumerate(d.get("slides") or []):
         if isinstance(sl, dict) and sl.get("img_query") and (art or sl.get("layout") in ("photo", "callout")):
             jobs.append(wiki_image(sl["img_query"], prefer_png=png or sl.get("layout") == "callout")); keys.append(i)
@@ -1138,15 +1141,18 @@ class Deck:
 
 
 class ArtDeck(Deck):
-    """🖼 Rasmli art dizaynlar (💗 Yumshoq 3D · 🍷 Qirmizi · 🔥 Epik): fon — foto + panel (PIL), matn — tahrirlanadi."""
+    """🖼 Rasmli art dizaynlar (💗 Yumshoq · 🍷 Duo/Qirmizi · 🔥 Epik) — start / pro (noyob bezak) / premium (3D).
+    Fon — foto + panel (PIL), matn — tahrirlanadi."""
     PX = Inches(1) / AD.PPI  # 1 piksel (1920×1080 fon) → EMU
 
-    def __init__(self, style: str, lang: str, tier: str = "pro"):
-        self.style, self.lang, self.tier, self.subj = style, lang, tier, None
-        st = AD.STYLES[style]
-        self.tx, self.mu, self.a1, self.a2 = st["tx"], st["mu"], st["a1"], st["a2"]
-        self.font, self.light, self.card, self.card_a, self.border = "Arial", style == "soft3d", "FFFFFF", 100, st["a1"]
-        self.name, self.bg = st["name"]["uz"], "000000"
+    def __init__(self, style: str, lang: str, tier: str = "pro", var: dict | None = None):
+        self.var = dict(var) if var else AD.var_of(style, tier)
+        self.style = self.var["fam"]
+        self.lang, self.tier, self.subj = lang, self.var["tier"], None
+        c = self.c = AD.palette(self.var)
+        self.tx, self.mu, self.a1, self.a2 = c["tx"], c["mu"], c["a1"], c["a2"]
+        self.font, self.light, self.card, self.card_a, self.border = "Arial", self.style == "soft3d", "FFFFFF", 100, c["a1"]
+        self.name, self.bg = AD.STYLES[self.style]["name"]["uz"], "000000"
         self._cur = None
         self.p = Presentation()
         self.p.slide_width, self.p.slide_height = self.W, self.H
@@ -1154,6 +1160,7 @@ class ArtDeck(Deck):
         self.n = 0
         self.tn = 0
         self._seed = 0
+        self._list_img = None
 
     def P(self, v):
         return int(v * self.PX)
@@ -1165,10 +1172,10 @@ class ArtDeck(Deck):
         self._cur = s
         self._seed += 1
         try:
-            bg = AD.compose(self.style, kind, img, self._seed)
+            bg = AD.compose(self.style, kind, img, self._seed, self.var)
         except Exception as e:  # rasm buzuq bo'lsa — protsedural fon
             logging.warning("art fon: %s", e)
-            bg = AD.compose(self.style, kind, None, self._seed)
+            bg = AD.compose(self.style, kind, None, self._seed, self.var)
         pic = s.shapes.add_picture(AD.to_jpeg(bg), 0, 0, self.W, self.H)
         pic.name = "!!fon"
         self.n += 1
@@ -1177,12 +1184,11 @@ class ArtDeck(Deck):
     def T(self, s, x, y, w, h, txt, size, color, bold=False, **kw):
         return self.text(s, self.P(x), self.P(y), self.P(w), self.P(h), txt, size, color, bold, **kw)
 
+    def line(self, s, x, y, w, h, color):
+        self.box(s, self.P(x), self.P(y), self.P(w), self.P(h), fill=color, alpha=100, radius=0.5)
+
     def num(self, s):
-        c = {"soft3d": "B07A9A", "crimson": "F4BFD0", "epic": "FFE3D0"}[self.style]
-        if self.style == "soft3d":
-            self.T(s, 1700, 1010, 140, 40, f"{self.n:02d}", 12, c, True, align=PP_ALIGN.RIGHT)
-        else:
-            self.T(s, 1700, 1010, 140, 40, f"{self.n:02d}", 12, c, True, align=PP_ALIGN.RIGHT)
+        self.T(s, 1700, 1010, 140, 40, f"{self.n:02d}", 12, self.c["num"], True, align=PP_ALIGN.RIGHT)
 
     @staticmethod
     def flat(d) -> list:
@@ -1200,79 +1206,86 @@ class ArtDeck(Deck):
         ih = (h - gap * (n - 1)) / n
         for i, p in enumerate(pts):
             yy = y + i * (ih + gap)
-            self.box(s, self.P(x), self.P(yy + 10), self.P(14), self.P(14), fill=dot, alpha=100, shape=MSO_SHAPE.OVAL)
+            if self.tier == "premium":
+                self.badge(s, self.P(x - 6), self.P(yy + 2), self.P(30), str(i + 1), dot)
+            else:
+                self.box(s, self.P(x), self.P(yy + 10), self.P(14), self.P(14), fill=dot, alpha=100, shape=MSO_SHAPE.OVAL)
             hh = 46 if n <= 3 else 40
-            self.T(s, x + 34, yy, w - 34, hh, p.get("h", ""), 19 if n <= 3 else 17, hc, True)
+            self.T(s, x + 38, yy, w - 38, hh, p.get("h", ""), 19 if n <= 3 else 17, hc, True)
             th = ih - hh - 4
-            self.T(s, x + 34, yy + hh, w - 34, th, p.get("t", ""),
-                   self.fit(p.get("t", ""), self.P(w - 34), self.P(th), 18 if n <= 3 else 16, 10, 1.15), tc, spacing=1.15)
+            self.T(s, x + 38, yy + hh, w - 38, th, p.get("t", ""),
+                   self.fit(p.get("t", ""), self.P(w - 38), self.P(th), 18 if n <= 3 else 16, 10, 1.15), tc, spacing=1.15)
+
+    def credit(self, s):
+        self.T(s, 1500, 1050, 400, 24, "Foto: Wikimedia Commons", 8, self.c["num"], align=PP_ALIGN.RIGHT)
 
     # --- slaydlar
     def cover_slide(self, d, plan):
         img = d.get("_cover_img")
         s = self.art("cover", img)
+        c = self.c
         t = d.get("title", "")
-        c = d.get("cover") or {}
-        who = " · ".join(x for x in (c.get("author"), c.get("group")) if x)
-        uni = c.get("university") or ""
+        cv = d.get("cover") or {}
+        who = " · ".join(x for x in (cv.get("author"), cv.get("group")) if x)
+        uni = cv.get("university") or ""
+        kick = (d.get("kicker") or "TAQDIMOT").upper()
         if self.style == "soft3d":
             fs = 44 if len(t) <= 28 else 36 if len(t) <= 46 else 30
-            self.T(s, 110, 110, 800, 40, (d.get("kicker") or "TAQDIMOT").upper(), 12, self.a1, True)
-            self.T(s, 110, 250, 900, 590, t, fs, self.tx, True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
-            self.box(s, self.P(112), self.P(846), self.P(120), self.P(10), fill=self.a1, alpha=100, radius=0.5)
-            self.T(s, 110, 880, 900, 70, d.get("subtitle", ""), 15, self.mu)
+            self.T(s, 110, 110, 800, 40, kick, 12, c["a1"], True)
+            self.T(s, 110, 250, 900, 590, t, fs, c["tx"], True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
+            self.line(s, 112, 846, 120, 10, c["a1"])
+            self.T(s, 110, 880, 900, 70, d.get("subtitle", ""), 15, c["mu"])
             if who:
-                self.T(s, 110, 960, 900, 40, who, 15, self.tx, True)
+                self.T(s, 110, 960, 900, 40, who, 15, c["tx"], True)
             if uni:
-                self.T(s, 110, 1000, 900, 36, uni, 11, self.mu)
+                self.T(s, 110, 1000, 900, 36, uni, 11, c["mu"])
         elif self.style == "crimson":
             fs = 38 if len(t) <= 28 else 31 if len(t) <= 46 else 26
-            self.T(s, 1010, 280, 790, 330, t, fs, "3B0A1E", True, anchor=MSO_ANCHOR.MIDDLE, spacing=1.0)
-            self.T(s, 970, 200, 860, 40, (d.get("kicker") or "TAQDIMOT").upper(), 12, self.mu, True)
-            self.T(s, 970, 670, 860, 160, d.get("subtitle", ""), 17, self.mu)
+            self.T(s, 1010, 280, 790, 330, t, fs, c["tagtx"], True, anchor=MSO_ANCHOR.MIDDLE, spacing=1.0)
+            self.T(s, 970, 200, 860, 40, kick, 12, c["mu"], True)
+            self.T(s, 970, 670, 860, 160, d.get("subtitle", ""), 17, c["mu"])
             if who:
-                self.T(s, 970, 940, 860, 44, who, 16, self.tx, True)
+                self.T(s, 970, 940, 860, 44, who, 16, c["tx"], True)
             if uni:
-                self.T(s, 970, 985, 860, 36, uni, 12, self.mu)
+                self.T(s, 970, 985, 860, 36, uni, 12, c["mu"])
         else:
             fs = 36 if len(t) <= 28 else 30 if len(t) <= 46 else 25
-            self.T(s, 110, 240, 800, 40, (d.get("kicker") or "TAQDIMOT").upper(), 12, self.a1, True)
-            self.T(s, 150, 330, 720, 290, t, fs, self.tx, True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
-            self.box(s, self.P(152), self.P(640), self.P(110), self.P(8), fill=self.a1, alpha=100, radius=0.5)
-            self.T(s, 150, 670, 720, 110, d.get("subtitle", ""), 15, "FFE3D0")
+            self.T(s, 110, 240, 800, 40, kick, 12, c["a1"], True)
+            self.T(s, 150, 330, 720, 290, t, fs, c["tx"], True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
+            self.line(s, 152, 640, 110, 8, c["a1"])
+            self.T(s, 150, 670, 720, 110, d.get("subtitle", ""), 15, c["mu"])
             if who:
-                self.T(s, 110, 940, 1200, 44, who, 16, self.tx, True)
+                self.T(s, 110, 940, 1200, 44, who, 16, c["tx"], True)
             if uni:
-                self.T(s, 110, 985, 1200, 36, uni, 12, "FFE3D0")
-        if d.get("_cover_img"):
+                self.T(s, 110, 985, 1200, 36, uni, 12, c["mu"])
+        if img:
             self.credit(s)
-
-    def credit(self, s):
-        c = {"soft3d": "B07A9A", "crimson": "F4BFD0", "epic": "FFE3D0"}[self.style]
-        self.T(s, 1500, 1050, 400, 24, "Foto: Wikimedia Commons", 8, c, align=PP_ALIGN.RIGHT)
 
     def list_slide(self, title, items, numbered=True):
         s = self.art("list", self._list_img)
+        c = self.c
         n = max(len(items), 1)
         if self.style == "soft3d":
-            self.T(s, 200, 160, 1200, 80, title, 32, self.tx, True)
-            self.box(s, self.P(202), self.P(250), self.P(100), self.P(9), fill=self.a1, alpha=100, radius=0.5)
-            x, y, w, h, tc = 200, 300, 1220, 640, self.tx
+            self.T(s, 200, 160, 1200, 80, title, 32, c["tx"], True)
+            self.line(s, 202, 250, 100, 9, c["a1"])
+            x, y, w, h = 200, 300, 1220, 640
+            bc = c["a1"]
         elif self.style == "crimson":
-            self.T(s, 140, 100, 1020, 110, title, 32, "3B0A1E", True, anchor=MSO_ANCHOR.MIDDLE)
-            x, y, w, h, tc = 140, 300, 1640, 700, self.tx
+            self.T(s, 140, 100, 1020, 110, title, 32, c["tagtx"], True, anchor=MSO_ANCHOR.MIDDLE)
+            x, y, w, h = 140, 300, 1640, 700
+            bc = c["tag"]
         else:
-            self.T(s, 190, 130, 1500, 80, title, 32, self.tx, True)
-            self.box(s, self.P(192), self.P(222), self.P(110), self.P(8), fill=self.a1, alpha=100, radius=0.5)
-            x, y, w, h, tc = 190, 280, 1540, 680, self.tx
+            self.T(s, 190, 130, 1500, 80, title, 32, c["tx"], True)
+            self.line(s, 192, 222, 110, 8, c["a1"])
+            x, y, w, h = 190, 280, 1540, 680
+            bc = c["a1"]
         ih = h / n
         for i, it in enumerate(items):
             yy = y + i * ih
             dd = min(64, ih * 0.6)
-            self.badge(s, self.P(x), self.P(yy + (ih - dd) / 2 - 10), self.P(dd), f"{i + 1:02d}" if numbered else "✓",
-                       self.a1 if self.style != "crimson" else "FAD4E2")
+            self.badge(s, self.P(x), self.P(yy + (ih - dd) / 2 - 10), self.P(dd), f"{i + 1:02d}" if numbered else "✓", bc)
             self.T(s, x + dd + 30, yy, w - dd - 30, ih - 20, it,
-                   self.fit(it, self.P(w - dd - 30), self.P(ih - 24), 22 if numbered else 19, 12), tc,
+                   self.fit(it, self.P(w - dd - 30), self.P(ih - 24), 22 if numbered else 19, 12), c["tx"],
                    anchor=MSO_ANCHOR.MIDDLE, spacing=1.12, bold=numbered)
         self.num(s)
 
@@ -1291,21 +1304,22 @@ class ArtDeck(Deck):
         except (TypeError, ValueError):
             pass
         s = self.art("content", img)
+        c = self.c
         pts = self.flat(d)
         t = d.get("title", "")
         if self.style == "soft3d":
-            self.T(s, 150, 160, 980, 120, t, 28 if len(t) <= 40 else 23, self.tx, True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
-            self.box(s, self.P(152), self.P(296), self.P(90), self.P(8), fill=self.a1, alpha=100, radius=0.5)
-            self.bullets(s, pts, 150, 340, 980, 600, self.tx, self.mu, self.a1)
+            self.T(s, 150, 160, 980, 120, t, 28 if len(t) <= 40 else 23, c["tx"], True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
+            self.line(s, 152, 296, 90, 8, c["a1"])
+            self.bullets(s, pts, 150, 340, 980, 600, c["head"], c["body"], c["dot"])
         elif self.style == "crimson":
-            self.T(s, 880, 85, 940, 150, t, 26 if len(t) <= 40 else 22, "3B0A1E", True, anchor=MSO_ANCHOR.MIDDLE, spacing=1.0)
-            self.bullets(s, pts, 880, 300, 960, 690, "FFFFFF", self.mu, "FF8A65")
-            self.T(s, 90, 720, 600, 170, f"{self.n:02d}", 90, "FAD4E2", True)
-            self.box(s, self.P(98), self.P(930), self.P(160), self.P(6), fill="FF8A65", alpha=100, radius=0.5)
+            self.T(s, 880, 85, 940, 150, t, 26 if len(t) <= 40 else 22, c["tagtx"], True, anchor=MSO_ANCHOR.MIDDLE, spacing=1.0)
+            self.bullets(s, pts, 880, 300, 960, 690, c["head"], c["body"], c["dot"])
+            self.T(s, 90, 720, 600, 170, f"{self.n:02d}", 90, c["num"], True)
+            self.line(s, 98, 930, 160, 6, c["a2"])
         else:
-            self.T(s, 130, 110, 900, 130, t, 28 if len(t) <= 40 else 23, self.tx, True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
-            self.box(s, self.P(132), self.P(256), self.P(100), self.P(8), fill=self.a1, alpha=100, radius=0.5)
-            self.bullets(s, pts, 130, 300, 900, 670, self.a1, "FFF3EA", self.a2)
+            self.T(s, 130, 110, 900, 130, t, 28 if len(t) <= 40 else 23, c["tx"], True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
+            self.line(s, 132, 256, 100, 8, c["a1"])
+            self.bullets(s, pts, 130, 300, 900, 670, c["head"], c["body"], c["dot"])
         if img and img is d.get("_web"):
             self.credit(s)
         if self.style != "crimson":
@@ -1315,16 +1329,15 @@ class ArtDeck(Deck):
 
     def thanks_slide(self, d):
         s = self.art("thanks", self._list_img)
-        tx = self.tx
+        c = self.c
         y = 560 if self.style == "soft3d" else 380
-        self.T(s, 160, y, 1600, 160, d.get("thanks") or "E'tiboringiz uchun rahmat!", 44, tx, True, align=PP_ALIGN.CENTER,
+        self.T(s, 160, y, 1600, 160, d.get("thanks") or "E'tiboringiz uchun rahmat!", 44, c["tx"], True, align=PP_ALIGN.CENTER,
                anchor=MSO_ANCHOR.MIDDLE)
-        self.box(s, self.P(910), self.P(y + 175), self.P(100), self.P(8), fill=self.a1 if self.style != "crimson" else "FF8A65",
-                 alpha=100, radius=0.5)
-        c = d.get("cover") or {}
-        who = " · ".join(x for x in (c.get("author"), c.get("group")) if x)
+        self.line(s, 910, y + 175, 100, 8, c["a1"] if self.style != "crimson" else c["a2"])
+        cv = d.get("cover") or {}
+        who = " · ".join(x for x in (cv.get("author"), cv.get("group")) if x)
         if who:
-            self.T(s, 160, y + 210, 1600, 50, who, 16, self.mu, align=PP_ALIGN.CENTER)
+            self.T(s, 160, y + 210, 1600, 50, who, 16, c["mu"], align=PP_ALIGN.CENTER)
 
     def build(self, d, images) -> bytes:
         plan = [str(x) for x in d.get("plan", [])][:5]
@@ -1346,12 +1359,19 @@ class ArtDeck(Deck):
 
 
 def art_style(o):
-    """Mijoz 🖼 Art dizayn tanlagan bo'lsa — kaliti (soft3d/crimson/epic)."""
+    """🖼 Art dizayn bo'lsa — variant dict {fam, tier, hue, deco}: tavsiyadan tanlangan yorliq yoki art shablon raqami."""
     pkg = (o["package"] or "") if "package" in o.keys() else ""
     if pkg not in ("start", "pro", "premium"):
         return None
     bd = brief_dict(o)
-    return AD.find(bd.get("style") or "")
+    k = AD.find(bd.get("style") or "")
+    if k:
+        return AD.var_of(k, pkg)
+    if re.search(r"№\s*\d", bd.get("style", "")):
+        n = theme_no(o, "style")
+        if n in ART_THEMES:
+            return dict(ART_THEMES[n])
+    return None
 
 
 def slide_count(o) -> int:
@@ -1660,7 +1680,7 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
         if _art:
             prompt += ("\n\n🖼 DIZAYN RASMLI: HAR BIR slayd uchun \"img_query\" majburiy (barcha layoutlarda) va \"cover_query\" majburiy — "
                        "INGLIZCHA, 2–4 so'z, slayd mazmuniga mos aniq obyekt yoki manzara"
-                       + (" (alohida obyekt: masalan \"human brain\", \"DNA model\", \"atom model\")" if AD.STYLES[_art]["png"] else
+                       + (" (alohida obyekt: masalan \"human brain\", \"DNA model\", \"atom model\")" if AD.STYLES[_art["fam"]]["png"] else
                           " (manzara, bino, tarixiy sahna: masalan \"Samarkand Registan\", \"medieval battle painting\")")
                        + ". photo va callout layoutlarini ISHLATMA — dizayn o'zi rasmli. Har slaydda 3 ta point.")
         if fix:
@@ -1689,10 +1709,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
             data = deck.build(d, images)
             return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, oddiy dizayn ({PD.label(col)})"
         if art:
-            deck = ArtDeck(art, lang, tier)
+            deck = ArtDeck(art["fam"], lang, tier, art)
             data = deck.build(d, images)
             return (f"{safe_name(d.get('title') or o['topic'])}.pptx", data,
-                    f"{deck.n} ta slayd, {AD.label(art)} dizayni, animatsiyali")
+                    f"{deck.n} ta slayd, {AD.label(art['fam'])} ({art['tier']}) dizayni, animatsiyali")
         deck = Deck(tn, lang, subj, tier)
         data = deck.build(d, images)
         design = f"🎯 {SD.NAMES[subj]} dizayni ({tier})" if subj else f"shablon №{deck.tn}"
@@ -1894,8 +1914,8 @@ def cover_preview(o, lang: str = "uz", img=None) -> bytes:
     if art:
         bd = brief_dict(o)
         who = bd.get("author") or bd.get("name") or ""
-        return AD.preview(art, (o["topic"] if "topic" in o.keys() else "") or "Taqdimot", "", who, img,
-                          (o["id"] if "id" in o.keys() else 0) or 1)
+        return AD.preview(art["fam"], (o["topic"] if "topic" in o.keys() else "") or "Taqdimot", "", who, img,
+                          (o["id"] if "id" in o.keys() else 0) or 1, art)
     from PIL import Image, ImageDraw, ImageFont
     W, H = 1600, 900
     k = W / 13.333  # piksel / dyuym
