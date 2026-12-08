@@ -295,7 +295,7 @@ def init_db():
             ("orders", "qty", "INTEGER DEFAULT 1"), ("orders", "paid_at", "TEXT"), ("orders", "remind_pay", "INTEGER DEFAULT 0"),
             ("orders", "remind_adm", "INTEGER DEFAULT 0"), ("orders", "shop_id", "INTEGER"),
             ("orders", "ai_cost", "REAL DEFAULT 0"), ("orders", "auto", "TEXT DEFAULT ''"),
-            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("promos", "expires_at", "TEXT")]:
+            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("promos", "expires_at", "TEXT")]:
             cols = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
@@ -817,6 +817,8 @@ class Order(StatesGroup):
     gtopics = State()
     cheque = State()
     ig = State()
+    field = State()
+    design = State()
 
 
 class Brief(StatesGroup):
@@ -1006,7 +1008,7 @@ async def lang_set(c: CallbackQuery, state: FSMContext):
         if sb > 0:
             add_bonus(c.from_user.id, sb)
             await c.message.answer(START_BONUS_TX[lang].format(sum=money(sb, lang), pct=BONUS_MAX_PCT))
-        await send_welcome(c.message, c.from_user, lang)
+        await ask_gender(c.message, lang, first=True)
     else:
         await c.message.answer(tr(lang, "lang_set"), reply_markup=MAIN_KBS[lang])
 
@@ -1231,6 +1233,178 @@ async def choose_svc(c: CallbackQuery, state: FSMContext):
     await c.answer()
 
 
+
+# ------------------------------------------------------------------ 👧👦 jins — ilova uslubi
+GENDER_TX = {
+    "ask": {"uz": "✨ <b>Ilovani sizga moslaymiz!</b>\n\nKim uchun bezaymiz?", "ru": "✨ <b>Настроим приложение под вас!</b>\n\nДля кого оформить?",
+            "en": "✨ <b>Let's style the app for you!</b>\n\nWho is it for?"},
+    "f": {"uz": "👧 Qiz bola", "ru": "👧 Девушка", "en": "👧 Girl"},
+    "m": {"uz": "👦 O'g'il bola", "ru": "👦 Парень", "en": "👦 Boy"},
+    "x": {"uz": "⏭ Keyinroq", "ru": "⏭ Позже", "en": "⏭ Later"},
+    "ok_f": {"uz": "🌸 Ajoyib! Ilova siz uchun <b>pushti-binafsha</b>, nozik animatsiyalar bilan bezatildi 💖",
+             "ru": "🌸 Отлично! Приложение оформлено для вас в <b>розово-фиолетовых</b> тонах с нежной анимацией 💖",
+             "en": "🌸 Done! The app is now <b>pink & violet</b> with soft animations 💖"},
+    "ok_m": {"uz": "⚡ Zo'r! Ilova siz uchun <b>stilniy ko'k-neon</b> uslubda, tezkor animatsiyalar bilan 😎",
+             "ru": "⚡ Круто! Приложение в <b>стильном сине-неоновом</b> стиле с быстрой анимацией 😎",
+             "en": "⚡ Cool! The app now has a <b>stylish blue-neon</b> look with snappy animations 😎"},
+    "open": {"uz": "✨ Ilovani ochish", "ru": "✨ Открыть приложение", "en": "✨ Open the app"},
+}
+EFFECT_PARTY, EFFECT_HEART, EFFECT_FIRE = "5046509860389126442", "5159385139981059251", "5104841245755180586"
+
+
+async def ask_gender(m: Message, lang: str, first: bool = False):
+    await m.answer(GENDER_TX["ask"][lang], reply_markup=ikb([
+        [(GENDER_TX["f"][lang], f"gen:f:{int(first)}", "danger"), (GENDER_TX["m"][lang], f"gen:m:{int(first)}", "primary")],
+        [(GENDER_TX["x"][lang], f"gen:x:{int(first)}", None)]]))
+
+
+@router.message(Command("jins", "uslub", "style"))
+async def gender_cmd(m: Message):
+    await ask_gender(m, L(m.from_user.id))
+
+
+@router.callback_query(F.data.startswith("gen:"))
+async def gender_set(c: CallbackQuery):
+    _, g, first = c.data.split(":")
+    lang = L(c.from_user.id)
+    await c.answer()
+    try:
+        await c.message.delete()
+    except Exception:
+        pass
+    if g in ("f", "m"):
+        with db() as con:
+            con.execute("UPDATE users SET gender=? WHERE user_id=?", (g, c.from_user.id))
+        kb = None
+        if WEBAPP_URL:
+            kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                text=GENDER_TX["open"][lang], web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}&g={g}"),
+                style="danger" if g == "f" else "primary")]])
+        try:
+            await c.message.answer(GENDER_TX["ok_" + g][lang], reply_markup=kb,
+                                   message_effect_id=EFFECT_HEART if g == "f" else EFFECT_FIRE)
+        except Exception:
+            await c.message.answer(GENDER_TX["ok_" + g][lang], reply_markup=kb)
+    if first == "1":
+        await send_welcome(c.message, c.from_user, lang)
+
+
+# ------------------------------------------------------------------ 🧭 yo'nalish (fan) → 🎨 AI dizayn tavsiyasi
+FIELDS = {
+    "aniq": ({"uz": "🔬 Aniq va tabiiy fanlar", "ru": "🔬 Точные и естественные науки", "en": "🔬 STEM & natural sciences"},
+             "informatika", ["circuit", "hexglow", "lowpoly", "rings", "hex", "dots", "synth", "constel", "geogold"]),
+    "ijt": ({"uz": "📜 Tarix va ijtimoiy fanlar", "ru": "📜 История и общественные науки", "en": "📜 History & social sciences"},
+            "tarix", ["goldframe", "deco", "marble", "paper", "arcs", "mandala", "velvet", "silk"]),
+    "til": ({"uz": "📚 Til, adabiyot, pedagogika", "ru": "📚 Языки, литература, педагогика", "en": "📚 Languages, literature, pedagogy"},
+            "adabiyot", ["leaves", "paper", "waves", "silk", "blobs", "circles", "marble"]),
+    "boshqa": ({"uz": "🎨 San'at, sport va boshqa", "ru": "🎨 Искусство, спорт и другое", "en": "🎨 Arts, sports & other"},
+               "sanat", ["aurora", "bokeh", "neon", "mesh", "glass", "nebula", "tri", "beams"]),
+}
+DESIGN_TX = {
+    "field": {"uz": "🧭 <b>Qaysi yo'nalish bo'yicha?</b>\nShunga qarab dizaynni o'zim tanlab beraman ✨",
+              "ru": "🧭 <b>Какое направление?</b>\nПо нему я сам подберу дизайн ✨",
+              "en": "🧭 <b>Which field?</b>\nI'll pick a matching design for you ✨"},
+    "wait": {"uz": "🎨 Sizga mos dizayn tanlanyapti…", "ru": "🎨 Подбираю дизайн для вас…", "en": "🎨 Picking a design for you…"},
+    "rec": {"uz": "🎨 <b>Sizga shu dizaynni tavsiya qilaman</b>\n<i>{name}</i>\n\nYoqdimi? Shu dizaynda qilaylikmi?",
+            "ru": "🎨 <b>Рекомендую вам этот дизайн</b>\n<i>{name}</i>\n\nНравится? Делаем в нём?",
+            "en": "🎨 <b>I recommend this design</b>\n<i>{name}</i>\n\nLike it? Shall we use it?"},
+    "yes": {"uz": "✅ Ha, shuni qilaylik", "ru": "✅ Да, делаем", "en": "✅ Yes, let's go"},
+    "next": {"uz": "🔄 Boshqasini ko'rsat", "ru": "🔄 Показать другой", "en": "🔄 Show another"},
+    "no": {"uz": "❌ Yo'q, o'zim tanlayman", "ru": "❌ Нет, выберу сам", "en": "❌ No, I'll choose"},
+    "great": {"uz": "🎉 <b>Ajoyib tanlov!</b> Slaydlaringiz shu dizaynda tayyorlanadi ✨",
+              "ru": "🎉 <b>Отличный выбор!</b> Слайды будут в этом дизайне ✨",
+              "en": "🎉 <b>Great choice!</b> Your slides will use this design ✨"},
+    "subj": {"uz": "🎯 Fanga mos dizayn — {s}", "ru": "🎯 Дизайн под предмет — {s}", "en": "🎯 Subject design — {s}"},
+}
+
+
+def field_kb(lang: str):
+    return ikb([[(v[0][lang], f"fld:{k}", "primary")] for k, v in FIELDS.items()])
+
+
+def design_candidates(field: str, pkg: str, topic: str, uid: int) -> list:
+    """1) fanga mos dizayn (mavzudan aniqlanadi), 2–5) yo'nalishga mos motivli shablonlar (paketga ochiqlaridan)."""
+    import random as _r
+    fallback, motifs = FIELDS.get(field, FIELDS["boshqa"])[1:]
+    subj = AG.SD.detect(topic) or fallback
+    out = [("s", subj)]
+    allowed = tpl_allowed(pkg)
+    extra = getattr(AG, "THEME_MOTIF", {})
+    own = [n for n in allowed if extra.get(n) in motifs and TPL_TIER.get(n) == pkg]
+    rest = [n for n in allowed if extra.get(n) in motifs and n not in own]
+    rnd = _r.Random(uid + len(topic))
+    rnd.shuffle(own); rnd.shuffle(rest)
+    out += [("t", n) for n in (own + rest)[:5]]
+    return out
+
+
+def design_label(cand, lang: str) -> str:
+    kind, v = cand
+    if kind == "s":
+        return DESIGN_TX["subj"][lang].format(s=AG.SD.NAMES.get(v, v))
+    return tpl_label(v, lang)
+
+
+async def show_design(m: Message, state: FSMContext, lang: str):
+    data = await state.get_data()
+    cands, i = data.get("rec") or [], data.get("rec_i", 0)
+    cand = cands[i % len(cands)]
+    label = design_label(cand, lang)
+
+    class _R(dict):
+        def keys(self):
+            return super().keys()
+    o = _R(id=0, package=data.get("pkg") or "", topic=data.get("topic") or "", details="", service=data.get("svc"),
+           audience=data.get("aud"), turtle="", qty=1, user_id=m.chat.id,
+           brief=json.dumps([["style", label]], ensure_ascii=False))
+    try:
+        img = await asyncio.to_thread(AG.cover_preview, o, lang)
+    except Exception as e:
+        logging.warning("dizayn tavsiyasi: %s", e)
+        return await start_brief(m, state, lang)
+    kb = ikb([[(DESIGN_TX["yes"][lang], "rec:yes", "success")],
+              [(DESIGN_TX["next"][lang], "rec:next", "primary")], [(DESIGN_TX["no"][lang], "rec:no", None)]])
+    await m.answer_photo(BufferedInputFile(img, "dizayn.jpg"), caption=DESIGN_TX["rec"][lang].format(name=html.escape(label)),
+                         reply_markup=kb)
+
+
+@router.callback_query(Order.field, F.data.startswith("fld:"))
+async def field_pick(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    f = c.data.split(":")[1]
+    await c.answer()
+    await state.update_data(field=f)
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    data = await state.get_data()
+    await ask_topic(c.message, state, data.get("topic_header") or "", lang)
+
+
+@router.callback_query(Order.design, F.data.startswith("rec:"))
+async def design_answer(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    act = c.data.split(":")[1]
+    data = await state.get_data()
+    await c.answer()
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    if act == "next":
+        await state.update_data(rec_i=data.get("rec_i", 0) + 1)
+        return await show_design(c.message, state, lang)
+    if act == "yes":
+        cands = data.get("rec") or []
+        cand = cands[data.get("rec_i", 0) % len(cands)]
+        await state.update_data(preset_brief=[["style", design_label(cand, lang)]])
+        try:
+            await c.message.answer(DESIGN_TX["great"][lang], message_effect_id=EFFECT_PARTY)
+        except Exception:
+            await c.message.answer(DESIGN_TX["great"][lang])
+    await start_brief(c.message, state, lang)
+
 @router.callback_query(F.data.startswith("pkg:"))
 async def choose_pkg(c: CallbackQuery, state: FSMContext):
     _, aud, svc, pkg = c.data.split(":")
@@ -1238,8 +1412,13 @@ async def choose_pkg(c: CallbackQuery, state: FSMContext):
     price = CATALOG[aud]["services"][svc]["packages"][pkg][1]
     name, desc = pkg_tr(aud, svc, pkg, lang)
     await state.update_data(aud=aud, svc=svc, pkg=pkg, base_price=price, uid=c.from_user.id)
-    await ask_topic(c.message, state, tr(lang, "picked", name=name, price=money(price, lang), desc=desc), lang)
+    header = tr(lang, "picked", name=name, price=money(price, lang), desc=desc)
     await c.answer()
+    if SVC_GROUP.get(svc) == "slides" and pkg in ("start", "pro", "premium"):
+        await state.update_data(topic_header=header)
+        await state.set_state(Order.field)
+        return await c.message.answer(header + "\n\n" + DESIGN_TX["field"][lang], reply_markup=field_kb(lang))
+    await ask_topic(c.message, state, header, lang)
 
 
 TSUG_TX = {
@@ -1340,7 +1519,7 @@ async def tsug_pick(c: CallbackQuery, state: FSMContext):
         pass
     await c.message.answer(f"✅ <b>{html.escape(lst[i])}</b>")
     await state.update_data(topic=lst[i], tsug=0)
-    await start_brief(c.message, state, lang)
+    await after_topic(c.message, state, lang, lst[i], c.from_user.id)
 
 
 @router.message(Order.topic, F.text)
@@ -1353,6 +1532,17 @@ async def got_topic(m: Message, state: FSMContext):
         await m.answer(tr(lang, "topic_long"))
         return
     await state.update_data(topic=m.text.strip())
+    await after_topic(m, state, lang, m.text.strip(), m.from_user.id)
+
+
+async def after_topic(m: Message, state: FSMContext, lang: str, topic: str, uid: int):
+    """Mavzudan keyin: yo'nalish tanlangan slaydlarda — 🎨 AI dizayn tavsiyasi, aks holda so'rovnoma."""
+    data = await state.get_data()
+    if data.get("field") and data.get("pkg") in ("start", "pro", "premium") and not data.get("preset_brief"):
+        await state.update_data(rec=design_candidates(data["field"], data["pkg"], topic, uid), rec_i=0)
+        await state.set_state(Order.design)
+        await m.answer(DESIGN_TX["wait"][lang])
+        return await show_design(m, state, lang)
     await start_brief(m, state, lang)
 
 

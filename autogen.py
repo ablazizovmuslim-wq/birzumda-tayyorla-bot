@@ -98,12 +98,14 @@ THEMES = {  # 1–12 Start · 13–22 Professional · 23–37 Premium
 }
 TIER = {n: ('start' if n <= 12 else 'pro' if n <= 22 else 'premium') for n in THEMES}
 # 38–150: tools/make_templates.py yaratgan shablonlar (har bir daraja jami 50 ta)
+THEME_MOTIF: dict = {}
 try:
     for _n, _e in json.loads((BASE / "themes_extra.json").read_text(encoding="utf-8")).items():
         _p = _e["pal"]
         THEMES[int(_n)] = (_e["names"]["uz"], _p["bg"], _p["a1"], _p["a2"], _p["tx"], _p["mu"], _p["card"], _p["ca"],
                            _p["border"], _p["light"], "Arial")
         TIER[int(_n)] = _e["tier"]
+        THEME_MOTIF[int(_n)] = _e["motif"]
 except Exception as _ex:  # fayl bo'lmasa — 37 ta eski shablon bilan ishlayveradi
     logging.warning("themes_extra.json: %s", _ex)
 TIER_RANK = {"start": 1, "pro": 2, "premium": 3}
@@ -290,7 +292,8 @@ def deck_design(o) -> tuple:
     bd = brief_dict(o)
     if re.search(r"№\s*\d", bd.get("style", "")):
         return theme_no(o, "style"), None, tier
-    subj = SD.detect(bd.get("subject"), o["topic"] if "topic" in o.keys() else "", bd.get("extra"))
+    st = bd.get("style") or ""
+    subj = SD.detect(st.split("—", 1)[1] if "—" in st else "", bd.get("subject"), o["topic"] if "topic" in o.keys() else "", bd.get("extra"))
     if subj:
         return 0, subj, tier
     return theme_no(o, "style"), None, tier
