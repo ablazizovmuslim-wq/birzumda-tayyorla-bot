@@ -269,6 +269,8 @@ PKG_DEFAULT = {"start": 2, "pro": 13, "premium": 23}
 def theme_no(o, key: str) -> int:
     """Mijoz tanlagan shablon raqami; paketidan yuqori shablon bo'lsa — paket standarti."""
     pkg = (o["package"] or "") if "package" in o.keys() else ""
+    if pkg in ("start", "pro") and "[💎 3D]" in ((o["details"] or "") if "details" in o.keys() else ""):
+        pkg = "premium"  # 🔥 kunlik obunachi — Premium 3D shablonlar ochiq
     m = re.search(r"№\s*(\d{1,3})", brief_dict(o).get(key, ""))
     n = int(m.group(1)) if m and int(m.group(1)) in THEMES else 0
     if n and pkg in TIER_RANK and TIER_RANK[TIER.get(n, "premium")] > TIER_RANK[pkg]:
@@ -1366,6 +1368,8 @@ def art_style(o):
     bd = brief_dict(o)
     k = AD.find(bd.get("style") or "")
     if k:
+        if "[💎 3D]" in ((o["details"] or "") if "details" in o.keys() else ""):
+            pkg = "premium"
         return AD.var_of(k, pkg)
     if re.search(r"№\s*\d", bd.get("style", "")):
         n = theme_no(o, "style")

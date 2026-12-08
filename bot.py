@@ -1356,7 +1356,7 @@ async def show_design(m: Message, state: FSMContext, lang: str):
     class _R(dict):
         def keys(self):
             return super().keys()
-    o = _R(id=0, package=data.get("pkg") or "", topic=data.get("topic") or "", details="", service=data.get("svc"),
+    o = _R(id=0, package=tpl_pkg(m.chat.id, data.get("pkg") or ""), topic=data.get("topic") or "", details="", service=data.get("svc"),
            audience=data.get("aud"), turtle="", qty=1, user_id=m.chat.id,
            brief=json.dumps([["style", label]], ensure_ascii=False))
     photo = None
@@ -1550,7 +1550,7 @@ async def after_topic(m: Message, state: FSMContext, lang: str, topic: str, uid:
     """Mavzudan keyin: yo'nalish tanlangan slaydlarda — 🎨 AI dizayn tavsiyasi, aks holda so'rovnoma."""
     data = await state.get_data()
     if data.get("field") and data.get("pkg") in ("start", "pro", "premium") and not data.get("preset_brief"):
-        await state.update_data(rec=design_candidates(data["field"], data["pkg"], topic, uid), rec_i=0)
+        await state.update_data(rec=design_candidates(data["field"], tpl_pkg(uid, data["pkg"]), topic, uid), rec_i=0)
         await state.set_state(Order.design)
         await m.answer(DESIGN_TX["wait"][lang])
         return await show_design(m, state, lang)
@@ -1644,6 +1644,8 @@ async def ask_brief(m: Message, state: FSMContext, lang: str):
         return
     q = BRIEF_Q[qs[i]]
     pkg = data.get("pkg") or ""
+    if qs[i] in ("style", "cover"):
+        pkg = tpl_pkg(m.chat.id, pkg)
     extra = ""
     if qs[i] == "style" and pkg == "oddiy":
         head = f"<b>{btr(lang, 'step', i=i + 1, n=len(qs))}</b>  {progress_bar(i, len(qs))}"
@@ -1700,7 +1702,7 @@ async def brief_button(c: CallbackQuery, state: FSMContext):
     qs, i = data["bq"], data["bi"]
     if parts[1] == "tp" and i < len(qs):  # shablon sahifasi (Start / Pro / Premium)
         try:
-            await c.message.edit_reply_markup(reply_markup=brief_kb(lang, qs[i], data.get("pkg") or "", can_back=i > 0,
+            await c.message.edit_reply_markup(reply_markup=brief_kb(lang, qs[i], tpl_pkg(c.from_user.id, data.get("pkg") or ""), can_back=i > 0,
                                                                     page=parts[2]))
         except Exception:
             pass
@@ -1710,7 +1712,7 @@ async def brief_button(c: CallbackQuery, state: FSMContext):
     elif parts[1] == "o" and i < len(qs):
         opts = BRIEF_Q[qs[i]].get("opts", {}).get(lang, [])
         idx = int(parts[2])
-        if qs[i] in ("style", "cover") and idx < len(TPL) and idx + 1 not in tpl_allowed(data.get("pkg") or ""):
+        if qs[i] in ("style", "cover") and idx < len(TPL) and idx + 1 not in tpl_allowed(tpl_pkg(c.from_user.id, data.get("pkg") or "")):
             return
         await brief_next(c.message, state, lang, opts[idx] if idx < len(opts) else None)
     elif parts[1] == "back":
@@ -2426,7 +2428,7 @@ async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
         left = sub_day(sub)[0] - 1
         sub_take(sub)
         with db() as con:
-            con.execute("UPDATE orders SET status='paid', details=details || ? WHERE id=?", (f" [💎 obuna #{sub['id']}]", oid))
+            con.execute("UPDATE orders SET status='paid', details=details || ? WHERE id=?", (f" [💎 obuna #{sub['id']}]" + (" [💎 3D]" if sub["plan"] == "day" else ""), oid))
         await state.clear()
         await c.message.answer(SUB_TX["used_ok"][lang].format(left=left), reply_markup=MAIN_KBS[lang])
         o = get_order(oid)
@@ -4410,9 +4412,9 @@ async def avto_cmd(m: Message, command: CommandObject, bot: Bot):
 
 
 # ------------------------------------------------------------------ 💎 obuna
-SUB_DAILY = int(os.getenv("SUB_DAILY", "7"))  # haftalik/oylik/yillik obunada kuniga nechta ish (24 soatda yangilanadi)
+SUB_DAILY = int(os.getenv("SUB_DAILY", "5"))  # haftalik/oylik/yillik obunada kuniga nechta ish (24 soatda yangilanadi)
 # (narx, kun, KUNIGA ish) — limit har 24 soatda qayta to'ladi
-SUB_PLANS = {"day": (15000, 1, 3), "week": (29000, 7, SUB_DAILY), "month": (69000, 30, SUB_DAILY), "year": (249000, 365, SUB_DAILY)}
+SUB_PLANS = {"day": (15000, 1, SUB_DAILY), "week": (29000, 7, SUB_DAILY), "month": (69000, 30, SUB_DAILY), "year": (249000, 365, SUB_DAILY)}
 SUB_DISC = 30  # obunachilarga qolgan (qo'lda) ishlarga chegirma, %
 SUB_TX = {
     "name": {"uz": {"day": "Kunlik obuna", "week": "Haftalik obuna", "month": "Oylik obuna", "year": "Yillik obuna"},
@@ -4423,9 +4425,9 @@ SUB_TX = {
              "en": "💎 <b>Subscription — more work, less money</b>\n\nWhile subscribed, <b>automatic works</b> (Start/Pro slides, papers, essays, term papers, articles, tests, lesson plans) are <b>free</b> — ready in minutes.\nPremium, portfolio and other works — <b>−{pct}%</b>.\n\n{plans}\n\n{status}"},
     "plan": {"uz": "• <b>{name}</b> — {price} · kuniga <b>{n}</b> ta ish", "ru": "• <b>{name}</b> — {price} · <b>{n}</b> работ в день",
              "en": "• <b>{name}</b> — {price} · <b>{n}</b> works a day"},
-    "rule": {"uz": "🔄 Limit har <b>24 soatda</b> qayta to'ladi: bugungi ishlar tugasa, 24 soatdan keyin yana to'liq limit.",
-             "ru": "🔄 Лимит обновляется каждые <b>24 часа</b>: закончились работы — через 24 часа снова полный лимит.",
-             "en": "🔄 The limit refills every <b>24 hours</b>: used them up — full limit again 24h later."},
+    "rule": {"uz": "🔄 Limit har <b>24 soatda</b> qayta to'ladi: bugungi ishlar tugasa, 24 soatdan keyin yana to'liq limit.\n🔥 <b>Kunlik obunada</b> — Premium 3D dizaynlar ham ochiq!",
+             "ru": "🔄 Лимит обновляется каждые <b>24 часа</b>: закончились работы — через 24 часа снова полный лимит.\n🔥 <b>В дневной подписке</b> открыты и Premium 3D дизайны!",
+             "en": "🔄 The limit refills every <b>24 hours</b>: used them up — full limit again 24h later.\n🔥 <b>Daily plan</b> also unlocks Premium 3D designs!"},
     "none": {"uz": "Hozir obunangiz yo'q 👇 Tarifni tanlang:", "ru": "Сейчас подписки нет 👇 Выберите тариф:", "en": "No active plan 👇 Pick one:"},
     "have": {"uz": "✅ <b>Faol obuna:</b> {plan}\n⏰ {till} gacha\n📊 Bugun qoldi: <b>{left}/{daily}</b> ta ish{reset}",
              "ru": "✅ <b>Активна:</b> {plan}\n⏰ до {till}\n📊 Сегодня осталось: <b>{left}/{daily}</b>{reset}",
@@ -4452,6 +4454,15 @@ def active_sub(uid: int):
     with db() as con:
         return con.execute("SELECT * FROM subs WHERE user_id=? AND ends>? ORDER BY ends DESC LIMIT 1",
                            (uid, now)).fetchone()
+
+
+def tpl_pkg(uid: int, pkg: str) -> str:
+    """🔥 Kunlik obunachiga Premium 3D shablonlar ham ochiq (Start/Pro buyurtmada)."""
+    if pkg in ("start", "pro"):
+        s = active_sub(uid)
+        if s and s["plan"] == "day" and sub_day(s)[0] > 0:
+            return "premium"
+    return pkg
 
 
 def sub_daily(s) -> int:
