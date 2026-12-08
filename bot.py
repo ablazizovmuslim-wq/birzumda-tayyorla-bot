@@ -111,7 +111,7 @@ def pe(key: str, fallback: str) -> str:
 
 logging.basicConfig(level=logging.INFO)
 
-from texts import (BRIEF_REQUIRED, BRIEF_REQ_TX, FX, TPL, TPL_TX, tpl_label, tpl_allowed, SAMPLE_PKG, SAMPLE_TX, BRIEF_GROUPS, BRIEF_LABEL, BRIEF_LABEL_TR, BRIEF_Q, BRIEF_TX, SVC_GROUP,  # noqa: E402
+from texts import (BRIEF_REQUIRED, BRIEF_REQ_TX, FX, TPL, TPL_TX, tpl_label, tpl_allowed, tpl_tiers, tpl_tier_list, TPL_TIER, SAMPLE_PKG, SAMPLE_TX, BRIEF_GROUPS, BRIEF_LABEL, BRIEF_LABEL_TR, BRIEF_Q, BRIEF_TX, SVC_GROUP,  # noqa: E402
                    BTN, CAT_TR, CHANNEL_LINE, COMMANDS, CURRENCY, DESCRIPTION, SHORT_DESC, DEFAULT_LANG, FROM, LANGS, NEGOTIABLE, TURTLE_ADDON_TX, TX,  # noqa: E402
                    DEADLINES as DL_TR, STATUS as ST_TR)
 import autogen as AG  # noqa: E402
@@ -1377,14 +1377,22 @@ def brief_label(key: str, lang: str = "uz") -> str:
     return BRIEF_LABEL_TR.get(lang, {}).get(key) or BRIEF_LABEL[key]
 
 
-def brief_kb(lang: str, key: str, pkg: str = "", can_back: bool = False):
+TIER_BTN = {"start": "⭐ Start", "pro": "💜 Pro", "premium": "👑 Premium"}
+
+
+def brief_kb(lang: str, key: str, pkg: str = "", can_back: bool = False, page: str = ""):
     opts = BRIEF_Q[key].get("opts", {}).get(lang, [])
     if key == "style" and pkg == "oddiy":  # 📝 Oddiy paket — shablon emas, rang tanlanadi
         btns = [(PD.label(k, lang), f"bq:c:{k}", None) for k in PD.ORDER]
         rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
-    elif key in ("style", "cover"):  # 37 ta shablon — paketga ochiqlari, 4 tadan raqamli tugma
-        btns = [(f"№{n}", f"bq:o:{n - 1}", "primary") for n in tpl_allowed(pkg)]
-        rows = [btns[i:i + 4] for i in range(0, len(btns), 4)]
+    elif key in ("style", "cover"):  # 150 ta shablon — paketga ochiq darajalar, har sahifada 50 ta (Telegram ≤100 tugma)
+        tiers = tpl_tiers(pkg)
+        page = page if page in tiers else tiers[-1]
+        btns = [(f"№{n}", f"bq:o:{n - 1}", "primary") for n in tpl_tier_list(page)]
+        rows = [btns[i:i + 5] for i in range(0, len(btns), 5)]
+        if len(tiers) > 1:
+            rows.insert(0, [(("• " if t == page else "") + TIER_BTN[t], f"bq:tp:{t}", "success" if t == page else None)
+                            for t in tiers])
         rows.append([(opts[-1], f"bq:o:{len(opts) - 1}", None)])
     else:
         btns = [(o, f"bq:o:{i}", "primary") for i, o in enumerate(opts)]
@@ -1452,7 +1460,7 @@ async def ask_brief(m: Message, state: FSMContext, lang: str):
         await send_tpl_album(m, "s" if qs[i] == "style" else "c", lang, "album_" + qs[i], pkg)
         mx = len(tpl_allowed(pkg))
         if mx < len(TPL):
-            extra = "\n\n" + ttx(lang, "locked").format(a=mx + 1)
+            extra = "\n\n" + ttx(lang, "locked").format(a=len(TPL) - mx)
     head = f"<b>{btr(lang, 'step', i=i + 1, n=len(qs))}</b>  {progress_bar(i, len(qs))}"
     msg = await m.answer(f"{head}\n\n{q.get(lang) or q['uz']}{extra}",
                          reply_markup=brief_kb(lang, qs[i], pkg, can_back=i > 0))
@@ -1489,6 +1497,13 @@ async def brief_button(c: CallbackQuery, state: FSMContext):
     parts = c.data.split(":")
     data = await state.get_data()
     qs, i = data["bq"], data["bi"]
+    if parts[1] == "tp" and i < len(qs):  # shablon sahifasi (Start / Pro / Premium)
+        try:
+            await c.message.edit_reply_markup(reply_markup=brief_kb(lang, qs[i], data.get("pkg") or "", can_back=i > 0,
+                                                                    page=parts[2]))
+        except Exception:
+            pass
+        return
     if parts[1] == "c" and i < len(qs) and parts[2] in PD.PALETTES:
         await brief_next(c.message, state, lang, "Rang: " + PD.label(parts[2], "uz").split(" ", 1)[1])
     elif parts[1] == "o" and i < len(qs):
@@ -1581,12 +1596,12 @@ def ttx(lang: str, key: str) -> str:
 
 def tpl_sheets(kind: str, pkg: str = "") -> list:
     """Shablon varaqlari: slayd — paket darajasigacha (start/pro/premium), muqova — 3 ta varaq."""
+    tiers = tpl_tiers(pkg)
     if kind == "c":
-        names = ["tpl_csheet1.jpg", "tpl_csheet2.jpg", "tpl_csheet3.jpg"]
+        idx = {"start": (1, 2), "pro": (3, 4), "premium": (5, 6)}
+        names = [f"tpl_csheet{i}.jpg" for t in tiers for i in idx[t]]
     else:
-        tiers = ["start", "pro", "premium"]
-        top = {"oddiy": 1, "start": 1, "pro": 2}.get(pkg or "", 3)
-        names = [f"tpl_sheet_{t}.jpg" for t in tiers[:top]]
+        names = [f"tpl_sheet_{t}{i}.jpg" for t in tiers for i in (1, 2)]
     return [str(SAMPLES / x) for x in names]
 
 

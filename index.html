@@ -379,6 +379,11 @@ html.lite .slider img{transition:opacity .4s!important;transform:none!important}
     <div class="setrow"><div><b data-x="anH">✨ Animatsiyalar</b><small data-x="anS">Sekin telefonda o'chirib qo'ying</small></div><div class="tgl" id="tAnim"></div></div>
     <div class="setrow"><div><b data-x="hpH">📳 Titrash (haptic)</b><small data-x="hpS">Bosganda yengil titrash</small></div><div class="tgl" id="tHap"></div></div>
     <div class="setrow"><div><b data-x="fnH">🔠 Katta shrift</b><small data-x="fnS">Matnni kattaroq qilish</small></div><div class="tgl" id="tFont"></div></div>
+    <div class="setrow"><div><b data-x="sdH">🔊 Ovoz</b><small data-x="sdS">Menyu bosilganda yoqimli ovoz</small></div><div class="tgl" id="tSnd"></div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="setrow" onclick="tapSound('medium');galTier='premium';go('samples');setTimeout(()=>{renderGallery();document.getElementById('tplGallery').scrollIntoView({behavior:'smooth',block:'start'})},350)" style="cursor:pointer">
+      <div><b data-x="tpH">🎨 Dizayn shablonlari — 150 ta</b><small data-x="tpS">Start 50 · Pro 50 · Premium 50 — ko'rib chiqing</small></div><span style="font-size:22px">›</span></div>
   </div>
   <div class="card">
     <b data-x="prH">👤 Profil</b>
@@ -560,10 +565,16 @@ function pick(a, svc) { aud = a; order = { aud: a, svc, pkg: '', deadline: 'norm
 const turtleAvail = () => order.aud === 's' && order.svc === 'taqdimot';
 const TPL_KIND = { taqdimot: 's', dars: 's', tadbir: 's', portfolio: 's', mustaqil: 'c', kurs: 'c', maqola: 'c', amaliy: 'c', referat: 'c', oum: 'c', ishlanma: 'c', test: 'c' };
 const tplKind = () => TPL_KIND[order.svc] || '';
-const TIERS = { start: [1, 12], pro: [13, 22], premium: [23, 37] };
+/* 150 ta shablon: har bir darajada 50 ta (38–150 — tools/make_templates.py) */
+const TPL_EXTRA = {"38":["s","Limon Kamar","Лимон · Арки","Lemon Arcs"],"39":["s","Yashil Kamar","Зелёный · Арки","Green Arcs"],"40":["s","Firuza Kamar","Бирюза · Арки","Teal Arcs"],"41":["s","Moviy Kamar","Лазурь · Арки","Azure Arcs"],"42":["s","Zumrad Bulut","Изумруд · Облака","Emerald Clouds"],"43":["s","Firuza Bulut","Бирюза · Облака","Teal Clouds"],"44":["s","Moviy Bulut","Лазурь · Облака","Azure Clouds"],"45":["s","Ko'k Bulut","Синий · Облака","Blue Clouds"],"46":["s","Marjon To'lqin","Коралл · Волны","Coral Waves"],"47":["s","Limon To'lqin","Лимон · Волны","Lemon Waves"],"48":["s","Moviy To'lqin","Лазурь · Волны","Azure Waves"],"49":["s","Indigo To'lqin","Индиго · Волны","Indigo Waves"],"50":["s","Limon Nuqta","Лимон · Точки","Lemon Dots"],"51":["s","Firuza Nuqta","Бирюза · Точки","Teal Dots"],"52":["s","Indigo Nuqta","Индиго · Точки","Indigo Dots"],"53":["s","Binafsha Nuqta","Фиолет · Точки","Violet Dots"],"54":["s","Qizil Chiziq","Красный · Полосы","Red Stripes"],"55":["s","Ko'k Chiziq","Синий · Полосы","Blue Stripes"],"56":["s","Olovrang Uchburchak","Оранж · Треугольники","Orange Triangles"],"57":["s","Moviy Uchburchak","Лазурь · Треугольники","Azure Triangles"],"58":["s","Pushti Uchburchak","Розовый · Треугольники","Pink Triangles"],"59":["s","Malina Uchburchak","Малина · Треугольники","Raspberry Triangles"],"60":["s","Limon Doira","Лимон · Круги","Lemon Circles"],"61":["s","Zumrad Doira","Изумруд · Круги","Emerald Circles"],"62":["s","Moviy Doira","Лазурь · Круги","Azure Circles"],"63":["s","Ko'k Doira","Синий · Круги","Blue Circles"],"64":["s","Qizil Barg","Красный · Листья","Red Leaves"],"65":["s","Yashil Barg","Зелёный · Листья","Green Leaves"],"66":["s","Zumrad Barg","Изумруд · Листья","Emerald Leaves"],"67":["s","Moviy Barg","Лазурь · Листья","Azure Leaves"],"68":["s","Marjon Asalari","Коралл · Соты","Coral Honeycomb"],"69":["s","Oltin Asalari","Золото · Соты","Gold Honeycomb"],"70":["s","Ko'k Asalari","Синий · Соты","Blue Honeycomb"],"71":["s","Lavanda Asalari","Лаванда · Соты","Lavender Honeycomb"],"72":["s","Marjon Daftar","Коралл · Тетрадь","Coral Notebook"],"73":["s","Moviy Daftar","Лазурь · Тетрадь","Azure Notebook"],"74":["s","Indigo Daftar","Индиго · Тетрадь","Indigo Notebook"],"75":["s","Binafsha Daftar","Фиолет · Тетрадь","Violet Notebook"],"76":["p","Qizil Retro","Красный · Ретро","Red Retro"],"77":["p","Indigo Retro","Индиго · Ретро","Indigo Retro"],"78":["p","Lavanda Retro","Лаванда · Ретро","Lavender Retro"],"79":["p","Malina Retro","Малина · Ретро","Raspberry Retro"],"80":["p","Oltin Yog'du","Золото · Сияние","Gold Glow"],"81":["p","Yashil Yog'du","Зелёный · Сияние","Green Glow"],"82":["p","Moviy Yog'du","Лазурь · Сияние","Azure Glow"],"83":["p","Pushti Yog'du","Розовый · Сияние","Pink Glow"],"84":["p","Olovrang Sxema","Оранж · Схема","Orange Circuit"],"85":["p","Zumrad Sxema","Изумруд · Схема","Emerald Circuit"],"86":["p","Firuza Sxema","Бирюза · Схема","Teal Circuit"],"87":["p","Lavanda Sxema","Лаванда · Схема","Lavender Circuit"],"88":["p","Marjon Neon","Коралл · Неон","Coral Neon"],"89":["p","Olovrang Neon","Оранж · Неон","Orange Neon"],"90":["p","Moviy Neon","Лазурь · Неон","Azure Neon"],"91":["p","Binafsha Neon","Фиолет · Неон","Violet Neon"],"92":["p","Olovrang Gradient","Оранж · Градиент","Orange Gradient"],"93":["p","Limon Gradient","Лимон · Градиент","Lemon Gradient"],"94":["p","Binafsha Gradient","Фиолет · Градиент","Violet Gradient"],"95":["p","Lavanda Gradient","Лаванда · Градиент","Lavender Gradient"],"96":["p","Zumrad Halqa","Изумруд · Кольца","Emerald Rings"],"97":["p","Moviy Halqa","Лазурь · Кольца","Azure Rings"],"98":["p","Binafsha Halqa","Фиолет · Кольца","Violet Rings"],"99":["p","Pushti Halqa","Розовый · Кольца","Pink Rings"],"100":["p","Limon Uchqun","Лимон · Искры","Lemon Sparks"],"101":["p","Ko'k Uchqun","Синий · Искры","Blue Sparks"],"102":["p","Indigo Uchqun","Индиго · Искры","Indigo Sparks"],"103":["p","Lavanda Uchqun","Лаванда · Искры","Lavender Sparks"],"104":["p","Olovrang Nur","Оранж · Лучи","Orange Beams"],"105":["p","Limon Nur","Лимон · Лучи","Lemon Beams"],"106":["p","Indigo Nur","Индиго · Лучи","Indigo Beams"],"107":["p","Malina Nur","Малина · Лучи","Raspberry Beams"],"108":["p","Qizil Kiber","Красный · Кибер","Red Cyber"],"109":["p","Firuza Kiber","Бирюза · Кибер","Teal Cyber"],"110":["p","Indigo Kiber","Индиго · Кибер","Indigo Cyber"],"111":["p","Pushti Kiber","Розовый · Кибер","Pink Cyber"],"112":["p","Qizil Kristall","Красный · Кристалл","Red Crystal"],"113":["p","Yashil Kristall","Зелёный · Кристалл","Green Crystal"],"114":["p","Firuza Kristall","Бирюза · Кристалл","Teal Crystal"],"115":["p","Lavanda Kristall","Лаванда · Кристалл","Lavender Crystal"],"116":["m","Qizil Saroy","Красный · Дворец","Red Palace"],"117":["m","Yashil Saroy","Зелёный · Дворец","Green Palace"],"118":["m","Zumrad Saroy","Изумруд · Дворец","Emerald Palace"],"119":["m","Pushti Saroy","Розовый · Дворец","Pink Palace"],"120":["m","Limon Marmar","Лимон · Мрамор","Lemon Marble"],"121":["m","Zumrad Marmar","Изумруд · Мрамор","Emerald Marble"],"122":["m","Moviy Marmar","Лазурь · Мрамор","Azure Marble"],"123":["m","Pushti Marmar","Розовый · Мрамор","Pink Marble"],"124":["m","Marjon Deko","Коралл · Деко","Coral Deco"],"125":["m","Oltin Deko","Золото · Деко","Gold Deco"],"126":["m","Marjon Shisha","Коралл · Стекло","Coral Glass"],"127":["m","Oltin Shisha","Золото · Стекло","Gold Glass"],"128":["m","Yashil Shisha","Зелёный · Стекло","Green Glass"],"129":["m","Binafsha Shisha","Фиолет · Стекло","Violet Glass"],"130":["m","Marjon Galaktika","Коралл · Галактика","Coral Galaxy"],"131":["m","Olovrang Galaktika","Оранж · Галактика","Orange Galaxy"],"132":["m","Oltin Galaktika","Золото · Галактика","Gold Galaxy"],"133":["m","Moviy Galaktika","Лазурь · Галактика","Azure Galaxy"],"134":["m","Limon Ipak","Лимон · Шёлк","Lemon Silk"],"135":["m","Zumrad Ipak","Изумруд · Шёлк","Emerald Silk"],"136":["m","Pushti Ipak","Розовый · Шёлк","Pink Silk"],"137":["m","Oltin Yulduzlar","Золото · Созвездие","Gold Stars"],"138":["m","Yashil Yulduzlar","Зелёный · Созвездие","Green Stars"],"139":["m","Binafsha Yulduzlar","Фиолет · Созвездие","Violet Stars"],"140":["m","Oltin Naqsh","Золото · Узор","Gold Ornament"],"141":["m","Ko'k Naqsh","Синий · Узор","Blue Ornament"],"142":["m","Binafsha Naqsh","Фиолет · Узор","Violet Ornament"],"143":["m","Pushti Naqsh","Розовый · Узор","Pink Ornament"],"144":["m","Marjon Olmos","Коралл · Бриллиант","Coral Diamond"],"145":["m","Oltin Olmos","Золото · Бриллиант","Gold Diamond"],"146":["m","Yashil Olmos","Зелёный · Бриллиант","Green Diamond"],"147":["m","Indigo Olmos","Индиго · Бриллиант","Indigo Diamond"],"148":["m","Marjon Baxmal","Коралл · Бархат","Coral Velvet"],"149":["m","Firuza Baxmal","Бирюза · Бархат","Teal Velvet"],"150":["m","Malina Baxmal","Малина · Бархат","Raspberry Velvet"]};
+for (const [n, [tr, uz, ru, en]] of Object.entries(TPL_EXTRA)) { T.uz.tplNames[n - 1] = uz; T.ru.tplNames[n - 1] = ru; T.en.tplNames[n - 1] = en; }
+const tierOf = n => TPL_EXTRA[n] ? (TPL_EXTRA[n][0] === 's' ? 'start' : TPL_EXTRA[n][0] === 'p' ? 'pro' : 'premium') : n <= 12 ? 'start' : n <= 22 ? 'pro' : 'premium';
+const TPL_ALL = Array.from({ length: 150 }, (_, i) => i + 1);
+const TIERS = { start: TPL_ALL.filter(n => tierOf(n) === 'start'), pro: TPL_ALL.filter(n => tierOf(n) === 'pro'), premium: TPL_ALL.filter(n => tierOf(n) === 'premium') };
 const TIER_NAME = { start: 'START', pro: 'PRO', premium: 'PREMIUM' };
-const tierOf = n => n <= 12 ? 'start' : n <= 22 ? 'pro' : 'premium';
-const tplMax = () => ({ start: 12, pro: 22, premium: 37 })[order.pkg] || 37;
+const TIER_RANK = { start: 1, pro: 2, premium: 3 };
+const tplOk = n => TIER_RANK[tierOf(n)] <= (TIER_RANK[order.pkg] || 3);
+const TPL_SORTED = [...TIERS.start, ...TIERS.pro, ...TIERS.premium];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const tplCard = (k, n, sel, onclick, lk) => `<div class="tp ${k === 'c' ? 'c' : ''} ${sel ? 'on' : ''} ${lk ? 'lk' : ''}" onclick="${onclick}"><img loading="lazy" decoding="async" width="${k === 'c' ? 224 : 384}" height="${k === 'c' ? 317 : 216}" src="th_${k}${n}.jpg?v=6" alt=""><i class="${tierOf(n)}">${TIER_NAME[tierOf(n)]}</i><span>№${n} ${t('tplNames')[n - 1]}</span></div>`;
 let galKind = 's', galTier = 'pro';
@@ -571,9 +582,9 @@ function renderGallery() {
   const g = document.getElementById('tplGallery');
   let tb = document.getElementById('tplTiers');
   if (!tb) { tb = document.createElement('div'); tb.id = 'tplTiers'; tb.className = 'tiers'; g.parentNode.insertBefore(tb, g); }
-  tb.innerHTML = Object.keys(TIERS).map(k => `<button class="${galTier === k ? 'on' : ''}" onclick="galTier='${k}';hap();renderGallery()">${k === 'start' ? '⭐' : k === 'pro' ? '💜' : '👑'} ${TIER_NAME[k]}<br><small style="font-weight:600;opacity:.75">№${TIERS[k][0]}–${TIERS[k][1]}</small></button>`).join('');
+  tb.innerHTML = Object.keys(TIERS).map(k => `<button class="${galTier === k ? 'on' : ''}" onclick="galTier='${k}';hap();renderGallery()">${k === 'start' ? '⭐' : k === 'pro' ? '💜' : '👑'} ${TIER_NAME[k]}<br><small style="font-weight:600;opacity:.75">${TIERS[k].length} ${lang === 'en' ? 'templates' : lang === 'ru' ? 'шаблонов' : 'ta'}</small></button>`).join('');
   g.className = 'tgrid ' + (galKind === 'c' ? 'c' : '');
-  g.innerHTML = range(...TIERS[galTier]).map(n => tplCard(galKind, n, false, `toast('№${n} ' + t('tplNames')[${n - 1}])`)).join('');
+  g.innerHTML = TIERS[galTier].map(n => tplCard(galKind, n, false, `toast('№${n} ' + t('tplNames')[${n - 1}])`)).join('');
 }
 function price() {
   const s = CAT[order.aud].services[order.svc]; if (!s) return 0;
@@ -592,8 +603,8 @@ function renderOrder() {
   if (s && s.packages) document.getElementById('pkgOpts').innerHTML = Object.entries(s.packages).map(([k, p]) =>
     `<div class="opt ${order.pkg === k ? 'on' : ''}" onclick="order.pkg='${k}';hap();renderOrder()"><span><b>${pName(aud, order.svc, k)}</b><br><small style="color:var(--m)">${pDesc(aud, order.svc, k)}</small></span><span class="v">${fmt(p[1])}</span></div>`).join('');
   const kind = order.pkg === 'oddiy' ? '' : tplKind(); if (!kind) order.tpl = 0; document.getElementById('tplWrap').style.display = kind ? 'block' : 'none';
-  if (order.tpl && order.tpl > tplMax()) order.tpl = 0;
-  if (kind) document.getElementById('tplOpts').innerHTML = range(1, 37).map(n => n > tplMax()
+  if (order.tpl && !tplOk(order.tpl)) order.tpl = 0;
+  if (kind) document.getElementById('tplOpts').innerHTML = TPL_SORTED.map(n => !tplOk(n)
     ? tplCard(kind, n, false, `hap();toast(t('tplLock'))`, true)
     : tplCard(kind, n, order.tpl === n, `order.tpl=order.tpl===${n}?0:${n};hap();renderOrder()`)).join('');
   const tw = document.getElementById('turtleWrap'); tw.style.display = turtleAvail() ? 'block' : 'none';
@@ -667,19 +678,19 @@ fetch('catalog.json?v=' + Date.now()).then(r => r.json()).then(c => { CAT = c; r
 <script>
 /* === Sozlamalar, obuna, animatsiyalar === */
 const X = {
-  uz: {navSub:"Obuna", navSet:"Sozlama", subH:"💎 Obuna", subP:"Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.",
+  uz: {sdH:"🔊 Ovoz", sdS:"Menyu bosilganda yoqimli ovoz", tpH:"🎨 Dizayn shablonlari — 150 ta", tpS:"Start 50 · Pro 50 · Premium 50 — ko'rib chiqing", navSub:"Obuna", navSet:"Sozlama", subH:"💎 Obuna", subP:"Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.",
        subNote:"To'lov — karta orqali, chek yuborasiz. Obuna chek tasdiqlangach faollashadi.", setH:"⚙️ Sozlamalar", thH:"🎨 Rang mavzusi", langH:"🌐 Til", langS:"Ilova tili",
        anH:"✨ Animatsiyalar", anS:"Sekin telefonda o'chirib qo'ying", hpH:"📳 Titrash", hpS:"Bosganda yengil titrash", fnH:"🔠 Katta shrift", fnS:"Matnni kattaroq qilish",
        prH:"👤 Profil", prOrders:"📦 Buyurtmalarim", prBonus:"🎁 Bonus va referal", prSub:"💎 Obunam", prHelp:"💬 Yordam",
        plans:{day:["Kunlik","1 kun"],week:["Haftalik","7 kun"],month:["Oylik","30 kun"],year:["Yillik","365 kun"]}, works:"ta ish to'lovsiz", disc:"Boshqa ishlarga −30%",
        fast:"Bir necha daqiqada tayyor", best:"Eng foydali", buy:"Tanlash", themes:{purple:"Binafsha",blue:"To'q ko'k",emerald:"Zumrad",gold:"Oltin",red:"Qizil",teal:"Firuza",light:"Oq"}},
-  ru: {navSub:"Подписка", navSet:"Настройки", subH:"💎 Подписка", subP:"Во время подписки автоматические работы — без оплаты, за минуты. На Premium и другие — −30%.",
+  ru: {sdH:"🔊 Звук", sdS:"Приятный звук при нажатии", tpH:"🎨 Шаблоны дизайна — 150", tpS:"Start 50 · Pro 50 · Premium 50 — посмотреть", navSub:"Подписка", navSet:"Настройки", subH:"💎 Подписка", subP:"Во время подписки автоматические работы — без оплаты, за минуты. На Premium и другие — −30%.",
        subNote:"Оплата картой, отправляете чек. Подписка активируется после проверки.", setH:"⚙️ Настройки", thH:"🎨 Цветовая тема", langH:"🌐 Язык", langS:"Язык приложения",
        anH:"✨ Анимации", anS:"Отключите на медленном телефоне", hpH:"📳 Вибрация", hpS:"Лёгкая вибрация при нажатии", fnH:"🔠 Крупный шрифт", fnS:"Увеличить текст",
        prH:"👤 Профиль", prOrders:"📦 Мои заказы", prBonus:"🎁 Бонусы", prSub:"💎 Моя подписка", prHelp:"💬 Помощь",
        plans:{day:["На день","1 день"],week:["На неделю","7 дней"],month:["На месяц","30 дней"],year:["На год","365 дней"]}, works:"работ без оплаты", disc:"На другие работы −30%",
        fast:"Готово за минуты", best:"Выгоднее всего", buy:"Выбрать", themes:{purple:"Фиолет",blue:"Синий",emerald:"Изумруд",gold:"Золото",red:"Красный",teal:"Бирюза",light:"Светлая"}},
-  en: {navSub:"Plans", navSet:"Settings", subH:"💎 Subscription", subP:"While subscribed, automatic works are free and ready in minutes. Premium and others −30%.",
+  en: {sdH:"🔊 Sound", sdS:"Pleasant sound on tap", tpH:"🎨 Design templates — 150", tpS:"Start 50 · Pro 50 · Premium 50 — browse", navSub:"Plans", navSet:"Settings", subH:"💎 Subscription", subP:"While subscribed, automatic works are free and ready in minutes. Premium and others −30%.",
        subNote:"Pay by card and send the receipt. The plan activates after it's checked.", setH:"⚙️ Settings", thH:"🎨 Color theme", langH:"🌐 Language", langS:"App language",
        anH:"✨ Animations", anS:"Turn off on a slow phone", hpH:"📳 Haptics", hpS:"Light vibration on tap", fnH:"🔠 Large text", fnS:"Make text bigger",
        prH:"👤 Profile", prOrders:"📦 My orders", prBonus:"🎁 Bonus", prSub:"💎 My plan", prHelp:"💬 Help",
@@ -690,6 +701,28 @@ const x = k => (X[lang] || X.uz)[k] ?? X.uz[k];
 const PLANS = [["day",15000,3],["week",29000,7],["month",69000,20],["year",249000,100]];
 const THEMES = [["purple","#A06BFF","#0B0812"],["blue","#4D7CFF","#060B18"],["emerald","#2FD08A","#04110B"],["gold","#E6B54A","#100C04"],
                 ["red","#FF5A6E","#12060A"],["teal","#27C7D9","#041113"],["light","#8B4DFF","#F8F5FF"]];
+/* 🔊 bosganda ovoz (WebAudio, fayl yuklanmaydi) */
+let _ac = null;
+function tapSound(kind) {
+  if (window.__noSnd || ls("snd") === "off") return;
+  try {
+    _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (_ac.state === "suspended") _ac.resume();
+    const now = _ac.currentTime, out = _ac.createGain();
+    out.gain.value = 0.9; out.connect(_ac.destination);
+    const notes = kind === "medium" ? [[659.3, 0], [987.8, 0.07]] : kind === "nav" ? [[880, 0], [1318.5, 0.05]] : [[1046.5, 0]];
+    notes.forEach(([f, d]) => {
+      const o = _ac.createOscillator(), o2 = _ac.createOscillator(), g = _ac.createGain();
+      o.type = "sine"; o2.type = "triangle"; o.frequency.value = f; o2.frequency.value = f * 2;
+      g.gain.setValueAtTime(0.0001, now + d);
+      g.gain.exponentialRampToValueAtTime(0.09, now + d + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + d + 0.22);
+      const g2 = _ac.createGain(); g2.gain.value = 0.18;
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
+      o.start(now + d); o2.start(now + d); o.stop(now + d + 0.25); o2.stop(now + d + 0.25);
+    });
+  } catch (e) {}
+}
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 function setTheme(name, quiet) {
   if (name === "purple") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", name);
@@ -708,6 +741,7 @@ function renderSettings() {
   tog("tAnim", "anim", "on", v => document.documentElement.setAttribute("data-anim", v ? "on" : "off"));
   tog("tHap", "hapt", "on", v => window.__noHap = !v);
   tog("tFont", "font", "off", v => document.documentElement.setAttribute("data-font", v ? "big" : "normal"));
+  tog("tSnd", "snd", "on", v => window.__noSnd = !v);
 }
 function renderPlans() {
   const money = n => n.toLocaleString("ru-RU").replace(/,/g, " ") + (lang === "en" ? " UZS" : (lang === "ru" ? " сум" : " so'm"));
@@ -725,7 +759,7 @@ const _applyLang = applyLang;
 applyLang = function () { _applyLang(); applyX(); };
 const _go = go;
 go = function (p) { _go(p); if (p === "sub") renderPlans(); if (p === "set") renderSettings(); };
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.p));
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { tapSound("nav"); go(b.dataset.p); });
 document.querySelectorAll("#p-set .fl").forEach(b => b.onclick = () => { lang = b.dataset.l; ls("lang", lang); hap(); applyLang(); });
 /* har bosishda: press + ripple + haptic (sichqoncha va barmoq) */
 const SEL = ".btn,.card,.tile,.chip,.plan,.sw,.fl,nav button,.tp,.pk div,.seg button,.tgl";
@@ -742,7 +776,7 @@ document.addEventListener("pointerdown", e => {
   el.appendChild(s); setTimeout(() => s.remove(), 650);
 }, { passive: true });
 ["pointerup", "pointercancel", "pointerleave"].forEach(ev => document.addEventListener(ev, () => document.querySelectorAll(".pressed").forEach(x => x.classList.remove("pressed")), { passive: true }));
-const _hap = hap; hap = t => { if (!window.__noHap) _hap(t); };
+const _hap = hap; hap = t => { if (!window.__noHap) _hap(t); tapSound(t); };
 setTheme(ls("theme") || "purple", true);
 document.documentElement.setAttribute("data-anim", (ls("anim") || "on") === "on" ? "on" : "off");
 document.documentElement.setAttribute("data-font", ls("font") === "on" ? "big" : "normal");

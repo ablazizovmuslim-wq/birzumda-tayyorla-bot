@@ -97,6 +97,16 @@ THEMES = {  # 1–12 Start · 13–22 Professional · 23–37 Premium
     37: ("Shampan", "FBF6EE", "A07A35", "D9B46A", "221A0E", "6E604A", "FFFFFF", 90, "DCC596", True, "Arial"),
 }
 TIER = {n: ('start' if n <= 12 else 'pro' if n <= 22 else 'premium') for n in THEMES}
+# 38–150: tools/make_templates.py yaratgan shablonlar (har bir daraja jami 50 ta)
+try:
+    for _n, _e in json.loads((BASE / "themes_extra.json").read_text(encoding="utf-8")).items():
+        _p = _e["pal"]
+        THEMES[int(_n)] = (_e["names"]["uz"], _p["bg"], _p["a1"], _p["a2"], _p["tx"], _p["mu"], _p["card"], _p["ca"],
+                           _p["border"], _p["light"], "Arial")
+        TIER[int(_n)] = _e["tier"]
+except Exception as _ex:  # fayl bo'lmasa — 37 ta eski shablon bilan ishlayveradi
+    logging.warning("themes_extra.json: %s", _ex)
+TIER_RANK = {"start": 1, "pro": 2, "premium": 3}
 DEFAULT_THEME = 13
 
 LANG_NAMES = {"uz": "o'zbek (lotin yozuvida)", "ru": "rus", "en": "ingliz"}
@@ -252,10 +262,10 @@ PKG_DEFAULT = {"start": 2, "pro": 13, "premium": 23}
 def theme_no(o, key: str) -> int:
     """Mijoz tanlagan shablon raqami; paketidan yuqori shablon bo'lsa — paket standarti."""
     pkg = (o["package"] or "") if "package" in o.keys() else ""
-    m = re.search(r"№\s*(\d{1,2})", brief_dict(o).get(key, ""))
+    m = re.search(r"№\s*(\d{1,3})", brief_dict(o).get(key, ""))
     n = int(m.group(1)) if m and int(m.group(1)) in THEMES else 0
-    if n and n > PKG_MAX.get(pkg, 37):
-        n = 0
+    if n and pkg in TIER_RANK and TIER_RANK[TIER.get(n, "premium")] > TIER_RANK[pkg]:
+        n = 0  # paketidan yuqori shablon
     if not n and key == "style":
         n = PKG_DEFAULT.get(pkg, DEFAULT_THEME)
     return n

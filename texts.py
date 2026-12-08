@@ -748,7 +748,7 @@ FX = {
 }
 
 
-# ------------------------------------------------------------------ 🎨 dizayn shablonlari (37 ta)
+# ------------------------------------------------------------------ 🎨 dizayn shablonlari (37 ta + 113 ta yangi = 150)
 # 1–12 Start (toza), 13–22 Professional (neon), 23–37 Premium (lyuks)
 TPL = {
     1: {"uz": "Oq Klassik", "ru": "Белая классика", "en": "White Classic"},
@@ -790,12 +790,32 @@ TPL = {
     37: {"uz": "Shampan", "ru": "Шампань", "en": "Champagne"},
 }
 TPL_TIER = {n: ("start" if n <= 12 else "pro" if n <= 22 else "premium") for n in TPL}
-TIER_MAX = {"start": 12, "pro": 22, "premium": 37}
+# 38–150 — tools/make_templates.py (themes_extra.json): har bir darajada jami 50 ta
+try:
+    import json as _json
+    from pathlib import Path as _P
+    for _n, _e in _json.loads((_P(__file__).resolve().parent / "themes_extra.json").read_text(encoding="utf-8")).items():
+        TPL[int(_n)] = _e["names"]
+        TPL_TIER[int(_n)] = _e["tier"]
+except Exception:
+    pass
+TIER_RANK = {"start": 1, "pro": 2, "premium": 3}
+TIER_ORDER = ["start", "pro", "premium"]
+
+
+def tpl_tier_list(tier: str) -> list:
+    return [n for n in sorted(TPL) if TPL_TIER[n] == tier]
+
+
+def tpl_tiers(pkg: str) -> list:
+    """Paketga ochiq darajalar: Start → start; Pro → start+pro; Premium (va paketsiz) → hammasi."""
+    top = TIER_RANK.get(pkg or "", 3)
+    return [t for t in TIER_ORDER if TIER_RANK[t] <= top]
 
 
 def tpl_allowed(pkg: str) -> list:
-    """Paketga qarab ochiq shablonlar: Start 1–12, Pro 1–22, Premium 1–37 (paketsiz — hammasi)."""
-    return [n for n in TPL if n <= TIER_MAX.get(pkg or "", 37)]
+    """Paketga qarab ochiq shablonlar (har bir darajada 50 ta)."""
+    return [n for t in tpl_tiers(pkg) for n in tpl_tier_list(t)]
 
 
 TPL_ANY = {"uz": "🤷 Farqi yo'q", "ru": "🤷 Неважно", "en": "🤷 No preference"}
@@ -803,16 +823,17 @@ TPL_TX = {
     "album_style": {"uz": "🎨 <b>Slayd dizayn shablonlari</b> — paketingizga ochiq uslublar. Pastdagi tugmalardan raqamini tanlang 👇",
                     "ru": "🎨 <b>Шаблоны дизайна слайдов</b> — стили, доступные в вашем пакете. Выберите номер кнопкой ниже 👇",
                     "en": "🎨 <b>Slide design templates</b> — styles open for your package. Pick a number with the buttons below 👇"},
-    "album_cover": {"uz": "📄 <b>Muqova shablonlari</b> — 37 ta uslub. Pastdagi tugmalardan raqamini tanlang 👇",
-                    "ru": "📄 <b>Шаблоны обложки</b> — 37 стилей. Выберите номер кнопкой ниже 👇",
-                    "en": "📄 <b>Cover templates</b> — 37 styles. Pick a number with the buttons below 👇"},
-    "locked": {"uz": "🔒 №{a}–37 shablonlar yuqoriroq paketda ochiladi (Professional: 1–22, Premium: 1–37).",
-               "ru": "🔒 Шаблоны №{a}–37 открываются в старшем пакете (Professional: 1–22, Premium: 1–37).",
-               "en": "🔒 Templates №{a}–37 unlock in a higher package (Professional: 1–22, Premium: 1–37)."},
-    "tiers": {"uz": "⭐ <b>Start</b> 1–12 · 💜 <b>Professional</b> 13–22 · 👑 <b>Premium</b> 23–37",
-              "ru": "⭐ <b>Start</b> 1–12 · 💜 <b>Professional</b> 13–22 · 👑 <b>Premium</b> 23–37",
-              "en": "⭐ <b>Start</b> 1–12 · 💜 <b>Professional</b> 13–22 · 👑 <b>Premium</b> 23–37"},
-    "gallery": {"uz": "🎨 <b>Dizayn shablonlari — 37 ta</b>\nBuyurtma berishda o'zingizga yoqqanini tanlaysiz.",
+    "album_cover": {"uz": "📄 <b>Muqova shablonlari</b> — 150 ta uslub. Pastdagi tugmalardan raqamini tanlang 👇",
+                    "ru": "📄 <b>Шаблоны обложки</b> — 150 стилей. Выберите номер кнопкой ниже 👇",
+                    "en": "📄 <b>Cover templates</b> — 150 styles. Pick a number with the buttons below 👇"},
+    "locked": {"uz": "🔒 Yana {a} ta shablon yuqoriroq paketda ochiladi (Professional — 100 ta, Premium — 150 ta).",
+               "ru": "🔒 Ещё {a} шаблонов откроются в старшем пакете (Professional — 100, Premium — 150).",
+               "en": "🔒 {a} more templates unlock in a higher package (Professional — 100, Premium — 150)."},
+    "tiers": {"uz": "⭐ <b>Start</b> — 50 ta · 💜 <b>Professional</b> — 50 ta · 👑 <b>Premium</b> — 50 ta",
+              "ru": "⭐ <b>Start</b> — 50 · 💜 <b>Professional</b> — 50 · 👑 <b>Premium</b> — 50",
+              "en": "⭐ <b>Start</b> — 50 · 💜 <b>Professional</b> — 50 · 👑 <b>Premium</b> — 50"},
+    "pages": {"uz": "Sahifa:", "ru": "Страница:", "en": "Page:"},
+    "gallery": {"uz": "🎨 <b>Dizayn shablonlari — 150 ta</b>\nBuyurtma berishda o'zingizga yoqqanini tanlaysiz.",
                 "ru": "🎨 <b>Шаблоны дизайна</b>\nВыберете понравившийся при оформлении заказа.",
                 "en": "🎨 <b>Design templates</b>\nYou pick the one you like when ordering."},
     "btn": {"uz": "🎨 Dizayn shablonlari", "ru": "🎨 Шаблоны дизайна", "en": "🎨 Design templates"},
