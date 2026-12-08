@@ -153,10 +153,11 @@ SLIDES_SCHEMA = _o({
     "cover": _o({k: _S for k in ("university", "author", "group", "teacher", "city")}),
     "kicker": _S, "title": _S, "subtitle": _S, "plan": _arr(_S),
     "slides": _arr(_o({
-        "layout": {"type": "string", "enum": ["cards", "bullets", "stat", "timeline", "quote", "compare"]},
+        "layout": {"type": "string", "enum": ["cards", "bullets", "stat", "timeline", "quote", "compare", "photo", "callout"]},
         "title": _S, "points": _arr(_o({"h": _S, "t": _S})),
         "stat": _o({"value": _S, "label": _S, "text": _S}), "quote": _o({"text": _S, "author": _S}),
-        "image": _I, "notes": _S})),
+        "image": _I, "img_query": _S, "notes": _S})),
+    "cover_query": _S,
     "conclusion": _arr(_S), "thanks": _S,
 })
 OUTLINE_SCHEMA = _o({
@@ -517,15 +518,21 @@ JSON tuzilishi:
      "stat": {{"value": "raqam/foiz (≤ 8 belgi)", "label": "≤ 40 belgi", "text": "2 gap, ≤ 220 belgi"}},
      "quote": {{"text": "≤ 170 belgi", "author": "≤ 40 belgi"}},
      "image": 0,
+     "img_query": "photo/callout uchun Wikimedia Commons qidiruvi — INGLIZCHA, 2–5 so'z, aniq obyekt (masalan: Hazrati Imam complex Tashkent; human heart anatomy). Boshqa layoutlarda bo'sh",
      "notes": "{'nutq matni — 60–110 so‘z, slaydni gapirib berish uchun' if notes else 'bo‘sh'}"}}
  ],
+ "cover_query": "titul uchun mavzuga mos real foto — INGLIZCHA Wikimedia qidiruvi (2–5 so'z) yoki bo'sh",
  "conclusion": ["xulosa, 3–4 ta band, har biri to'liq gap, 90–170 belgi"],
  "thanks": "E'tiboringiz uchun rahmat! (ish tilida)"
 }}
 Qoidalar: "slides" massivida titul, reja va yakuniy slayd YO'Q — ularni men qo'shaman, shuning uchun "slides" uzunligi {max(n_slides - 4, 2)} ta bo'lsin.
 Layoutlarni almashtirib ishlat (ketma-ket bir xil bo'lmasin). cards: 3 ta point; bullets: 3 point (izohlar to'liq bo'lgani uchun 4 tadan oshmasin); timeline: 3–5 point (bosqichlar);
 compare: aniq 2 point (taqqoslash); stat: stat to'ldiriladi + 2 point; quote: faqat haqiqiy, mashhur iqtibos bo'lsa.
-"image" faqat bullets yoki stat layoutda bo'lishi mumkin; rasm bo'lmasa 0. Titul ma'lumotlarini mijoz yozganidan ol, yo'q bo'lsa bo'sh qoldir."""
+"image" faqat bullets yoki stat layoutda bo'lishi mumkin; rasm bo'lmasa 0. Titul ma'lumotlarini mijoz yozganidan ol, yo'q bo'lsa bo'sh qoldir.
+📸 photo: katta real foto (o'ngda) + 2–3 point — joy, bino, tarixiy obida, tabiat, shaxs portreti, jarayon uchun; img_query majburiy.
+🫀 callout: markazda obyekt rasmi, atrofida 4 ta izohli belgi — anatomiya, qurilma, o'simlik, mexanizm qismlari uchun; aniq 4 point:
+   h — qism nomi (≤ 22 belgi), t — qisqa izoh (≤ 90 belgi); img_query majburiy (obyektning o'zi, masalan "human heart anatomy").
+Mavzuga mos bo'lsa 1–2 ta photo va (aniq/tabiiy fanlarda) 1 ta callout ishlat; mos bo'lmasa ishlatma."""
 
 
 def _rgb(h):
@@ -625,6 +632,65 @@ def add_motion(slide, tier: str):
         ext.addprevious(tm)
     else:
         sld.append(tm)
+
+
+# ------------------------------------------------------------------ 📸 Wikimedia Commons fotolari (photo/callout layoutlar uchun)
+WIKI_API = "https://commons.wikimedia.org/w/api.php"
+WIKI_UA = "BirzumdaTayyorlaBot/1.0 (https://mybirzumda.uz; support: @Birzumda_Support_bot)"
+
+
+async def wiki_image(query: str, prefer_png: bool = False):
+    """Commons'dan mavzuga mos foto: {"bytes","w","h","png"} yoki None."""
+    import aiohttp
+    if not query or not query.strip():
+        return None
+    params = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "12",
+              "gsrsearch": query.strip()[:80] + " -logo -map -flag -icon", "prop": "imageinfo",
+              "iiprop": "url|mime|size", "iiurlwidth": "1400"}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25), headers={"User-Agent": WIKI_UA}) as ses:
+            async with ses.get(WIKI_API, params=params) as r:
+                js = await r.json(content_type=None)
+            pages = sorted((js.get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
+            cands = []
+            for p in pages:
+                ii = (p.get("imageinfo") or [{}])[0]
+                mime = ii.get("mime", "")
+                if mime not in ("image/jpeg", "image/png") or (ii.get("width") or 0) < 700:
+                    continue
+                cands.append((0 if (mime == "image/png") == prefer_png else 1, ii.get("thumburl") or ii.get("url"), mime))
+            for _, url, mime in sorted(cands, key=lambda c: c[0])[:3]:
+                async with ses.get(url) as r2:
+                    if r2.status != 200:
+                        continue
+                    data = await r2.read()
+                im = Image.open(io.BytesIO(data))
+                return {"bytes": data, "w": im.width, "h": im.height, "png": mime == "image/png" and im.mode in ("RGBA", "LA", "P")}
+    except Exception as e:
+        logging.info("wiki_image %r: %s", query, e)
+    return None
+
+
+async def attach_web_images(d: dict, tier: str):
+    """photo/callout slaydlari va titul uchun fotolarni parallel yuklab, d ichiga qo'yadi."""
+    if tier == "oddiy":
+        return
+    jobs, keys = [], []
+    for i, sl in enumerate(d.get("slides") or []):
+        if isinstance(sl, dict) and sl.get("layout") in ("photo", "callout") and sl.get("img_query"):
+            jobs.append(wiki_image(sl["img_query"], prefer_png=sl["layout"] == "callout")); keys.append(i)
+    if tier in ("pro", "premium") and d.get("cover_query"):
+        jobs.append(wiki_image(d["cover_query"])); keys.append("cover")
+    if not jobs:
+        return
+    res = await asyncio.gather(*jobs)
+    for k, im in zip(keys, res):
+        if im is None:
+            continue
+        if k == "cover":
+            d["_cover_img"] = im
+        else:
+            d["slides"][k]["_web"] = im
 
 
 class Deck:
@@ -821,6 +887,13 @@ class Deck:
                 img = images[k - 1]; img["used"] = True
         except (TypeError, ValueError):
             pass
+        web = d.get("_web")
+        if lay == "photo" and web:
+            return self.photo_slide(d, pts, web)
+        if lay == "callout" and web and len(pts) >= 2:
+            return self.callout_slide(d, pts, web)
+        if lay in ("photo", "callout"):  # rasm topilmadi — oddiy ro'yxat
+            lay = "bullets"
         s = self.slide("c")
         self.title(s, d.get("title", ""))
         top = Inches(1.95)
@@ -910,6 +983,108 @@ class Deck:
             s.notes_slide.notes_text_frame.text = d["notes"]
         self.footer(s)
 
+    # --- 📸 foto-split (chapda panel + strelka, o'ngda katta foto) va 🫀 callout (markazda obyekt, atrofida belgilar)
+    def _crop(self, img, w, h):
+        im = Image.open(io.BytesIO(img["bytes"])).convert("RGB")
+        tw, th = w / h, im.width / im.height
+        if th > tw:
+            nw = int(im.height * tw); left = (im.width - nw) // 2; im = im.crop((left, 0, left + nw, im.height))
+        else:
+            nh = int(im.width / tw); top = (im.height - nh) // 3; im = im.crop((0, top, im.width, top + nh))
+        out = io.BytesIO(); im.save(out, "JPEG", quality=88); out.seek(0)
+        return out
+
+    def photo_slide(self, d, pts, img, cover=False):
+        s = self.slide("c")
+        X, Y, W, H = Inches(0.55), Inches(0.5), Inches(12.23), Inches(6.5)
+        pw = Inches(6.0)  # foto kengligi
+        px = X + W - pw
+        sh = self.box(s, X, Y, W, H, fill=self.bg if not self.light else "1F2937", alpha=100, radius=0.05)
+        pic = s.shapes.add_picture(self._crop(img, pw, H), px, Y, pw, H)
+        panel = "0F1B2D" if self.light else self.card
+        # chap panel + o'ngga qaragan strelka (fotoga kirib turadi)
+        self.box(s, X, Y, px - X + Inches(0.2), H, fill=panel, alpha=100, radius=0.05)
+        arr = s.shapes.add_shape(MSO_SHAPE.PENTAGON, px - Inches(0.6), Y, Inches(1.6), H)
+        arr.fill.solid(); arr.fill.fore_color.rgb = _rgb(panel); arr.line.fill.background(); arr.shadow.inherit = False
+        try:
+            arr.adjustments[0] = 0.45
+        except Exception:
+            pass
+        self.neon(s, X + Inches(0.55), Y + Inches(0.75), Inches(0.9))
+        t = (d.get("title") or "").upper()
+        tw = px - X - Inches(0.9)
+        self.text(s, X + Inches(0.55), Y + Inches(0.95), tw, Inches(2.2), t, 34 if len(t) <= 30 else 28 if len(t) <= 48 else 24,
+                  "FFFFFF", True, spacing=1.0)
+        yy = Y + Inches(3.0)
+        if cover:
+            self.text(s, X + Inches(0.55), yy, tw, Inches(1.2), d.get("subtitle", ""), 16, "8FB8FF", False, italic=True)
+            c = d.get("cover") or {}
+            who = " · ".join(x for x in (c.get("author"), c.get("group")) if x)
+            if who:
+                self.text(s, X + Inches(0.55), Y + H - Inches(1.0), tw, Inches(0.5), who, 14, "C9D6EA", True)
+        else:
+            ih = (H - Inches(3.4)) / max(len(pts[:3]), 1)
+            for i, p in enumerate(pts[:3]):
+                y = yy + i * ih
+                self.text(s, X + Inches(0.55), y, tw, Inches(0.42), p.get("h", ""), 17, "8FB8FF" if self.light else self.a1, True)
+                self.text(s, X + Inches(0.55), y + Inches(0.4), tw - Inches(0.1), ih - Inches(0.45), p.get("t", ""),
+                          self.fit(p.get("t", ""), tw, ih - Inches(0.45), 14, 10, 1.15), "D7DEEA", spacing=1.15)
+        self.text(s, px + pw - Inches(2.6), Y + H - Inches(0.35), Inches(2.5), Inches(0.3), "Foto: Wikimedia Commons", 8,
+                  "FFFFFF", align=PP_ALIGN.RIGHT)
+        if d.get("notes"):
+            s.notes_slide.notes_text_frame.text = d["notes"]
+        if not cover:
+            self.footer(s)
+        return s
+
+    def callout_slide(self, d, pts, img):
+        s = self.slide("c")
+        X, Y, W, H = Inches(0.55), Inches(0.5), Inches(12.23), Inches(6.5)
+        base = self.a1
+        self.box(s, X, Y, W, H, fill=base, alpha=100, radius=0.05)
+        on = _on(base)
+        self.text(s, X + Inches(0.45), Y + Inches(0.3), Inches(8), Inches(0.7), d.get("title", ""), 28, on, True)
+        # markazdagi obyekt
+        im = Image.open(io.BytesIO(img["bytes"]))
+        box_w, box_h = Inches(4.6), Inches(4.9)
+        r = min(box_w / im.width, box_h / im.height)
+        iw, ih = int(im.width * r), int(im.height * r)
+        cx, cy = X + W // 2, Y + Inches(0.75) + box_h // 2 + Inches(0.1)
+        ix, iy = cx - iw // 2, cy - ih // 2
+        if img.get("png"):
+            s.shapes.add_picture(io.BytesIO(img["bytes"]), ix, iy, iw, ih)
+        else:
+            self.box(s, ix - Inches(0.08), iy - Inches(0.08), iw + Inches(0.16), ih + Inches(0.16), fill="FFFFFF", alpha=100, radius=0.06)
+            s.shapes.add_picture(io.BytesIO(img["bytes"]), ix, iy, iw, ih)
+        # 4 ta belgi: chap 2, o'ng 2
+        spots = [(-1, 0.30), (1, 0.22), (1, 0.62), (-1, 0.70)]
+        for i, p in enumerate(pts[:4]):
+            side, fy = spots[i]
+            py = Y + int(H * fy)
+            lw = Inches(2.9)
+            lx = X + Inches(0.35) if side < 0 else X + W - Inches(0.35) - lw
+            label = (p.get("h") or "").upper()
+            pill_w = min(lw, Inches(0.42 + 0.115 * len(label)))
+            pxl = lx if side < 0 else lx + lw - pill_w
+            self.box(s, pxl, py, pill_w, Inches(0.36), fill="FFFFFF", alpha=100, radius=0.5)
+            self.text(s, pxl, py + Inches(0.02), pill_w, Inches(0.32), label, 11, "1A1325", True, align=PP_ALIGN.CENTER)
+            self.text(s, lx, py + Inches(0.42), lw, Inches(0.9), p.get("t", ""), self.fit(p.get("t", ""), lw, Inches(0.9), 12, 9, 1.1),
+                      on, align=PP_ALIGN.LEFT if side < 0 else PP_ALIGN.RIGHT, spacing=1.1)
+            # ko'rsatkich chiziq: belgidan obyektga
+            sx = pxl + pill_w if side < 0 else pxl
+            tx_ = cx - int(iw * 0.18) if side < 0 else cx + int(iw * 0.18)
+            ty = py + Inches(0.18)
+            ln = s.shapes.add_connector(1, sx, ty, tx_, ty + int((cy - ty) * 0.25))
+            ln.line.color.rgb = _rgb("FFFFFF"); ln.line.width = Pt(1.5)
+            dot = s.shapes.add_shape(MSO_SHAPE.OVAL, tx_ - Inches(0.06), ty + int((cy - ty) * 0.25) - Inches(0.06), Inches(0.12), Inches(0.12))
+            dot.fill.solid(); dot.fill.fore_color.rgb = _rgb("FFFFFF"); dot.line.fill.background()
+        self.text(s, X + W - Inches(2.6), Y + H - Inches(0.35), Inches(2.4), Inches(0.3), "Rasm: Wikimedia Commons", 8, on,
+                  align=PP_ALIGN.RIGHT)
+        if d.get("notes"):
+            s.notes_slide.notes_text_frame.text = d["notes"]
+        self.footer(s)
+        return s
+
     def conclusion_slide(self, points):
         s = self.slide("c")
         self.title(s, {"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang])
@@ -934,7 +1109,10 @@ class Deck:
 
     def build(self, d, images) -> bytes:
         plan = [str(x) for x in d.get("plan", [])][:6]
-        self.cover_slide(d, plan[:5])
+        if d.get("_cover_img") and self.tier in ("pro", "premium"):
+            self.photo_slide(d, [], d["_cover_img"], cover=True)  # 📸 fotoli titul
+        else:
+            self.cover_slide(d, plan[:5])
         if plan:
             self.plan_slide(plan)
         for sl in d.get("slides", []):
@@ -1274,6 +1452,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
             out["json"] = d
         await step("build")
         tn, subj, tier = deck_design(o)
+        try:
+            await attach_web_images(d, tier)
+        except Exception as e:
+            logging.warning("web rasmlar: %s", e)
         if tier == "oddiy":
             col = plain_color(o)
             deck = PD.RibbonDeck(lang, col)
