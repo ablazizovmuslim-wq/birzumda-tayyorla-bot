@@ -612,10 +612,8 @@ def _strip_emoji(text: str) -> str:
 
 
 def kbtn(text, style=None, icon=None, **kw):
-    """Rangli pastki tugma. style: primary (ko'k), success (yashil), danger (qizil)."""
-    extra = {}
-    if style:
-        extra["style"] = style
+    """Rangli pastki tugma. style: primary (ko'k), success (yashil), danger (qizil). Rangsiz qolmaydi — standart ko'k."""
+    extra = {"style": style or "primary"}
     if icon and EMOJI_IDS.get(icon):
         extra["icon_custom_emoji_id"] = EMOJI_IDS[icon]
         text = _strip_emoji(text)
@@ -632,8 +630,8 @@ def main_kb(lang: str = DEFAULT_LANG):
         [kbtn(b(lang, "prices"), "primary", "prices"), kbtn(b(lang, "samples"), "primary", "samples")],
         [kbtn(b(lang, "sub"), "success", "fire"), kbtn(b(lang, "bonus"), "danger", "heart")],
         [kbtn(b(lang, "shop"), "primary", "fire"), kbtn(b(lang, "info"), "primary", "book")],
-        [kbtn(b(lang, "orders"), None, "orders"), kbtn(b(lang, "contact"), None, "contact"),
-         kbtn(b(lang, "lang"), None, "globe")],
+        [kbtn(b(lang, "orders"), "success", "orders"), kbtn(b(lang, "contact"), "primary", "contact"),
+         kbtn(b(lang, "lang"), "primary", "globe")],
     ]
     return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=rows)
 
@@ -651,7 +649,7 @@ def mkb(uid: int):
     if uid in ADMIN_IDS:
         if lang not in _ADMIN_KBS:
             base = MAIN_KBS[lang]
-            _ADMIN_KBS[lang] = ReplyKeyboardMarkup(resize_keyboard=True, keyboard=list(base.keyboard) + [[kbtn(ADMIN_BTN, None, "tools")]])
+            _ADMIN_KBS[lang] = ReplyKeyboardMarkup(resize_keyboard=True, keyboard=list(base.keyboard) + [[kbtn(ADMIN_BTN, "danger", "tools")]])
         return _ADMIN_KBS[lang]
     return MAIN_KBS[lang]
 
@@ -670,9 +668,8 @@ LANG_STYLE = {"uz": "success", "ru": "primary", "en": "danger"}
 
 
 def ibtn(text, data, style=None, icon=None):
-    extra = {}
-    if style:
-        extra["style"] = style
+    extra = {"style": style or "primary"}  # hamma tugma rangli
+
     if icon and EMOJI_IDS.get(icon):
         extra["icon_custom_emoji_id"] = EMOJI_IDS[icon]
         text = _strip_emoji(text)
@@ -796,7 +793,7 @@ def contact_rows(uid, username=None):
     """Mijoz bilan bog'lanish tugmalari: bot orqali yozish + Telegramda ochish (username bo'lsa)."""
     row = [ibtn("✉️ Bot orqali yozish", f"au:msg:{uid}", "success")]
     if username:
-        row.append(InlineKeyboardButton(text=f"💬 @{username}", url=f"https://t.me/{username}"))
+        row.append(InlineKeyboardButton(text=f"💬 @{username}", url=f"https://t.me/{username}", style="primary"))
     return [row, [ibtn("👤 Mijoz kartasi", f"au:card:{uid}", None)]]
 
 
@@ -947,7 +944,7 @@ async def quick_login_answer(c: CallbackQuery):
         await c.message.edit_text(q["old"])
         return
     await c.answer("✅")
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=q["back"], url=SITE_URL + "/cabinet.html")]])
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=q["back"], url=SITE_URL + "/cabinet.html", style="primary")]])
     await c.message.edit_text(q["ok"], reply_markup=kb)
     await c.message.answer("👇", reply_markup=MAIN_KBS[L(c.from_user.id)])
 
@@ -2571,9 +2568,9 @@ def review_card(i: int, lang: str):
     price = f" · {money(o['price'], lang)}" if o and o["price"] else ""
     txt = ((RVL_TX["head"].get(lang) or RVL_TX["head"]["uz"]).format(i=i + 1, n=n)
            + f"\n\n{'⭐' * r['stars']}\n«{html.escape(r['text'])}»\n\n— <b>{html.escape(name)}</b>\n📦 {svc}{price}")
-    nav = [InlineKeyboardButton(text="◀️", callback_data=f"rvl:{i - 1}"),
-           InlineKeyboardButton(text=f"{i + 1}/{n}", callback_data="rvl:noop"),
-           InlineKeyboardButton(text="▶️", callback_data=f"rvl:{i + 1}")]
+    nav = [InlineKeyboardButton(text="◀️", callback_data=f"rvl:{i - 1}", style="primary"),
+           InlineKeyboardButton(text=f"{i + 1}/{n}", callback_data="rvl:noop", style="success"),
+           InlineKeyboardButton(text="▶️", callback_data=f"rvl:{i + 1}", style="primary")]
     return txt, InlineKeyboardMarkup(inline_keyboard=[nav] if n > 1 else [])
 
 
@@ -5287,16 +5284,17 @@ def panel_text() -> str:
 
 
 def panel_kb():
+    # 🟢 asosiylar — yashil · 🔵 qolganlari — ko'k · 🔴 xavfli — qizil
     return ikb([
-        [("📊 Statistika", "ap:stats", "primary", "stats"), ("💰 Daromad", "ap:income", "primary", "money")],
-        [("📦 Buyurtmalar", "ap:orders", None, "box"), ("⏰ Muddatlar", "ap:due", None, "clock")],
+        [("📊 Statistika", "ap:stats", "success", "stats"), ("💰 Daromad", "ap:income", "success", "money")],
+        [("📦 Buyurtmalar", "ap:orders", "success", "box"), ("⏰ Muddatlar", "ap:due", "success", "clock")],
         [("📢 Xabar yuborish", "ap:bc", "success", "send"), ("👤 Mijozni topish", "ap:find", "success", "user")],
-        [("🤖 Avto / API", "ap:auto", None, "bot"), ("💎 Obunalar", "ap:subs", None, "sub")],
-        [("⭐ Sharhlar", "ap:reviews", None, "rating"), ("🎟 Promokodlar", "ap:promos", None, "promo")],
-        [("🛍 Do'kon", "ap:shop", None, "shop"), ("🎬 Reklama", "ap:ad", None, "ad")],
-        [("🚫 Bloklaganlar", "ap:blok", "danger", "block"), ("📋 Barcha buyruqlar", "ap:help", None, "list")],
-        [("😀 Premium emoji", "ap:emoji", None, "star")],
-        [("🔄 Yangilash", "ap:home", None, "refresh")],
+        [("🤖 Avto / API", "ap:auto", "primary", "bot"), ("💎 Obunalar", "ap:subs", "primary", "sub")],
+        [("⭐ Sharhlar", "ap:reviews", "primary", "rating"), ("🎟 Promokodlar", "ap:promos", "primary", "promo")],
+        [("🛍 Do'kon", "ap:shop", "primary", "shop"), ("🎬 Reklama", "ap:ad", "primary", "ad")],
+        [("🚫 Bloklaganlar", "ap:blok", "danger", "block"), ("📋 Barcha buyruqlar", "ap:help", "primary", "list")],
+        [("😀 Premium emoji", "ap:emoji", "primary", "star")],
+        [("🔄 Yangilash", "ap:home", "danger", "refresh")],
     ])
 
 
