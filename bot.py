@@ -4613,7 +4613,117 @@ CX = {
 
 
 def fix_kb(oid: int, lang: str):
-    return ikb([[(CX["fix_btn"][lang], f"fix:{oid}", "primary")]])
+    return ikb([[(XT_TX["def_btn"][lang], f"xt:def:{oid}", "success"), (XT_TX["test_btn"][lang], f"xt:test:{oid}", "success")],
+                [(CX["fix_btn"][lang], f"fix:{oid}", "primary")]])
+
+
+# ------------------------------------------------------------------ 🎤 himoya yordamchisi · 🧪 test va flesh-kartalar (bepul, Haiku)
+XT_TX = {
+    "def_btn": {"uz": "🎤 Himoyaga tayyorlanish", "ru": "🎤 Подготовка к защите", "en": "🎤 Defense prep"},
+    "test_btn": {"uz": "🧪 Test va kartalar", "ru": "🧪 Тест и карточки", "en": "🧪 Quiz & flashcards"},
+    "wait": {"uz": "⏳ Tayyorlanmoqda… 20–40 soniya", "ru": "⏳ Готовлю… 20–40 секунд", "en": "⏳ Preparing… 20–40 seconds"},
+    "def_cap": {"uz": "🎤 <b>Himoyaga tayyorlanish</b> — #{oid}\n\nHar bir qism uchun nima deyish kerak + o'qituvchi beradigan 10 ta savol va javoblari. Omad! 🍀",
+                "ru": "🎤 <b>Подготовка к защите</b> — #{oid}\n\nЧто говорить по каждой части + 10 вопросов преподавателя с ответами. Удачи! 🍀",
+                "en": "🎤 <b>Defense prep</b> — #{oid}\n\nWhat to say for each part + 10 likely teacher questions with answers. Good luck! 🍀"},
+    "test_cap": {"uz": "🧪 <b>Test va flesh-kartalar</b> — #{oid}\n\n15 ta test (javoblar oxirida) va 15 ta karta — imtihonga tayyorlaning 💪",
+                 "ru": "🧪 <b>Тест и флеш-карточки</b> — #{oid}\n\n15 вопросов (ответы в конце) и 15 карточек — готовьтесь к экзамену 💪",
+                 "en": "🧪 <b>Quiz & flashcards</b> — #{oid}\n\n15 questions (answers at the end) and 15 cards — get exam-ready 💪"},
+    "fail": {"uz": "😔 Hozir tayyorlab bo'lmadi, birozdan keyin qayta bosing.", "ru": "😔 Сейчас не получилось, попробуйте чуть позже.",
+             "en": "😔 Couldn't prepare it now, please try again later."},
+}
+LANG_NAME = {"uz": "o'zbek (lotin)", "ru": "русский", "en": "English"}
+XT_SCHEMA = {
+    "def": {"type": "object", "additionalProperties": False, "required": ["speech", "questions"], "properties": {
+        "speech": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["part", "text"],
+                                              "properties": {"part": {"type": "string"}, "text": {"type": "string"}}}},
+        "questions": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["q", "a"],
+                                                 "properties": {"q": {"type": "string"}, "a": {"type": "string"}}}}}},
+    "test": {"type": "object", "additionalProperties": False, "required": ["quiz", "cards"], "properties": {
+        "quiz": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["q", "options", "answer"],
+                                            "properties": {"q": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}},
+                                                           "answer": {"type": "integer"}}}},
+        "cards": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["front", "back"],
+                                             "properties": {"front": {"type": "string"}, "back": {"type": "string"}}}}}},
+}
+
+
+def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
+    from docx import Document
+    from docx.shared import Pt, RGBColor
+    doc = Document()
+    st = doc.styles["Normal"]; st.font.name = "Times New Roman"; st.font.size = Pt(13)
+    H = {"def": {"uz": "Himoyaga tayyorlanish", "ru": "Подготовка к защите", "en": "Defense preparation"},
+         "test": {"uz": "Test va flesh-kartalar", "ru": "Тест и флеш-карточки", "en": "Quiz and flashcards"}}
+    doc.add_heading(f"{H[kind][lang]}: {o['topic']}", 1)
+    if kind == "def":
+        doc.add_heading({"uz": "Nutq matni", "ru": "Текст выступления", "en": "Speech"}[lang], 2)
+        for s_ in d.get("speech", []):
+            p = doc.add_paragraph(); r = p.add_run(s_.get("part", "")); r.bold = True; r.font.color.rgb = RGBColor(0x6A, 0x1B, 0x9A)
+            doc.add_paragraph(s_.get("text", ""))
+        doc.add_heading({"uz": "Ehtimoliy savollar va javoblar", "ru": "Возможные вопросы и ответы", "en": "Likely questions and answers"}[lang], 2)
+        for i, q in enumerate(d.get("questions", []), 1):
+            p = doc.add_paragraph(); r = p.add_run(f"{i}. {q.get('q', '')}"); r.bold = True
+            doc.add_paragraph("→ " + q.get("a", ""))
+    else:
+        doc.add_heading({"uz": "Test", "ru": "Тест", "en": "Quiz"}[lang], 2)
+        keys = []
+        for i, q in enumerate(d.get("quiz", []), 1):
+            p = doc.add_paragraph(); r = p.add_run(f"{i}. {q.get('q', '')}"); r.bold = True
+            for j, opt in enumerate(q.get("options", [])[:4]):
+                doc.add_paragraph(f"   {'ABCD'[j]}) {opt}")
+            a = q.get("answer", 0)
+            keys.append(f"{i}-{'ABCD'[a] if isinstance(a, int) and 0 <= a < 4 else '?'}")
+        doc.add_heading({"uz": "Flesh-kartalar", "ru": "Флеш-карточки", "en": "Flashcards"}[lang], 2)
+        t = doc.add_table(rows=0, cols=2); t.style = "Table Grid"
+        for c_ in d.get("cards", []):
+            row = t.add_row().cells
+            row[0].text = c_.get("front", ""); row[1].text = c_.get("back", "")
+            row[0].paragraphs[0].runs[0].bold = True if row[0].paragraphs[0].runs else False
+        doc.add_heading({"uz": "Javoblar", "ru": "Ответы", "en": "Answer key"}[lang], 2)
+        doc.add_paragraph(", ".join(keys))
+    out = io.BytesIO(); doc.save(out)
+    return out.getvalue()
+
+
+@router.callback_query(F.data.startswith("xt:"))
+async def xt_make(c: CallbackQuery, bot: Bot):
+    _, kind, oid = c.data.split(":")
+    oid = int(oid)
+    o = get_order(oid)
+    lang = L(c.from_user.id)
+    if not o or (o["user_id"] != c.from_user.id and not is_admin(c.from_user.id)) or kind not in XT_SCHEMA:
+        await c.answer()
+        return
+    key = f"xt_{kind}_{oid}"
+    fid = get_setting(key)
+    cap = XT_TX[kind + "_cap"][lang].format(oid=oid)
+    if fid:  # bir marta tayyorlangan — qayta yuboramiz (pul sarflanmaydi)
+        await c.answer()
+        await bot.send_document(c.from_user.id, fid, caption=cap)
+        return
+    await c.answer(XT_TX["wait"][lang])
+    await bot.send_chat_action(c.from_user.id, "upload_document")
+    ctx = f"Mavzu: {o['topic']}\nXizmat: {o['service']}\nQo'shimcha: {(o['details'] or '')[:600]}"
+    if kind == "def":
+        task = ("Talaba shu mavzudagi taqdimot/ishini himoya qiladi. 1) speech: 6–8 qism (Kirish, asosiy qismlar, Xulosa) — "
+                "har biri uchun 3–5 gapli, og'zaki aytishga qulay nutq matni. 2) questions: o'qituvchi berishi ehtimoli yuqori 10 ta savol "
+                "va har biriga 2–4 gapli aniq javob.")
+    else:
+        task = ("Shu mavzu bo'yicha: 1) quiz: 15 ta test, har birida 4 ta variant, answer — to'g'ri variant indeksi (0–3), "
+                "to'g'ri javob joyi aralash bo'lsin. 2) cards: 15 ta flesh-karta (front — atama yoki savol, back — qisqa javob).")
+    raw = await agent_ask(f"Siz tajribali o'qituvchisiz. Javob tili: {LANG_NAME.get(lang, 'uz')}. Faktlar aniq bo'lsin, o'ylab topma.",
+                          f"{ctx}\n\n{task}", 6000, XT_SCHEMA[kind])
+    try:
+        d = json.loads(raw)
+        data = await asyncio.to_thread(xt_docx, kind, d, o, lang)
+    except Exception as e:
+        logging.warning("xt %s #%s: %s", kind, oid, e)
+        await bot.send_message(c.from_user.id, XT_TX["fail"][lang])
+        return
+    name = {"def": "himoya", "test": "test"}[kind]
+    msg = await bot.send_document(c.from_user.id, BufferedInputFile(data, f"{name}_{oid}.docx"), caption=cap)
+    if msg and msg.document:
+        set_setting(key, msg.document.file_id)
 
 
 @router.callback_query(F.data.startswith("fix:"))
