@@ -277,14 +277,26 @@ html[data-vibe="girl"] .btn,html[data-vibe="girl"] .card{border-radius:22px}
 html[data-vibe="girl"] body{background-image:radial-gradient(circle at 15% 10%,rgba(255,111,181,.16),transparent 45%),radial-gradient(circle at 85% 80%,rgba(176,107,255,.16),transparent 45%)}
 html[data-vibe="boy"] .btn{letter-spacing:.2px}
 html[data-vibe="boy"] body{background-image:linear-gradient(rgba(95,215,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(95,215,255,.05) 1px,transparent 1px);background-size:28px 28px}
-.vibe-ov{position:fixed;inset:0;z-index:9000;background:rgba(5,3,10,.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:22px;animation:fadeIn .3s}
-.vibe-box{width:100%;max-width:380px;background:var(--card,#1A1226);border:1px solid var(--line,#33264D);border-radius:26px;padding:24px;text-align:center}
-.vibe-box h3{margin:0 0 6px;font-size:22px}.vibe-box p{margin:0 0 18px;opacity:.75}
-.vibe-ch{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.vibe-ch button{border:0;border-radius:20px;padding:20px 8px;font:700 16px inherit;color:#fff;cursor:pointer}
-.vibe-ch .g{background:linear-gradient(135deg,#FF6FB5,#B06BFF)}.vibe-ch .b{background:linear-gradient(135deg,#1F6FFF,#5FD7FF)}
-.vibe-ch b{display:block;font-size:40px;margin-bottom:6px}
-.vibe-skip{background:none;border:0;color:inherit;opacity:.6;font:inherit;cursor:pointer}
+.vibe-ov{position:fixed;inset:0;z-index:9000;background:radial-gradient(120% 80% at 50% 30%,rgba(40,20,70,.85),rgba(5,3,10,.94));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .3s}
+.vibe-box{position:relative;width:100%;max-width:360px;background:linear-gradient(160deg,rgba(38,28,60,.96),rgba(20,15,34,.98));border:1px solid rgba(255,255,255,.1);border-radius:28px;padding:56px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 1px rgba(176,107,255,.12),0 0 60px rgba(176,107,255,.18);animation:vbIn .45s cubic-bezier(.2,1.4,.4,1)}
+.vibe-badge{position:absolute;top:-30px;left:50%;transform:translateX(-50%);width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:linear-gradient(135deg,#FF6FB5,#B06BFF 50%,#3FA9FF);box-shadow:0 8px 26px rgba(176,107,255,.55);animation:vbFloat 2.6s ease-in-out infinite}
+.vibe-box h3{margin:0 0 6px;font-weight:800;font-size:20px;line-height:1.25;letter-spacing:-.2px;color:#fff}
+.vibe-box p{margin:0 0 18px;font-size:14px;color:rgba(255,255,255,.65)}
+.vibe-ch{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+.vibe-ch button{position:relative;overflow:hidden;border:0;border-radius:22px;padding:18px 8px 16px;font-family:inherit;font-weight:700;font-size:16px;color:#fff;cursor:pointer;transition:transform .18s,box-shadow .25s;-webkit-tap-highlight-color:transparent}
+.vibe-ch button::after{content:"";position:absolute;top:0;left:-120%;width:60%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:vbShine 3.2s ease-in-out infinite}
+.vibe-ch .b::after{animation-delay:1.6s}
+.vibe-ch button:active{transform:scale(.95)}
+.vibe-ch button.on{transform:scale(1.06)}
+.vibe-ch .g{background:linear-gradient(145deg,#FF7AB8,#C56BFF);box-shadow:0 10px 26px rgba(255,111,181,.38)}
+.vibe-ch .b{background:linear-gradient(145deg,#2B6BFF,#45C8FF);box-shadow:0 10px 26px rgba(63,169,255,.38)}
+.vibe-ch b{display:block;font-size:42px;line-height:1;margin-bottom:8px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25));animation:vbFloat 3s ease-in-out infinite}
+.vibe-ch .b b{animation-delay:.8s}
+.vibe-skip{margin-top:2px;padding:8px 18px;background:rgba(255,255,255,.06);border:0;border-radius:999px;color:rgba(255,255,255,.6);font-family:inherit;font-size:14px;cursor:pointer}
+@keyframes vbIn{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes vbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.vibe-badge{animation-name:vbBadge}@keyframes vbBadge{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}
+@keyframes vbShine{0%,60%{left:-120%}100%{left:160%}}
 .vchips{display:flex;gap:8px;flex-wrap:wrap}.vchips span{padding:8px 12px;border-radius:14px;border:1px solid var(--line,#33264D);cursor:pointer;font-weight:700;font-size:13px}
 .vchips span.on{background:var(--a,#A06BFF);color:#fff;border-color:transparent}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -706,19 +718,19 @@ fetch('catalog.json?v=' + Date.now()).then(r => r.json()).then(c => { CAT = c; r
 <script>
 /* === Sozlamalar, obuna, animatsiyalar === */
 const X = {
-  uz: {vbH:"✨ Uslub", vbS:"Animatsiya va ranglar", vbG:"👧 Qizlar", vbB:"👦 Yigitlar", vbN:"⚪ Oddiy", vbQ:"Ilovani sizga moslaymiz ✨", vbQs:"Kim uchun bezaymiz?", vbSkip:"Keyinroq", sdH:"🔊 Ovoz", sdS:"Menyu bosilganda yoqimli ovoz", tpH:"🎨 Dizayn shablonlari — 150 ta", tpS:"Start 50 · Pro 50 · Premium 50 — ko'rib chiqing", navSub:"Obuna", navSet:"Sozlama", subH:"💎 Obuna", subP:"Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.",
+  uz: {vbH:"✨ Uslub", vbS:"Animatsiya va ranglar", vbG:"👧 Qizlar", vbB:"👦 Yigitlar", vbN:"⚪ Oddiy", vbQ:"Ilovani sizga moslaymiz", vbQs:"Kim uchun bezaymiz?", vbSkip:"Keyinroq", sdH:"🔊 Ovoz", sdS:"Menyu bosilganda yoqimli ovoz", tpH:"🎨 Dizayn shablonlari — 150 ta", tpS:"Start 50 · Pro 50 · Premium 50 — ko'rib chiqing", navSub:"Obuna", navSet:"Sozlama", subH:"💎 Obuna", subP:"Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.",
        subNote:"To'lov — karta orqali, chek yuborasiz. Obuna chek tasdiqlangach faollashadi.", setH:"⚙️ Sozlamalar", thH:"🎨 Rang mavzusi", langH:"🌐 Til", langS:"Ilova tili",
        anH:"✨ Animatsiyalar", anS:"Sekin telefonda o'chirib qo'ying", hpH:"📳 Titrash", hpS:"Bosganda yengil titrash", fnH:"🔠 Katta shrift", fnS:"Matnni kattaroq qilish",
        prH:"👤 Profil", prOrders:"📦 Buyurtmalarim", prBonus:"🎁 Bonus va referal", prSub:"💎 Obunam", prHelp:"💬 Yordam",
        plans:{day:["Kunlik","1 kun"],week:["Haftalik","7 kun"],month:["Oylik","30 kun"],year:["Yillik","365 kun"]}, works:"ta ish to'lovsiz", disc:"Boshqa ishlarga −30%",
        fast:"Bir necha daqiqada tayyor", best:"Eng foydali", buy:"Tanlash", themes:{purple:"Binafsha",pink:"Pushti",blue:"To'q ko'k",emerald:"Zumrad",gold:"Oltin",red:"Qizil",teal:"Firuza",light:"Oq"}},
-  ru: {vbH:"✨ Стиль", vbS:"Анимация и цвета", vbG:"👧 Девушки", vbB:"👦 Парни", vbN:"⚪ Обычный", vbQ:"Настроим приложение под вас ✨", vbQs:"Для кого оформить?", vbSkip:"Позже", sdH:"🔊 Звук", sdS:"Приятный звук при нажатии", tpH:"🎨 Шаблоны дизайна — 150", tpS:"Start 50 · Pro 50 · Premium 50 — посмотреть", navSub:"Подписка", navSet:"Настройки", subH:"💎 Подписка", subP:"Во время подписки автоматические работы — без оплаты, за минуты. На Premium и другие — −30%.",
+  ru: {vbH:"✨ Стиль", vbS:"Анимация и цвета", vbG:"👧 Девушки", vbB:"👦 Парни", vbN:"⚪ Обычный", vbQ:"Настроим приложение под вас", vbQs:"Для кого оформить?", vbSkip:"Позже", sdH:"🔊 Звук", sdS:"Приятный звук при нажатии", tpH:"🎨 Шаблоны дизайна — 150", tpS:"Start 50 · Pro 50 · Premium 50 — посмотреть", navSub:"Подписка", navSet:"Настройки", subH:"💎 Подписка", subP:"Во время подписки автоматические работы — без оплаты, за минуты. На Premium и другие — −30%.",
        subNote:"Оплата картой, отправляете чек. Подписка активируется после проверки.", setH:"⚙️ Настройки", thH:"🎨 Цветовая тема", langH:"🌐 Язык", langS:"Язык приложения",
        anH:"✨ Анимации", anS:"Отключите на медленном телефоне", hpH:"📳 Вибрация", hpS:"Лёгкая вибрация при нажатии", fnH:"🔠 Крупный шрифт", fnS:"Увеличить текст",
        prH:"👤 Профиль", prOrders:"📦 Мои заказы", prBonus:"🎁 Бонусы", prSub:"💎 Моя подписка", prHelp:"💬 Помощь",
        plans:{day:["На день","1 день"],week:["На неделю","7 дней"],month:["На месяц","30 дней"],year:["На год","365 дней"]}, works:"работ без оплаты", disc:"На другие работы −30%",
        fast:"Готово за минуты", best:"Выгоднее всего", buy:"Выбрать", themes:{purple:"Фиолет",pink:"Розовая",blue:"Синий",emerald:"Изумруд",gold:"Золото",red:"Красный",teal:"Бирюза",light:"Светлая"}},
-  en: {vbH:"✨ Style", vbS:"Animation & colours", vbG:"👧 Girls", vbB:"👦 Boys", vbN:"⚪ Default", vbQ:"Let's style the app for you ✨", vbQs:"Who is it for?", vbSkip:"Later", sdH:"🔊 Sound", sdS:"Pleasant sound on tap", tpH:"🎨 Design templates — 150", tpS:"Start 50 · Pro 50 · Premium 50 — browse", navSub:"Plans", navSet:"Settings", subH:"💎 Subscription", subP:"While subscribed, automatic works are free and ready in minutes. Premium and others −30%.",
+  en: {vbH:"✨ Style", vbS:"Animation & colours", vbG:"👧 Girls", vbB:"👦 Boys", vbN:"⚪ Default", vbQ:"Let's style the app for you", vbQs:"Who is it for?", vbSkip:"Later", sdH:"🔊 Sound", sdS:"Pleasant sound on tap", tpH:"🎨 Design templates — 150", tpS:"Start 50 · Pro 50 · Premium 50 — browse", navSub:"Plans", navSet:"Settings", subH:"💎 Subscription", subP:"While subscribed, automatic works are free and ready in minutes. Premium and others −30%.",
        subNote:"Pay by card and send the receipt. The plan activates after it's checked.", setH:"⚙️ Settings", thH:"🎨 Color theme", langH:"🌐 Language", langS:"App language",
        anH:"✨ Animations", anS:"Turn off on a slow phone", hpH:"📳 Haptics", hpS:"Light vibration on tap", fnH:"🔠 Large text", fnS:"Make text bigger",
        prH:"👤 Profile", prOrders:"📦 My orders", prBonus:"🎁 Bonus", prSub:"💎 My plan", prHelp:"💬 Help",
@@ -817,10 +829,10 @@ document.addEventListener("pointerdown", ev => {
 }, { passive: true });
 function vibeOnboard() {
   const ov = document.createElement("div"); ov.className = "vibe-ov";
-  ov.innerHTML = `<div class="vibe-box"><h3>${x("vbQ")}</h3><p>${x("vbQs")}</p><div class="vibe-ch">
+  ov.innerHTML = `<div class="vibe-box"><div class="vibe-badge">✨</div><h3>${x("vbQ")}</h3><p>${x("vbQs")}</p><div class="vibe-ch">
     <button class="g" data-v="girl"><b>👧</b>${x("vbG").replace(/^\S+\s/, "")}</button><button class="b" data-v="boy"><b>👦</b>${x("vbB").replace(/^\S+\s/, "")}</button></div>
     <button class="vibe-skip" data-v="">${x("vbSkip")}</button></div>`;
-  ov.querySelectorAll("[data-v]").forEach(b => b.onclick = e => { setVibe(b.dataset.v); if (!b.dataset.v) ls("vibe", "none"); setTimeout(() => ov.remove(), 250); });
+  ov.querySelectorAll("[data-v]").forEach(b => b.onclick = e => { b.classList.add("on"); setVibe(b.dataset.v); if (!b.dataset.v) ls("vibe", "none"); ov.style.transition = "opacity .3s"; setTimeout(() => ov.style.opacity = 0, 320); setTimeout(() => ov.remove(), 650); });
   document.body.appendChild(ov);
 }
 (function initVibe() {
