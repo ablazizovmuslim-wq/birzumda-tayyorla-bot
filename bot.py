@@ -7304,6 +7304,7 @@ class RetryMiddleware:
 # ================================================================== 🇰🇬 qirg'iz tili: matnlar avtomatik tarjima (bir marta, keshlanadi)
 KY_KEY = "ky_map_v1"
 _KY_MAP: dict = {}
+_KY_AUTO: set = set()
 
 
 def _ky_walk(obj, fn, depth=0):
@@ -7345,9 +7346,9 @@ def _ky_val(ru):
 def ky_fill(force: bool = False):
     """Har bir lug'atga "ky" qo'shadi: tarjima bo'lsa — tarjima, bo'lmasa — ruscha (vaqtincha)."""
     def f(d):
-        if "ky" not in d or (force and d.get("_kyauto")):
+        if "ky" not in d or (force and id(d) in _KY_AUTO):
             d["ky"] = _ky_val(d["ru"])
-            d["_kyauto"] = True
+            _KY_AUTO.add(id(d))  # belgi lug'at ichiga yozilmaydi (aks holda .items() buziladi)
     for r in _ky_roots():
         _ky_walk(r, f)
     COMMANDS["ky"] = [(c, _KY_MAP.get(dd, dd)) for c, dd in COMMANDS.get("ru", [])]
@@ -7413,7 +7414,9 @@ async def set_commands(bot: Bot):
     from aiogram.types import BotCommand
     try:
         for lang, cmds in COMMANDS.items():
-            items = [BotCommand(command=c, description=d) for c, d in cmds]
+            if lang not in LANGS:
+                continue
+            items = [BotCommand(command=c, description=d[:256]) for c, d in cmds]
             await bot.set_my_commands(items, language_code=lang)
             if lang == DEFAULT_LANG:
                 await bot.set_my_commands(items)  # boshqa tildagi foydalanuvchilar uchun
@@ -7436,7 +7439,9 @@ async def set_commands(bot: Bot):
             logging.warning("admin menu %s: %s", aid, e)
     # bot profilidagi tavsif — hamma ko'radi («Bu bot nima qila oladi?» va bio)
     for lang in DESCRIPTION:
-        ch = CHANNEL_LINE[lang].format(ch=channel_name()) if channel_url() else ""
+        if lang not in LANGS:
+            continue
+        ch = (CHANNEL_LINE.get(lang) or CHANNEL_LINE["ru"]).format(ch=channel_name()) if channel_url() else ""
         desc = DESCRIPTION[lang].format(channel_line=ch, contact=CONTACT, yukla=OTHER_BOTS)[:512]
         short = SHORT_DESC[lang].format(contact=CONTACT)[:120]
         try:
