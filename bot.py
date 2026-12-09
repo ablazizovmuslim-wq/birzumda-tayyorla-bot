@@ -7094,8 +7094,20 @@ def make_web_app(bot: Bot | None = None):
     app.router.add_get("/builder", builder_page)
     app.router.add_get("/builder.html", builder_page)
     if bot is not None:
-        app.router.add_post("/api/builder", lambda r: builder_api(r, bot))
-        app.router.add_post("/api/builder/ai", builder_ai)
+        def _cors(h):
+            async def w(r):
+                if r.method == "OPTIONS":
+                    resp = web.Response(status=204)
+                else:
+                    resp = await h(r)
+                resp.headers["Access-Control-Allow-Origin"] = "*"  # auth — initData (body'da), cookie yo'q
+                resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+                resp.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+                return resp
+            return w
+        for path, h in (("/api/builder", lambda r: builder_api(r, bot)), ("/api/builder/ai", builder_ai)):
+            app.router.add_post(path, _cors(h))
+            app.router.add_route("OPTIONS", path, _cors(h))
     # mybirzumda.uz sayti uchun API (/api/site/...)
     try:
         import site_api
@@ -7259,7 +7271,7 @@ async def builder_cmd(m: Message):
         await m.answer("Mini ilova manzili sozlanmagan.")
         return
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-        text=BUILDER_TX["btn"][lang], web_app=WebAppInfo(url=f"{WEBAPP_URL}/builder?lang={lang}"), style="success")]])
+        text=BUILDER_TX["btn"][lang], web_app=WebAppInfo(url=f"{WEBAPP_URL}/builder.html?lang={lang}"), style="success")]])
     await m.answer(BUILDER_TX["intro"][lang], reply_markup=kb)
 
 

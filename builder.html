@@ -74,6 +74,8 @@ textarea{min-height:90px;resize:vertical}
 <div id="foot"><button class="btn" id="bDel">🗑</button><button class="btn pri" id="bDone"></button></div>
 <div id="toast"></div>
 <script>
+// API har doim bot serverida (Mini App GitHub Pages yoki boshqa domendan ochilsa ham)
+const API = /railway\.app$/.test(location.hostname) ? "" : "https://bot-production-24253578.up.railway.app";
 const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
 const Q = new URLSearchParams(location.search);
 let lang = Q.get("lang") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code === "ru" ? "ru" : "uz");
@@ -313,7 +315,7 @@ async function aiFill() {
   const s = cur(); if (!s.title.trim()) return toast(t("aiNeed"));
   if (!tg || !tg.initData) return toast(t("openTg"));
   toast(t("aiw"), 20000);
-  try { const r = await fetch("/api/builder/ai", {method:"POST", headers:{"Content-Type":"application/json"},
+  try { const r = await fetch(API + "/api/builder/ai", {method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({initData: tg.initData, title: s.title, deck: S.slides[0].title, lang})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
     s.body = d.text; build(); render(); toast("✨");
@@ -333,7 +335,7 @@ document.getElementById("bDone").onclick = async () => {
       texts: boxes(s).filter(b => b.text && b.text.trim()).map(b => ({k:b.k, x:b.r[0], y:b.r[1], w:b.r[2], h:b.r[3], text:b.text, pt:b.pt,
         color:b.color, bold:b.bold, align:b.align, bul:b.bul}))});
   }
-  try { const r = await fetch("/api/builder", {method:"POST", headers:{"Content-Type":"application/json"},
+  try { const r = await fetch(API + "/api/builder", {method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({initData: tg.initData, lang, name: S.slides[0].title || "Taqdimot", slides})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
     toast(t("sent"), 4000); try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
