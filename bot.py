@@ -7176,7 +7176,7 @@ def builder_pptx(slides: list) -> bytes:
             if len(raw) < 3_000_000:
                 s.shapes.add_picture(io.BytesIO(raw), 0, 0, W, H).name = "Fon"
         font = str(sl.get("font") or "Arial")[:40]
-        for tx in (sl.get("texts") or [])[:6]:
+        for tx in (sl.get("texts") or [])[:8]:
             try:
                 x, y, w, h = (float(tx[k]) for k in ("x", "y", "w", "h"))
                 box = s.shapes.add_textbox(int(W * x), int(H * y), int(W * w), int(H * h))
@@ -7184,7 +7184,8 @@ def builder_pptx(slides: list) -> bytes:
                 tf.word_wrap = True
                 tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
                 k = tx.get("k")
-                tf.vertical_anchor = _AN.BOTTOM if k == "t" and (sl.get("mid") or sl.get("full")) else _AN.TOP
+                v = tx.get("v") or ("b" if k == "t" and (sl.get("mid") or sl.get("full")) else "t")
+                tf.vertical_anchor = {"b": _AN.BOTTOM, "m": _AN.MIDDLE}.get(v, _AN.TOP)
                 lines = str(tx.get("text") or "")[:4000].split("\n")
                 if tx.get("bul"):
                     lines = ["• " + ln.strip() for ln in lines if ln.strip()]
