@@ -52,6 +52,8 @@ ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_ID", "0").replace(" ", "").split("
 CARD_NUMBER = os.getenv("CARD_NUMBER", "0000 0000 0000 0000")
 CARD_OWNER = os.getenv("CARD_OWNER", "Ism Familiya")
 CONTACT = os.getenv("SUPPORT_CONTACT", "@Birzumda_Support_bot")  # 🆘 umumiy yordam boti
+if "prince" in CONTACT.lower():  # eski username (Railway o'zgaruvchisida qolib ketgan bo'lsa) — yangisiga
+    CONTACT = "@Birzumda_Support_bot"
 SUPPORT_URL = "https://t.me/Birzumda_Support_bot?start=tayyorla"
 SUPPORT_BTN = {"uz": "🆘 Yordam xizmatiga yozish", "ru": "🆘 Написать в поддержку", "en": "🆘 Contact support"}
 CHANNEL = os.getenv("CHANNEL", "").strip()  # kanal o'chirilgan; qaytarish uchun Railway'da CHANNEL=@nom qo'ying
