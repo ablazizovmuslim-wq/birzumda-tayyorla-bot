@@ -753,8 +753,10 @@ def deadline_kb(lang):
 
 
 def confirm_kb(has_price: bool, promo: str, balance: int, use_bonus: bool, lang: str = DEFAULT_LANG,
-               turtle: str | None = None, qty: int = 1):
+               turtle: str | None = None, qty: int = 1, preview: bool = False):
     rows = [[(b(lang, "confirm"), "confirm", "success", "ok")]]
+    if has_price and preview:
+        rows.append([(PV_TX["btn"].get(lang) or PV_TX["btn"]["uz"], "pv:show", "primary")])
     if has_price:
         rows.append([(b(lang, "group") if qty <= 1 else b(lang, "group_off"), "grp:start" if qty <= 1 else "grp:off",
                       "primary" if qty <= 1 else None, "student")])
@@ -1919,6 +1921,73 @@ ROLE_ASK = {"uz": "❓ <b>«{name}»</b> — bu fayl nima uchun?\n\n"
 ROLE_OK = {"uz": "✅ «{name}» — {role}. Yana fayl yuboring yoki «✅ Tayyor».",
            "ru": "✅ «{name}» — {role}. Отправьте ещё или «✅ Готово».",
            "en": "✅ «{name}» — {role}. Send more or tap «✅ Done»."}
+# ------------------------------------------------------------------ 👀 to'lovdan oldin ko'rish (titul + 2 ta yopiq slayd)
+PV_TX = {"btn": {"uz": "👀 Oldindan ko'rish", "ru": "👀 Предпросмотр", "en": "👀 Preview"},
+         "cap": {"uz": "👀 <b>Oldindan ko'rish</b> — titul sizning mavzu va dizayningizda. Ichki slaydlar to'lovdan keyin ochiladi 🔒",
+                 "ru": "👀 <b>Предпросмотр</b> — титул с вашей темой и дизайном. Внутренние слайды откроются после оплаты 🔒",
+                 "en": "👀 <b>Preview</b> — the cover with your topic and design. Inner slides unlock after payment 🔒"},
+         "lock": {"uz": "To'lovdan keyin ochiladi", "ru": "Откроется после оплаты", "en": "Unlocks after payment"}}
+
+
+def locked_slide(o, k: int, lang: str) -> bytes:
+    """Ichki slayd namunasi: tanlangan dizayn foni + xiralashtirilgan matn + 🔒 qulf."""
+    from PIL import Image as _Im, ImageDraw as _D, ImageFilter as _F
+    art = AG.art_style(o)
+    bg = None
+    if art:
+        bg = AG.AD.compose(art["fam"], "content" if k == 1 else "list", None, k + 3, art).convert("RGB")
+    else:
+        tn, _, _ = AG.deck_design(o)
+        for nm in (f"bg_c{tn}.jpg", "bg_c1.jpg"):
+            pth = Path(__file__).parent / nm
+            if pth.exists():
+                bg = _Im.open(pth).convert("RGB").resize((1920, 1080)); break
+    if bg is None:
+        bg = _Im.new("RGB", (1920, 1080), (40, 30, 60))
+    lay = _Im.new("RGBA", bg.size, (0, 0, 0, 0))
+    d = _D.Draw(lay)
+    for i in range(6):  # matn o'rnida chiziqlar
+        y = 260 + i * 110
+        d.rounded_rectangle((180, y, 180 + (1100 if i % 3 else 700), y + 34), 17, fill=(255, 255, 255, 150))
+    d.rounded_rectangle((180, 120, 1000, 190), 30, fill=(255, 255, 255, 190))
+    lay = lay.filter(_F.GaussianBlur(10))
+    out = _Im.alpha_composite(bg.convert("RGBA"), lay)
+    d = _D.Draw(out)
+    d.rounded_rectangle((660, 420, 1260, 660), 40, fill=(10, 10, 16, 200))
+    f = AG.AD._font
+    d.text((960, 500), "🔒", font=f(70, True), fill=(255, 255, 255), anchor="mm")
+    d.text((960, 600), PV_TX["lock"].get(lang) or PV_TX["lock"]["uz"], font=f(40, True), fill=(255, 255, 255), anchor="mm")
+    buf = io.BytesIO(); out.convert("RGB").resize((1280, 720)).save(buf, "JPEG", quality=82)
+    return buf.getvalue()
+
+
+@router.callback_query(F.data == "pv:show")
+async def preview_show(c: CallbackQuery, state: FSMContext):
+    from aiogram.types import InputMediaPhoto
+    lang = L(c.from_user.id)
+    data = await state.get_data()
+    if not data.get("topic"):
+        await c.answer()
+        return
+    await c.answer("⏳")
+
+    class _R(dict):
+        def keys(self):
+            return super().keys()
+    o = _R(id=0, package=tpl_pkg(c.from_user.id, data.get("pkg") or ""), topic=data.get("topic") or "", details="",
+           service=data.get("svc"), audience=data.get("aud"), turtle="", qty=1, user_id=c.from_user.id,
+           brief=json.dumps(data.get("brief", []) + (data.get("preset_brief") or []), ensure_ascii=False))
+    try:
+        imgs = [await asyncio.to_thread(AG.cover_preview, o, lang)] + \
+               [await asyncio.to_thread(locked_slide, o, k, lang) for k in (1, 2)]
+    except Exception as e:
+        logging.warning("oldindan ko'rish: %s", e)
+        return
+    media = [InputMediaPhoto(media=BufferedInputFile(b_, f"p{i}.jpg"), caption=PV_TX["cap"][lang] if i == 0 else None)
+             for i, b_ in enumerate(imgs)]
+    await c.message.answer_media_group(media)
+
+
 BIG_TX = {"uz": "⚠️ Fayl juda katta ({mb} MB). Telegram botlarga 20 MB gacha fayl beradi.\n"
                 "Kitobning kerakli bobini alohida PDF qilib yoki sahifalarini rasmga olib yuboring.",
           "ru": "⚠️ Файл слишком большой ({mb} МБ). Telegram передаёт ботам файлы до 20 МБ.\n"
@@ -2203,7 +2272,8 @@ async def show_confirm(m: Message, state: FSMContext):
     elif can_turtle and tk != "add":
         txt += "\n\n" + ttr(lang, "hint", sum=money(TURTLE_ADDON, lang))
     kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", False),
-                    lang, ("on" if tk == "add" else "") if can_turtle else None, qty)
+                    lang, ("on" if tk == "add" else "") if can_turtle else None, qty,
+                    preview=qty == 1 and AG.AUTO_SERVICES.get(data["aud"], {}).get(data["svc"]) == "slides" and data.get("pkg") != "oddiy")
     if price and IG_PCT and not sub_use and not free and not ig_ok(uid):
         u = get_user(uid)
         if not u or (u["ig_sub"] or "") != "no":
@@ -3790,6 +3860,55 @@ async def shop_admin_upload(m: Message):
                    f"Namuna rasmi: rasm yuborib, izohiga <code>/preview {cur.lastrowid}</code> yozing.\nRo'yxat: /dokon")
 
 
+@router.message(Command("dokon_ai"))
+async def shop_ai_cmd(m: Message, command: CommandObject, bot: Bot):
+    """🛒 Do'konni kengaytirish: AI ommabop mavzularda tayyor slaydlar yasab, do'konga qo'yadi.
+    /dokon_ai 12000 Mavzu 1; Mavzu 2; ...   (mavzu yozilmasa — AI o'zi 5 ta ommabop mavzu tanlaydi)"""
+    if not is_admin(m.from_user.id):
+        return
+    a = (command.args or "").strip()
+    mm = re.match(r"(\d{3,7})\s*(.*)", a, re.S)
+    if not mm:
+        await m.answer("🛒 <b>Do'konga AI tayyor ishlar</b>\n\n<code>/dokon_ai 12000 Amir Temur davlati; Fotosintez; Suv aylanishi</code>\n"
+                       "yoki faqat narx: <code>/dokon_ai 12000</code> — AI 5 ta ommabop mavzuni o'zi tanlaydi.\n"
+                       "Har biri ~1–3 daqiqa, AI xarajati ~1–2 ming so'm. Ism-familiyasiz (titul bo'sh).")
+        return
+    price, rest = int(mm.group(1)), mm.group(2)
+    topics = [t.strip() for t in re.split(r"[;\n]+", rest) if len(t.strip()) >= 3][:10]
+    if not topics:
+        raw = await agent_ask("Faqat ro'yxat, har qatorda bitta mavzu, raqamsiz.",
+                              "O'zbekistonda maktab o'quvchilari va talabalar eng ko'p taqdimot qiladigan 5 ta mavzu (har xil fanlardan), "
+                              "o'zbek tilida, har biri 3–7 so'z.", 300)
+        topics = [t.strip(" -•0123456789.)") for t in raw.splitlines() if len(t.strip()) >= 3][:5]
+    if not topics:
+        await m.answer("Mavzu topilmadi — mavzularni o'zingiz yozing.")
+        return
+    await m.answer(f"⏳ {len(topics)} ta tayyor ish yasalmoqda… tayyor bo'lganini yuborib boraman.")
+
+    class _R(dict):
+        def keys(self):
+            return super().keys()
+
+    async def _go():
+        for t in topics:
+            o = _R(id=0, user_id=m.from_user.id, audience="s", service="taqdimot", package="pro", topic=t, details="",
+                   brief=json.dumps([["slides", "12"]]), files="[]", turtle="", qty=1, deadline="normal")
+            try:
+                name, data, _ = await asyncio.wait_for(AG.generate(bot, o, "Taqdimot", "uz"), timeout=900)
+                msg = await bot.send_document(m.from_user.id, BufferedInputFile(data, name), caption=f"🛒 {html.escape(t)}")
+                prev = await bot.send_photo(m.from_user.id, BufferedInputFile(await asyncio.to_thread(AG.cover_preview, o, "uz"), "p.jpg"))
+                with db() as con:
+                    cur = con.execute("INSERT INTO shop(title, price, file_id, file_type, preview_id, created_at) VALUES(?,?,?,?,?,?)",
+                                      (f"{t[:100]} — slayd", price, msg.document.file_id, "doc", prev.photo[-1].file_id,
+                                       datetime.now().strftime("%Y-%m-%d %H:%M")))
+                await m.answer(f"✅ Do'konga qo'shildi: #{cur.lastrowid} «{html.escape(t)}» — {money(price)}")
+            except Exception as e:
+                logging.warning("dokon_ai %s: %s", t, e)
+                await m.answer(f"⚠️ «{html.escape(t)}» yasalmadi: {html.escape(str(e)[:120])}")
+        await m.answer("🛒 Tayyor. Ro'yxat: /dokon")
+    asyncio.create_task(_go())
+
+
 async def shop_admin_list(m: Message):
     rows = shop_items(active_only=False)
     if not rows:
@@ -3970,6 +4089,47 @@ AUTO_LOW_USD = 1.0
 
 def auto_on() -> bool:
     return AG.enabled() and get_setting("auto_mode", "on") == "on"
+
+
+GRP2_TX = {"start": {"uz": "👥 Guruh buyurtmasi qabul qilindi! <b>{n} ta</b> ish navbat bilan avtomatik tayyorlanadi — har biri tayyor bo'lishi bilan keladi ⚡",
+                     "ru": "👥 Групповой заказ принят! <b>{n}</b> работ готовятся автоматически по очереди — каждая придёт сразу по готовности ⚡",
+                     "en": "👥 Group order accepted! <b>{n}</b> works are being prepared one by one — each arrives as soon as it's ready ⚡"}}
+
+
+def group_lines(o) -> list:
+    b_ = dict(json.loads(o["brief"] or "[]")) if o["brief"] else {}
+    raw = b_.get("group") or ""
+    return [ln.strip(" -•\t") for ln in re.split(r"[\n;]+", raw) if len(ln.strip(" -•\t")) >= 3]
+
+
+def spawn_group(o) -> list:
+    """👥 Guruh buyurtmasi avtomatik xizmat bo'lsa — har bir mavzu uchun alohida (bolalar) buyurtma yaratadi."""
+    qty = o["qty"] or 1
+    if qty <= 1 or (o["turtle"] or "") or AUTO_SERVICES_OK(o) is False:
+        return []
+    lines = group_lines(o)
+    if not lines:
+        return []
+    lines = (lines + [o["topic"]] * qty)[:qty]
+    kids = []
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    brief = [kv for kv in json.loads(o["brief"] or "[]") if kv and kv[0] != "group"]
+    with db() as con:
+        for i, t in enumerate(lines, 1):
+            cur = con.execute(
+                """INSERT INTO orders(user_id, username, full_name, phone, audience, service, package, price, topic, details, deadline,
+                   files, status, created_at, full_price, discount, promo, bonus_used, welcome, brief, turtle, qty)
+                   VALUES(?,?,?,?,?,?,?,0,?,?,?,?,'paid',?,0,0,'',0,0,?,'',1)""",
+                (o["user_id"], o["username"], o["full_name"], o["phone"], o["audience"], o["service"], o["package"], t[:300],
+                 ((o["details"] or "") + f" [👥 guruh #{o['id']} · {i}/{qty}]")[:1100], o["deadline"], o["files"] or "[]", now,
+                 json.dumps(brief, ensure_ascii=False)))
+            kids.append(cur.lastrowid)
+            con.execute("UPDATE orders SET status='work' WHERE id=?", (cur.lastrowid,))
+    return kids
+
+
+def AUTO_SERVICES_OK(o) -> bool:
+    return AG.AUTO_SERVICES.get(o["audience"], {}).get(o["service"]) is not None
 
 
 def auto_ready(o) -> bool:
@@ -4265,6 +4425,26 @@ async def approve_order(bot: Bot, oid: int, reply_to: Message | None = None, aut
     set_status(oid, "work")
     o = get_order(oid)
     due = due_time(o)
+    kids = spawn_group(o) if auto_on() else []
+    if kids:  # 👥 guruh buyurtmasi — har bir mavzu alohida avtomatik tayyorlanadi
+        await tell(f"#{oid} — 👥 guruh: {len(kids)} ta ish avtomatik tayyorlanmoqda: " + ", ".join(f"#{k}" for k in kids))
+        try:
+            await bot.send_message(o["user_id"], GRP2_TX["start"][ul].format(n=len(kids)))
+        except Exception:
+            pass
+        if (o["qty"] or 1) >= 5 and GROUP_BONUS:
+            add_bonus(o["user_id"], GROUP_BONUS)
+            await bot.send_message(o["user_id"], fx(ul, "grp_bonus", sum=money(GROUP_BONUS, ul)))
+
+        async def _run_kids():
+            for k in kids:
+                try:
+                    await run_auto(bot, k)
+                except Exception as e:
+                    logging.warning("guruh #%s: %s", k, e)
+            set_status(oid, "done")
+        asyncio.create_task(_run_kids())
+        return
     if auto_ready(o):
         await tell((auto_note or f"#{oid} — ✅ tasdiqlandi.") + "\n🤖 Ish avtomatik tayyorlanmoqda (1–5 daqiqa), tayyor bo'lgach "
                    "mijozga yuboriladi va sizga nusxasi keladi.",
@@ -4629,6 +4809,11 @@ CX = {
 
 
 def fix_kb(oid: int, lang: str):
+    o = get_order(oid)
+    if o and o["audience"] == "t":  # 📈 o'qituvchi rejimi: dars ishlanmasi + test + baholash bir joyda
+        return ikb([[(XT_TX["les_btn"][lang], f"xt:les:{oid}", "success"), (XT_TX["test_btn"][lang], f"xt:test:{oid}", "success")],
+                    [(XT_TX["rub_btn"][lang], f"xt:rub:{oid}", "success")],
+                    [(CX["fix_btn"][lang], f"fix:{oid}", "primary")]])
     return ikb([[(XT_TX["def_btn"][lang], f"xt:def:{oid}", "success"), (XT_TX["test_btn"][lang], f"xt:test:{oid}", "success")],
                 [(CX["fix_btn"][lang], f"fix:{oid}", "primary")]])
 
@@ -4644,11 +4829,29 @@ XT_TX = {
     "test_cap": {"uz": "🧪 <b>Test va flesh-kartalar</b> — #{oid}\n\n15 ta test (javoblar oxirida) va 15 ta karta — imtihonga tayyorlaning 💪",
                  "ru": "🧪 <b>Тест и флеш-карточки</b> — #{oid}\n\n15 вопросов (ответы в конце) и 15 карточек — готовьтесь к экзамену 💪",
                  "en": "🧪 <b>Quiz & flashcards</b> — #{oid}\n\n15 questions (answers at the end) and 15 cards — get exam-ready 💪"},
+    "les_btn": {"uz": "📝 Dars ishlanmasi", "ru": "📝 План урока", "en": "📝 Lesson plan"},
+    "rub_btn": {"uz": "📋 Baholash mezonlari", "ru": "📋 Критерии оценивания", "en": "📋 Grading rubric"},
+    "les_cap": {"uz": "📝 <b>Dars ishlanmasi</b> — #{oid}\n\nMaqsad, bosqichlar va vaqt, metodlar, uyga vazifa — darsga tayyor 👩‍🏫",
+                "ru": "📝 <b>План урока</b> — #{oid}\n\nЦели, этапы и время, методы, домашнее задание — готово к уроку 👩‍🏫",
+                "en": "📝 <b>Lesson plan</b> — #{oid}\n\nGoals, stages and timing, methods, homework — ready to teach 👩‍🏫"},
+    "rub_cap": {"uz": "📋 <b>Baholash mezonlari</b> — #{oid}\n\nMezonlar, ballar va «a'lo / yaxshi / qoniqarli» tavsifi — jadval ko'rinishida",
+                "ru": "📋 <b>Критерии оценивания</b> — #{oid}\n\nКритерии, баллы и описание «отлично / хорошо / удовл.» — в таблице",
+                "en": "📋 <b>Grading rubric</b> — #{oid}\n\nCriteria, points and excellent / good / fair descriptors — as a table"},
     "fail": {"uz": "😔 Hozir tayyorlab bo'lmadi, birozdan keyin qayta bosing.", "ru": "😔 Сейчас не получилось, попробуйте чуть позже.",
              "en": "😔 Couldn't prepare it now, please try again later."},
 }
 LANG_NAME = {"uz": "o'zbek (lotin)", "ru": "русский", "en": "English"}
 XT_SCHEMA = {
+    "les": {"type": "object", "additionalProperties": False, "required": ["goals", "stages", "homework"], "properties": {
+        "goals": {"type": "array", "items": {"type": "string"}},
+        "stages": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["name", "minutes", "text"],
+                                              "properties": {"name": {"type": "string"}, "minutes": {"type": "integer"}, "text": {"type": "string"}}}},
+        "homework": {"type": "string"}}},
+    "rub": {"type": "object", "additionalProperties": False, "required": ["criteria"], "properties": {
+        "criteria": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                "required": ["name", "points", "excellent", "good", "fair"],
+                                                "properties": {"name": {"type": "string"}, "points": {"type": "integer"},
+                                                               "excellent": {"type": "string"}, "good": {"type": "string"}, "fair": {"type": "string"}}}}}},
     "def": {"type": "object", "additionalProperties": False, "required": ["speech", "questions"], "properties": {
         "speech": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["part", "text"],
                                               "properties": {"part": {"type": "string"}, "text": {"type": "string"}}}},
@@ -4668,10 +4871,38 @@ def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
     from docx.shared import Pt, RGBColor
     doc = Document()
     st = doc.styles["Normal"]; st.font.name = "Times New Roman"; st.font.size = Pt(13)
-    H = {"def": {"uz": "Himoyaga tayyorlanish", "ru": "Подготовка к защите", "en": "Defense preparation"},
+    H = {"les": {"uz": "Dars ishlanmasi", "ru": "План урока", "en": "Lesson plan"},
+         "rub": {"uz": "Baholash mezonlari", "ru": "Критерии оценивания", "en": "Grading rubric"},
+         "def": {"uz": "Himoyaga tayyorlanish", "ru": "Подготовка к защите", "en": "Defense preparation"},
          "test": {"uz": "Test va flesh-kartalar", "ru": "Тест и флеш-карточки", "en": "Quiz and flashcards"}}
     doc.add_heading(f"{H[kind][lang]}: {o['topic']}", 1)
-    if kind == "def":
+    if kind == "les":
+        doc.add_heading({"uz": "Dars maqsadlari", "ru": "Цели урока", "en": "Goals"}[lang], 2)
+        for g in d.get("goals", []):
+            doc.add_paragraph(g, style="List Bullet")
+        doc.add_heading({"uz": "Dars bosqichlari", "ru": "Этапы урока", "en": "Stages"}[lang], 2)
+        t = doc.add_table(rows=1, cols=3); t.style = "Table Grid"
+        for i, h in enumerate({"uz": ["Bosqich", "Vaqt", "Mazmun va metod"], "ru": ["Этап", "Время", "Содержание и метод"],
+                               "en": ["Stage", "Time", "Content and method"]}[lang]):
+            t.rows[0].cells[i].text = h
+        for st_ in d.get("stages", []):
+            r = t.add_row().cells
+            r[0].text = st_.get("name", ""); r[1].text = f"{st_.get('minutes', '')} daq"; r[2].text = st_.get("text", "")
+        doc.add_heading({"uz": "Uyga vazifa", "ru": "Домашнее задание", "en": "Homework"}[lang], 2)
+        doc.add_paragraph(d.get("homework", ""))
+    elif kind == "rub":
+        t = doc.add_table(rows=1, cols=5); t.style = "Table Grid"
+        for i, h in enumerate({"uz": ["Mezon", "Ball", "A'lo", "Yaxshi", "Qoniqarli"], "ru": ["Критерий", "Баллы", "Отлично", "Хорошо", "Удовл."],
+                               "en": ["Criterion", "Points", "Excellent", "Good", "Fair"]}[lang]):
+            t.rows[0].cells[i].text = h
+        tot = 0
+        for c_ in d.get("criteria", []):
+            r = t.add_row().cells
+            r[0].text = c_.get("name", ""); r[1].text = str(c_.get("points", "")); r[2].text = c_.get("excellent", "")
+            r[3].text = c_.get("good", ""); r[4].text = c_.get("fair", "")
+            tot += int(c_.get("points") or 0)
+        doc.add_paragraph(f"{ {'uz': 'Jami', 'ru': 'Итого', 'en': 'Total'}[lang] }: {tot}")
+    elif kind == "def":
         doc.add_heading({"uz": "Nutq matni", "ru": "Текст выступления", "en": "Speech"}[lang], 2)
         for s_ in d.get("speech", []):
             p = doc.add_paragraph(); r = p.add_run(s_.get("part", "")); r.bold = True; r.font.color.rgb = RGBColor(0x6A, 0x1B, 0x9A)
@@ -4720,7 +4951,14 @@ async def xt_make(c: CallbackQuery, bot: Bot):
     await c.answer(XT_TX["wait"][lang])
     await bot.send_chat_action(c.from_user.id, "upload_document")
     ctx = f"Mavzu: {o['topic']}\nXizmat: {o['service']}\nQo'shimcha: {(o['details'] or '')[:600]}"
-    if kind == "def":
+    if kind == "les":
+        task = ("Shu mavzu bo'yicha 45 daqiqalik dars ishlanmasi: goals — 3 ta maqsad (ta'limiy, tarbiyaviy, rivojlantiruvchi); "
+                "stages — 5–7 bosqich (tashkiliy qism, uy vazifasini so'rash, yangi mavzu, mustahkamlash, baholash, uyga vazifa), "
+                "minutes yig'indisi 45, text — mazmun va interfaol metod; homework — aniq uy vazifasi.")
+    elif kind == "rub":
+        task = ("Shu mavzudagi ish/taqdimot/javobni baholash uchun 5–6 mezonli rubrika: har mezon — nomi, ball (jami 100), "
+                "a'lo, yaxshi va qoniqarli darajalar uchun 1–2 gapli aniq tavsif.")
+    elif kind == "def":
         task = ("Talaba shu mavzudagi taqdimot/ishini himoya qiladi. 1) speech: 6–8 qism (Kirish, asosiy qismlar, Xulosa) — "
                 "har biri uchun 3–5 gapli, og'zaki aytishga qulay nutq matni. 2) questions: o'qituvchi berishi ehtimoli yuqori 10 ta savol "
                 "va har biriga 2–4 gapli aniq javob.")
@@ -4736,7 +4974,7 @@ async def xt_make(c: CallbackQuery, bot: Bot):
         logging.warning("xt %s #%s: %s", kind, oid, e)
         await bot.send_message(c.from_user.id, XT_TX["fail"][lang])
         return
-    name = {"def": "himoya", "test": "test"}[kind]
+    name = {"def": "himoya", "test": "test", "les": "dars_ishlanmasi", "rub": "baholash"}[kind]
     msg = await bot.send_document(c.from_user.id, BufferedInputFile(data, f"{name}_{oid}.docx"), caption=cap)
     if msg and msg.document:
         set_setting(key, msg.document.file_id)
@@ -5532,6 +5770,7 @@ async def extras_tick(bot: Bot):
                                        reply_markup=ikb([[(EX_TX["go"][ul], "dl:go", "success")]]))
             except Exception:
                 pass
+    await contest_tick(bot)
     # 🔔 haftalik dayjest — dushanba 11:00, faol obunachilarga
     if loc.weekday() == 0 and loc.hour >= 11 and get_setting("digest_wk") != loc.strftime("%G-%V") and AG.API_KEY:
         set_setting("digest_wk", loc.strftime("%G-%V"))
@@ -5549,6 +5788,86 @@ async def extras_tick(bot: Bot):
             except Exception:
                 pass
             await asyncio.sleep(0.05)
+
+
+# ------------------------------------------------------------------ 🏆 hafta tanlovi (eng ko'p do'st chaqirgan — 1 hafta bepul obuna)
+CONTEST_TX = {
+    "board": {"uz": "🏆 <b>Hafta tanlovi</b> — eng ko'p do'st chaqirgan <b>1 haftalik obuna</b> yutadi 💎\n"
+                    "Ball: do'st qo'shildi — 1, do'st buyurtma to'ladi — +3. Natija har dushanba 12:00 da.\n\n{rows}\n\n{me}\n\n🔗 Havolangiz: <code>{link}</code>",
+              "ru": "🏆 <b>Конкурс недели</b> — кто пригласит больше всех, выиграет <b>подписку на неделю</b> 💎\n"
+                    "Баллы: друг пришёл — 1, друг оплатил заказ — +3. Итоги каждый понедельник в 12:00.\n\n{rows}\n\n{me}\n\n🔗 Ваша ссылка: <code>{link}</code>",
+              "en": "🏆 <b>Weekly contest</b> — whoever invites the most wins a <b>1-week plan</b> 💎\n"
+                    "Points: friend joined — 1, friend paid — +3. Results every Monday at 12:00.\n\n{rows}\n\n{me}\n\n🔗 Your link: <code>{link}</code>"},
+    "empty": {"uz": "Hali hech kim yo'q — birinchi bo'ling! 🚀", "ru": "Пока никого — будьте первым! 🚀", "en": "Nobody yet — be the first! 🚀"},
+    "me": {"uz": "Sizning ballingiz: <b>{p}</b>", "ru": "Ваши баллы: <b>{p}</b>", "en": "Your points: <b>{p}</b>"},
+    "win": {"uz": "🏆 <b>Tabriklaymiz!</b> Siz hafta tanlovida g'olib bo'ldingiz ({p} ball) 🎉\n💎 1 haftalik obuna faollashtirildi — kuniga {n} ta ish to'lovsiz!",
+            "ru": "🏆 <b>Поздравляем!</b> Вы победили в конкурсе недели ({p} баллов) 🎉\n💎 Подписка на неделю активирована — {n} работ в день бесплатно!",
+            "en": "🏆 <b>Congratulations!</b> You won the weekly contest ({p} points) 🎉\n💎 A 1-week plan is active — {n} free works a day!"},
+}
+CONTEST_MIN = int(os.getenv("CONTEST_MIN", "3"))  # g'olib bo'lish uchun kamida shuncha ball
+
+
+def contest_scores(start: datetime, end: datetime) -> list:
+    a, b_ = start.strftime("%Y-%m-%d %H:%M"), end.strftime("%Y-%m-%d %H:%M")
+    with db() as con:
+        rows = con.execute("SELECT referred_by AS r, COUNT(*) AS n, SUM(CASE WHEN ref_rewarded=1 THEN 1 ELSE 0 END) AS p "
+                           "FROM users WHERE referred_by IS NOT NULL AND joined_at>=? AND joined_at<? GROUP BY referred_by",
+                           (a, b_)).fetchall()
+    sc = sorted(((r["r"], (r["n"] or 0) + 3 * (r["p"] or 0)) for r in rows), key=lambda x: -x[1])
+    return [x for x in sc if not is_admin(x[0])]
+
+
+def week_bounds(loc=None):
+    from datetime import timedelta
+    loc = loc or local_now()
+    mon = (loc - timedelta(days=loc.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return mon - timedelta(hours=5), mon + timedelta(days=7) - timedelta(hours=5)  # bazada UTC
+
+
+@router.message(Command("reyting", "tanlov", "contest"))
+async def contest_cmd(m: Message, bot: Bot):
+    lang = L(m.from_user.id)
+    a, b_ = week_bounds()
+    sc = contest_scores(a, b_)[:10]
+    medals = ["🥇", "🥈", "🥉"] + [f"{i}." for i in range(4, 11)]
+    rows = []
+    for i, (uid, p) in enumerate(sc):
+        u = get_user(uid)
+        nm = (u["full_name"] or "—") if u else "—"
+        nm = nm[:1] + "***" + (nm.split()[-1][:1] if len(nm.split()) > 1 else "")  # maxfiylik: to'liq ism ko'rsatilmaydi
+        rows.append(f"{medals[i]} {html.escape(nm)} — <b>{p}</b>")
+    mine = next((p for u_, p in contest_scores(a, b_) if u_ == m.from_user.id), 0)
+    me = await bot.get_me()
+    await m.answer(CONTEST_TX["board"][lang].format(rows="\n".join(rows) or CONTEST_TX["empty"][lang],
+                                                    me=CONTEST_TX["me"][lang].format(p=mine),
+                                                    link=f"https://t.me/{me.username}?start=ref_{m.from_user.id}"))
+
+
+async def contest_tick(bot: Bot):
+    from datetime import timedelta
+    loc = local_now()
+    if loc.weekday() != 0 or loc.hour < 12:
+        return
+    wk = loc.strftime("%G-%V")
+    if get_setting("contest_wk") == wk:
+        return
+    set_setting("contest_wk", wk)
+    a, b_ = week_bounds(loc - timedelta(days=7))
+    sc = contest_scores(a, b_)
+    if not sc or sc[0][1] < CONTEST_MIN:
+        return
+    uid, p = sc[0]
+    s_ = activate_sub({"user_id": uid, "package": "week", "id": -int(wk.replace("-", ""))})
+    ul = L(uid)
+    try:
+        await bot.send_message(uid, CONTEST_TX["win"][ul].format(p=p, n=sub_daily(s_)), message_effect_id=EFFECT_PARTY)
+    except Exception:
+        pass
+    for aid in ADMIN_IDS:
+        try:
+            await bot.send_message(aid, f"🏆 Hafta tanlovi g'olibi: <code>{uid}</code> — {p} ball. 1 haftalik obuna berildi.")
+        except Exception:
+            pass
 
 
 def tpl_top(pkg: str, n: int = 5) -> list:
