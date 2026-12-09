@@ -829,6 +829,7 @@ class Brief(StatesGroup):
 class Extra(StatesGroup):
     deadline = State()
     birthday = State()
+    tool = State()
 
 
 class FixReq(StatesGroup):
@@ -1854,7 +1855,10 @@ async def templates_cb(c: CallbackQuery):
 
 async def ask_files(m: Message, state: FSMContext, lang: str = DEFAULT_LANG):
     await state.set_state(Order.files)
-    await state.update_data(files=[])
+    pre = _PRE_FILES.pop(m.chat.id, [])  # 📸 buyurtmadan oldin yuborilgan rasm/fayl — manba sifatida
+    await state.update_data(files=pre)
+    if pre:
+        await m.answer(TOOL_TX["pre_added"][lang].format(n=len(pre)))
     await m.answer(tr(lang, "files_ask", mx=MAX_FILES), reply_markup=ikb([[(b(lang, "files_done"), "files_done", "success")]]))
 
 
@@ -6175,8 +6179,220 @@ async def loose_cheque(m: Message, bot: Bot):
     row = awaiting_payment(m.from_user.id)
     if row:
         await accept_cheque(m, bot, row["id"])
+        return
+    # 📸 rasm / 📄 Word-PDF — shundan ish tayyorlashni taklif qilamiz
+    lang = L(m.from_user.id)
+    if m.photo:
+        f = {"type": "photo", "id": m.photo[-1].file_id}
     else:
-        await m.answer(tr(L(m.from_user.id), "loose_file"), reply_markup=mkb(m.from_user.id))
+        name = (m.document.file_name or "")[:60]
+        mime = m.document.mime_type or ""
+        if not (mime.startswith("image/") or name.lower().endswith((".pdf", ".docx", ".pptx", ".txt"))):
+            await m.answer(tr(lang, "loose_file"), reply_markup=mkb(m.from_user.id))
+            return
+        f = {"type": "doc", "id": m.document.file_id, "name": name}
+        if mime.startswith("image/"):
+            f["img"] = 1
+    f.update(role="src", mid=m.message_id)
+    if m.caption:
+        f["cap"] = m.caption[:200]
+    lst = _PRE_FILES.setdefault(m.from_user.id, [])
+    if len(lst) >= 10:
+        lst.pop(0)
+    lst.append(f)
+    if m.media_group_id:
+        if m.media_group_id in _ALBUM_ACK:
+            return
+        _ALBUM_ACK.add(m.media_group_id)
+        await asyncio.sleep(1.2)
+    await m.answer(TOOL_TX["pre"][lang].format(n=len(_PRE_FILES.get(m.from_user.id, []))), reply_markup=ikb([
+        [(TOOL_TX["b_order"][lang], "pf:order", "success")],
+        [(TOOL_TX["b_imp"][lang], "pf:imp", "primary"), (TOOL_TX["b_tr"][lang], "pf:tr", "primary")]]))
+
+
+# ================================================================== 🛠 asboblar: 📸 rasm/fayldan ish · ✍️ matnni yaxshilash · 🌐 tarjima
+_PRE_FILES: dict = {}
+TOOL_FREE = int(os.getenv("TOOL_FREE", "5"))  # kuniga bepul (obunachiga ×4)
+TOOL_TX = {
+    "pre": {"uz": "📸 <b>Qabul qildim</b> ({n} ta). Shundan nima qilay?\n\n📊 Slayd, mustaqil ish, referat — mazmunni shu rasm/fayldan olaman\n"
+                  "✍️ Matnini xatosiz va chiroyli qilib beraman\n🌐 Boshqa tilga o'giraman",
+            "ru": "📸 <b>Получил</b> ({n}). Что сделать?\n\n📊 Слайды, СРС, реферат — содержание возьму из этого фото/файла\n"
+                  "✍️ Исправлю и улучшу текст\n🌐 Переведу на другой язык",
+            "en": "📸 <b>Got it</b> ({n}). What should I do?\n\n📊 Slides, essay, report — content taken from this photo/file\n"
+                  "✍️ Fix and polish the text\n🌐 Translate it"},
+    "b_order": {"uz": "📊 Shundan ish tayyorlash", "ru": "📊 Сделать работу по нему", "en": "📊 Make a work from it"},
+    "b_imp": {"uz": "✍️ Matnni yaxshilash", "ru": "✍️ Улучшить текст", "en": "✍️ Improve text"},
+    "b_tr": {"uz": "🌐 Tarjima", "ru": "🌐 Перевод", "en": "🌐 Translate"},
+    "pre_added": {"uz": "📎 Oldin yuborgan {n} ta rasm/fayl <b>manba</b> sifatida qo'shildi ✅ Yana qo'shishingiz mumkin.",
+                  "ru": "📎 Ранее отправленные {n} фото/файлов добавлены как <b>источник</b> ✅ Можно добавить ещё.",
+                  "en": "📎 Your {n} earlier photo/file(s) were added as the <b>source</b> ✅ You can add more."},
+    "menu": {"uz": "🛠 <b>Asboblar</b> — tez va bepul (kuniga {n} marta):\n\n✍️ <b>Matnni yaxshilash</b> — imlo, uslub, ilmiy til\n🌐 <b>Tarjima</b> — o'zbek · rus · ingliz\n"
+                     "📸 Rasm yoki Word/PDF yuborsangiz — <b>shundan slayd/mustaqil ish</b> tayyorlayman",
+             "ru": "🛠 <b>Инструменты</b> — быстро и бесплатно ({n} раз в день):\n\n✍️ <b>Улучшить текст</b> — орфография, стиль, научный язык\n🌐 <b>Перевод</b> — узб · рус · англ\n"
+                     "📸 Пришлите фото или Word/PDF — <b>сделаю по нему слайды/СРС</b>",
+             "en": "🛠 <b>Tools</b> — fast and free ({n} times a day):\n\n✍️ <b>Improve text</b> — spelling, style, academic tone\n🌐 <b>Translate</b> — uz · ru · en\n"
+                     "📸 Send a photo or Word/PDF — <b>I'll make slides/an essay from it</b>"},
+    "send": {"uz": "Matnni yuboring (yoki rasm / Word / PDF fayl) 👇", "ru": "Пришлите текст (или фото / Word / PDF) 👇", "en": "Send the text (or a photo / Word / PDF) 👇"},
+    "to": {"uz": "Qaysi tilga o'giray?", "ru": "На какой язык перевести?", "en": "Translate into which language?"},
+    "wait": {"uz": "⏳ Ishlayapman… 10–30 soniya", "ru": "⏳ Обрабатываю… 10–30 секунд", "en": "⏳ Working… 10–30 seconds"},
+    "limit": {"uz": "Bugungi bepul limit tugadi ({n}/{n}) 🙏 Ertaga yana mumkin, obunachilarga — ko'proq 💎",
+              "ru": "Бесплатный лимит на сегодня исчерпан ({n}/{n}) 🙏 Завтра снова, подписчикам — больше 💎",
+              "en": "Today's free limit is used up ({n}/{n}) 🙏 Try tomorrow, subscribers get more 💎"},
+    "empty": {"uz": "Matn topa olmadim 😔 Boshqa rasm yoki fayl yuboring.", "ru": "Не нашёл текста 😔 Пришлите другое фото или файл.",
+              "en": "Couldn't find any text 😔 Send another photo or file."},
+    "done_imp": {"uz": "✍️ <b>Yaxshilangan matn</b>", "ru": "✍️ <b>Улучшенный текст</b>", "en": "✍️ <b>Improved text</b>"},
+    "done_tr": {"uz": "🌐 <b>Tarjima</b>", "ru": "🌐 <b>Перевод</b>", "en": "🌐 <b>Translation</b>"},
+}
+TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
+
+
+def tool_kb(lang):
+    return ikb([[(TOOL_TX["b_imp"][lang], "pf:imp", "success"), (TOOL_TX["b_tr"][lang], "pf:tr", "success")]])
+
+
+@router.message(Command("asbob", "tools", "instrument"))
+async def tools_cmd(m: Message, state: FSMContext):
+    await state.clear()
+    lang = L(m.from_user.id)
+    await m.answer(TOOL_TX["menu"][lang].format(n=TOOL_FREE), reply_markup=tool_kb(lang))
+
+
+@router.callback_query(F.data.startswith("pf:"))
+async def tools_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
+    lang = L(c.from_user.id)
+    act = c.data.split(":", 1)[1]
+    await c.answer()
+    if act == "order":
+        await state.clear()
+        await c.message.answer(tr(lang, "who_for"), reply_markup=audience_kb(lang))
+        return
+    if act == "tr":
+        await c.message.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in TR_LANG.items()]]))
+        return
+    job = "imp" if act == "imp" else act  # imp | to:uz | to:ru | to:en
+    pre = _PRE_FILES.get(c.from_user.id)
+    if pre:  # fayl allaqachon bor — darhol ishlaymiz
+        await state.clear()
+        await tool_run(c.message, bot, c.from_user.id, job, files=list(pre))
+        _PRE_FILES.pop(c.from_user.id, None)
+        return
+    await state.set_state(Extra.tool)
+    await state.update_data(tool=job)
+    await c.message.answer(TOOL_TX["send"][lang])
+
+
+@router.message(Extra.tool, F.text | F.photo | F.document)
+async def tools_got(m: Message, state: FSMContext, bot: Bot):
+    if m.text and m.text.startswith("/"):
+        await state.clear()
+        return
+    job = (await state.get_data()).get("tool", "imp")
+    await state.clear()
+    if m.text:
+        await tool_run(m, bot, m.from_user.id, job, text=m.text)
+        return
+    f = {"type": "photo", "id": m.photo[-1].file_id} if m.photo else {"type": "doc", "id": m.document.file_id,
+                                                                         "name": (m.document.file_name or "")[:60],
+                                                                         "img": 1 if (m.document.mime_type or "").startswith("image/") else 0}
+    await tool_run(m, bot, m.from_user.id, job, files=[f])
+
+
+async def tool_ai(system: str, content, max_tokens: int = 6000) -> str:
+    """Asboblar uchun Claude (arzon model) — matn yoki rasm bloklari."""
+    if not AG.API_KEY:
+        return ""
+    import aiohttp
+    body = {"model": AGENT_MODEL, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": content}]}
+    headers = {"x-api-key": AG.API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as s_:
+            async with s_.post(AG.API_URL, json=body, headers=headers) as r:
+                data = await r.json(content_type=None)
+                if r.status != 200:
+                    logging.warning("tool_ai %s: %s", r.status, str(data)[:300])
+                    return ""
+                return "".join(x.get("text", "") for x in data.get("content", []) if x.get("type") == "text").strip()
+    except Exception as e:
+        logging.warning("tool_ai: %s", e)
+        return ""
+
+
+async def tool_source(bot: Bot, files: list) -> tuple:
+    """Fayllardan: (matn, rasm bloklari)."""
+    import base64
+    texts, blocks = [], []
+    for f in files[:6]:
+        try:
+            buf = io.BytesIO()
+            await bot.download(f["id"], destination=buf)
+            data = buf.getvalue()
+            name = (f.get("name") or "").lower()
+            if f["type"] == "photo" or f.get("img"):
+                from PIL import Image as _Im
+                im = _Im.open(io.BytesIO(data)).convert("RGB"); im.thumbnail((1600, 1600))
+                out = io.BytesIO(); im.save(out, "JPEG", quality=85)
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                            "data": base64.b64encode(out.getvalue()).decode()}})
+            elif name.endswith(".pdf"):
+                texts.append("\n".join(AG.pdf_pages(data)))
+            elif name.endswith(".docx"):
+                texts.append("\n".join(p.text for p in AG.DocxDocument(io.BytesIO(data)).paragraphs if p.text.strip()))
+            elif name.endswith(".pptx"):
+                texts.append(AG.pptx_text(data))
+            elif name.endswith(".txt"):
+                texts.append(data.decode("utf-8", "ignore"))
+        except Exception as e:
+            logging.warning("asbob fayli: %s", e)
+    return "\n\n".join(texts)[:20000], blocks
+
+
+async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", files: list | None = None):
+    lang = L(uid)
+    day = local_now().strftime("%Y-%m-%d")
+    key = f"tool_{uid}_{day}"
+    used = int(get_setting(key) or 0)
+    lim = TOOL_FREE * (4 if active_sub(uid) else 1)
+    if not is_admin(uid) and used >= lim:
+        await m.answer(TOOL_TX["limit"][lang].format(n=lim))
+        return
+    note = await m.answer(TOOL_TX["wait"][lang])
+    blocks = []
+    if files:
+        text, blocks = await tool_source(bot, files)
+    text = (text or "").strip()[:20000]
+    if not text and not blocks:
+        await note.edit_text(TOOL_TX["empty"][lang])
+        return
+    if job == "imp":
+        system = ("Siz tajribali muharrirsiz. Matnni o'sha tilda qoldirib: imlo va tinish xatolarini tuzating, gaplarni ravon va "
+                  "ilmiy-uslubga mos qiling, ma'nosini o'zgartirmang va yangi fakt qo'shmang. Faqat tayyor matnni qaytaring, izohsiz. "
+                  "Rasm berilsa — undagi matnni o'qib, tuzatilgan holda qaytaring.")
+        head = TOOL_TX["done_imp"][lang]
+    else:
+        to = job.split(":")[1] if ":" in job else "uz"
+        tname = {"uz": "o'zbek tili (lotin yozuvi)", "ru": "rus tili", "en": "ingliz tili"}[to]
+        system = (f"Siz professional tarjimonsiz. Matnni {tname}ga aniq, tabiiy va savodli tarjima qiling; atamalarni to'g'ri bering, "
+                  "formatlash (sarlavha, ro'yxat) saqlansin. Faqat tarjimani qaytaring, izohsiz. Rasm berilsa — undagi matnni tarjima qiling.")
+        head = TOOL_TX["done_tr"][lang] + f" → {TR_LANG[to]}"
+    content = blocks + ([{"type": "text", "text": text}] if text else [{"type": "text", "text": "Rasmdagi matn."}])
+    out = await tool_ai(system, content)
+    if not out:
+        await note.edit_text(XT_TX["fail"][lang])
+        return
+    set_setting(key, str(used + 1))
+    try:
+        await note.delete()
+    except Exception:
+        pass
+    if len(out) <= 3500:
+        await m.answer(f"{head}\n\n{html.escape(out)}")
+    else:
+        from docx import Document
+        doc = Document()
+        for para in out.split("\n"):
+            doc.add_paragraph(para)
+        buf = io.BytesIO(); doc.save(buf)
+        await m.answer_document(BufferedInputFile(buf.getvalue(), "matn.docx"), caption=head)
 
 
 @router.message(Command("orders"))

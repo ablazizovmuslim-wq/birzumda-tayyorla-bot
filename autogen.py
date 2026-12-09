@@ -157,10 +157,12 @@ SLIDES_SCHEMA = _o({
     "cover": _o({k: _S for k in ("university", "author", "group", "teacher", "city")}),
     "kicker": _S, "title": _S, "subtitle": _S, "plan": _arr(_S),
     "slides": _arr(_o({
-        "layout": {"type": "string", "enum": ["cards", "bullets", "stat", "timeline", "quote", "compare", "photo", "callout"]},
+        "layout": {"type": "string", "enum": ["cards", "bullets", "stat", "timeline", "quote", "compare", "photo", "callout", "chart"]},
         "title": _S, "points": _arr(_o({"h": _S, "t": _S})),
         "stat": _o({"value": _S, "label": _S, "text": _S}), "quote": _o({"text": _S, "author": _S}),
-        "image": _I, "img_query": _S, "notes": _S})),
+        "image": _I, "img_query": _S, "notes": _S,
+        "chart": _o({"type": {"type": "string", "enum": ["bar", "pie", "line", "none"]}, "title": _S, "unit": _S,
+                     "labels": _arr(_S), "values": _arr(_N)})})),
     "cover_query": _S,
     "conclusion": _arr(_S), "thanks": _S,
 })
@@ -538,11 +540,21 @@ compare: aniq 2 point (taqqoslash); stat: stat to'ldiriladi + 2 point; quote: fa
 📸 photo: katta real foto (o'ngda) + 2–3 point — joy, bino, tarixiy obida, tabiat, shaxs portreti, jarayon uchun; img_query majburiy.
 🫀 callout: markazda obyekt rasmi, atrofida 4 ta izohli belgi — anatomiya, qurilma, o'simlik, mexanizm qismlari uchun; aniq 4 point:
    h — qism nomi (≤ 22 belgi), t — qisqa izoh (≤ 90 belgi); img_query majburiy (obyektning o'zi, masalan "human heart anatomy").
-Mavzuga mos bo'lsa 1–2 ta photo va (aniq/tabiiy fanlarda) 1 ta callout ishlat; mos bo'lmasa ishlatma."""
+Mavzuga mos bo'lsa 1–2 ta photo va (aniq/tabiiy fanlarda) 1 ta callout ishlat; mos bo'lmasa ishlatma.
+📊 chart: mavzuda raqamli ma'lumot bo'lsa (statistika, foizlar, yillar bo'yicha o'sish, tarkib) — 1 ta slayd layout "chart" + 2–3 point;
+   chart.type: bar (taqqoslash), pie (tarkib/ulush, yig'indisi 100), line (vaqt bo'yicha o'zgarish); 3–7 ta labels va shuncha values;
+   FAQAT ishonchli, umum ma'lum raqamlar (rasmiy statistika, darslik) — o'ylab topma; ishonchli raqam bo'lmasa chart ishlatma.
+   Boshqa slaydlarda chart: type "none", bo'sh massivlar."""
 
 
 def _rgb(h):
     return RGBColor.from_string(h)
+
+
+def _mix(a: str, b: str, k: float) -> str:
+    """Ikki rangni aralashtiradi: k=0 → a, k=1 → b."""
+    ca, cb = [int(a[i:i + 2], 16) for i in (0, 2, 4)], [int(b[i:i + 2], 16) for i in (0, 2, 4)]
+    return "%02X%02X%02X" % tuple(round(x + (y - x) * k) for x, y in zip(ca, cb))
 
 
 def _on(color_hex: str) -> str:
@@ -901,6 +913,12 @@ class Deck:
             return self.callout_slide(d, pts, web)
         if lay in ("photo", "callout"):  # rasm topilmadi — oddiy ro'yxat
             lay = "bullets"
+        chd = d.get("chart") or {}
+        has_chart = lay == "chart" and chd.get("type") in ("bar", "pie", "line") and len(chd.get("values") or []) >= 2
+        if lay == "chart" and not has_chart:
+            lay = "bullets"
+        if has_chart:
+            img = None
         s = self.slide("c")
         self.title(s, d.get("title", ""))
         top = Inches(1.95)
@@ -962,7 +980,7 @@ class Deck:
                           self.fit(p.get("t", ""), tw, th, 16, 11), self.mu, spacing=1.15)
         else:  # bullets / stat (+ ixtiyoriy rasm)
             st = d.get("stat") or {}
-            text_w = Inches(6.6) if img or (lay == "stat" and st.get("value")) else Inches(11.85)
+            text_w = Inches(6.6) if img or (lay == "stat" and st.get("value")) or has_chart else Inches(11.85)
             items = pts[:4]
             ih = Inches(4.55) / max(len(items), 1)
             for i, p in enumerate(items):
@@ -976,7 +994,10 @@ class Deck:
                           self.fit(p.get("t", ""), tw, th, 17 if big else 14, 12 if big else 11), self.mu, spacing=1.1)
             rx = Inches(0.75) + text_w + Inches(0.4)
             rw = Inches(12.6) - rx
-            if img:
+            if has_chart:
+                self.glass(s, rx, top, rw, Inches(4.55))
+                self.chart(s, chd, rx + Inches(0.15), top + Inches(0.15), rw - Inches(0.3), Inches(4.25))
+            elif img:
                 self.picture(s, img, rx + Inches(0.06), top + Inches(0.06), rw - Inches(0.12), Inches(4.43))
             elif lay == "stat" and st.get("value"):
                 self.glass(s, rx, top, rw, Inches(4.55))
@@ -989,6 +1010,66 @@ class Deck:
         if d.get("notes"):
             s.notes_slide.notes_text_frame.text = d["notes"]
         self.footer(s)
+
+    def chart(self, s, ch, x, y, w, h, dark=None, font=None):
+        """📊 Tahrirlanadigan PowerPoint diagrammasi (bar / pie / line) — palitra ranglarida."""
+        from pptx.chart.data import CategoryChartData
+        from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION
+        labels = [str(v)[:24] for v in ch.get("labels", [])]
+        vals = []
+        for v in ch.get("values", []):
+            try:
+                vals.append(float(v))
+            except (TypeError, ValueError):
+                vals.append(0.0)
+        n = min(len(labels), len(vals), 8)
+        if n < 2:
+            return False
+        cd = CategoryChartData()
+        cd.categories = labels[:n]
+        cd.add_series(ch.get("title") or "", vals[:n])
+        kind = {"pie": XL_CHART_TYPE.DOUGHNUT, "line": XL_CHART_TYPE.LINE_MARKERS}.get(ch.get("type"), XL_CHART_TYPE.COLUMN_CLUSTERED)
+        gf = s.shapes.add_chart(kind, x, y, w, h, cd)
+        c = gf.chart
+        txc = _rgb(dark or self.tx)
+        c.font.size = Pt(13); c.font.color.rgb = txc; c.font.name = font or self.font
+        pal = [self.a1, self.a2, _mix(self.a1, "FFFFFF", 0.35), _mix(self.a2, "FFFFFF", 0.35), _mix(self.a1, "000000", 0.25),
+               _mix(self.a2, "000000", 0.25), _mix(self.a1, self.a2, 0.5), "9E9E9E"]
+        plot = c.plots[0]
+        plot.has_data_labels = True
+        dl = plot.data_labels
+        dl.font.size = Pt(12); dl.font.bold = True; dl.font.color.rgb = txc
+        unit = (ch.get("unit") or "").strip()
+        if unit in ("%", "foiz", "процент"):
+            dl.number_format = '0"%"'; dl.number_format_is_linked = False
+        if ch.get("type") == "pie":
+            c.has_legend = True; c.legend.position = XL_LEGEND_POSITION.RIGHT; c.legend.include_in_layout = False
+            c.legend.font.size = Pt(12); c.legend.font.color.rgb = txc
+            for i, pt in enumerate(plot.series[0].points):
+                pt.format.fill.solid(); pt.format.fill.fore_color.rgb = _rgb(pal[i % len(pal)])
+        else:
+            c.has_legend = False
+            ser = plot.series[0]
+            if ch.get("type") == "line":
+                ser.format.line.color.rgb = _rgb(self.a1); ser.format.line.width = Pt(3.5); ser.smooth = True
+                dl.position = XL_LABEL_POSITION.ABOVE
+            else:
+                plot.gap_width = 70
+                c.value_axis.minimum_scale = 0
+                for i, pt in enumerate(ser.points):
+                    pt.format.fill.solid(); pt.format.fill.fore_color.rgb = _rgb(pal[i % 2])
+                dl.position = XL_LABEL_POSITION.OUTSIDE_END
+            for ax in (c.category_axis, c.value_axis):
+                ax.tick_labels.font.size = Pt(12); ax.tick_labels.font.color.rgb = txc
+                ax.format.line.color.rgb = _rgb(_mix(dark or self.tx, "808080", 0.5))
+            c.value_axis.has_major_gridlines = True
+            c.value_axis.major_gridlines.format.line.color.rgb = _rgb(_mix(dark or self.tx, "808080", 0.75))
+        if ch.get("title"):
+            c.has_title = True
+            c.chart_title.text_frame.text = ch["title"] + (f" ({unit})" if unit and unit not in ("%",) else "")
+            r = c.chart_title.text_frame.paragraphs[0].runs[0]
+            r.font.size = Pt(15); r.font.bold = True; r.font.color.rgb = txc
+        return True
 
     # --- 📸 foto-split (chapda panel + strelka, o'ngda katta foto) va 🫀 callout (markazda obyekt, atrofida belgilar)
     def _crop(self, img, w, h):
@@ -1305,9 +1386,18 @@ class ArtDeck(Deck):
                 img = images[k - 1]; images[k - 1]["used"] = True
         except (TypeError, ValueError):
             pass
+        chd = d.get("chart") or {}
+        has_chart = chd.get("type") in ("bar", "pie", "line") and len(chd.get("values") or []) >= 2
+        if has_chart:
+            img = None
         s = self.art("content", img)
         c = self.c
-        pts = self.flat(d)
+        pts = self.flat(d)[:3] if has_chart else self.flat(d)
+        if has_chart:  # 📊 diagramma — rasm o'rnida, oq kartada (har qanday fonda o'qiladi)
+            zone = {"soft3d": (1240, 110, 640, 600), "crimson": (60, 70, 740, 560), "epic": (1140, 140, 720, 760)}[self.style]
+            zx, zy, zw, zh = zone
+            self.box(s, self.P(zx), self.P(zy), self.P(zw), self.P(zh), fill="FFFFFF", alpha=96, radius=0.06)
+            self.chart(s, chd, self.P(zx + 20), self.P(zy + 20), self.P(zw - 40), self.P(zh - 40), dark="2A2530", font="Arial")
         t = d.get("title", "")
         if self.style == "soft3d":
             self.T(s, 150, 160, 980, 120, t, 28 if len(t) <= 40 else 23, c["tx"], True, anchor=MSO_ANCHOR.BOTTOM, spacing=1.0)
