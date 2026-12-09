@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Slayd konstruktor — Birzumda</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0f0d16;--card:#1a1624;--line:#2c2638;--tx:#f3eef9;--mu:#a69bb8;--ac:#9b5cff;--ac2:#ff5ca8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+header h1{font-size:16px;margin:0;flex:1}
+.btn{border:0;border-radius:12px;padding:9px 12px;font:600 13px inherit;font-family:inherit;color:#fff;background:var(--line);cursor:pointer}
+.btn.pri{background:linear-gradient(135deg,var(--ac),var(--ac2))}
+.btn.ok{background:#1fa463}
+.btn:active{transform:scale(.96)}
+#stageWrap{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 12px 8px;border-bottom:1px solid var(--line)}
+#stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.5);background:#fff}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.tb{position:absolute;overflow:hidden;white-space:pre-wrap;word-break:break-word;line-height:1.15;outline:1px dashed transparent;transition:outline-color .2s}
+.tb.sel{outline-color:rgba(155,92,255,.9)}
+.tb.empty{color:rgba(128,128,128,.7)!important;font-style:italic}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:8px 0 0}
+.th{flex:0 0 auto;width:74px;aspect-ratio:16/9;border-radius:6px;border:2px solid transparent;overflow:hidden;position:relative;background:#333;cursor:pointer}
+.th.on{border-color:var(--ac)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th b{position:absolute;left:3px;bottom:1px;font-size:10px;color:#fff;text-shadow:0 0 3px #000}
+.th.add{display:grid;place-items:center;font-size:22px;background:var(--card);border:2px dashed var(--line)}
+#tabs{display:flex;gap:4px;padding:10px 12px 0;overflow-x:auto}
+.tab{flex:0 0 auto;padding:8px 12px;border-radius:999px;background:var(--card);color:var(--mu);font-weight:600;cursor:pointer;border:0;font-family:inherit;font-size:13px}
+.tab.on{background:var(--ac);color:#fff}
+.pane{display:none;padding:12px}
+.pane.on{display:block}
+.row{margin-bottom:14px}
+.row>label{display:flex;justify-content:space-between;color:var(--mu);font-size:12px;margin-bottom:6px}
+.row>label b{color:var(--tx)}
+input[type=range]{width:100%;accent-color:var(--ac)}
+textarea,input[type=text],select{width:100%;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:10px;font:14px inherit;font-family:inherit}
+textarea{min-height:90px;resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid.c3{grid-template-columns:repeat(3,1fr)}
+.opt{border-radius:10px;overflow:hidden;border:2px solid transparent;background:var(--card);cursor:pointer;text-align:center;font-size:11px;color:var(--mu);padding-bottom:4px}
+.opt.on{border-color:var(--ac);color:var(--tx)}
+.opt canvas,.opt .lay{width:100%;aspect-ratio:16/9;display:block;background:#fff}
+.lay{position:relative}
+.lay i{position:absolute;background:#9b5cff55;border-radius:2px}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw span{width:30px;height:30px;border-radius:50%;border:2px solid #fff3;cursor:pointer}
+.sw span.on{border-color:#fff;transform:scale(1.12)}
+.sw input[type=color]{width:30px;height:30px;border:0;padding:0;background:none;border-radius:50%}
+.seg{display:flex;gap:6px}
+.seg button{flex:1}
+.seg button.on{background:var(--ac)}
+.hint{color:var(--mu);font-size:12px;margin:2px 0 10px}
+#foot{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:16px 12px 14px;display:flex;gap:8px}
+#foot .btn{flex:1;padding:13px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:99;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><h1 id="hTitle">🛠 Slayd konstruktor</h1><button class="btn" id="bLang">🌐</button></header>
+<div id="stageWrap">
+  <div id="stage"><canvas id="cv" width="1600" height="900"></canvas></div>
+  <div id="strip"></div>
+</div>
+<div id="tabs"></div>
+<div class="pane" id="p-text"></div>
+<div class="pane" id="p-theme"></div>
+<div class="pane" id="p-color"></div>
+<div class="pane" id="p-layout"></div>
+<div class="pane" id="p-photo"></div>
+<div id="foot"><button class="btn" id="bDel">🗑</button><button class="btn pri" id="bDone"></button></div>
+<div id="toast"></div>
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const Q = new URLSearchParams(location.search);
+let lang = Q.get("lang") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code === "ru" ? "ru" : "uz");
+if (!["uz","ru","en"].includes(lang)) lang = "uz";
+const T = {
+ uz:{title:"🛠 Slayd konstruktor",tabs:["🔤 Matn","🎨 Mavzu","🌈 Rang","📐 Maket","🖼 Rasm"],done:"✅ Tayyor — PPTX olish",
+  tt:"Sarlavha",tb:"Matn (har qator — alohida punkt)",tb2:"Ikkinchi ustun",ts:"Sarlavha o'lchami",bs:"Matn o'lchami",font:"Shrift",align:"Tekislash",
+  bold:"Qalin sarlavha",bul:"Punkt belgisi (•)",ai:"✨ AI matn yozib bersin",theme:"Hamma slaydga qo'llash",deco:"Bezak kuchi",
+  bg:"Fon rangi",acc:"Asosiy rang (bezak)",tcol:"Sarlavha rangi",bcol:"Matn rangi",photo:"📷 Rasm tanlash",ph_rm:"Rasmni olib tashlash",
+  dim:"Rasm ustidagi qoraytirish",zoom:"Rasm masshtabi",posx:"Rasm joyi (chap ↔ o'ng)",phHint:"Rasm «Matn + rasm» yoki «To'liq rasm» maketida ko'rinadi.",
+  lays:["Titul","Sarlavha + matn","Matn + rasm","Rasm + matn","2 ustun","Bo'lim","To'liq rasm"],
+  ph_t:"Sarlavhani yozing…",ph_b:"Matnni yozing…",sending:"⏳ Slaydlar tayyorlanmoqda…",sent:"🎉 Tayyor! PPTX fayl botga yuborildi",
+  err:"Xatolik: ",openTg:"Botdagi «🛠 Konstruktor» tugmasi orqali oching",del:"Slayd o'chirildi",aiw:"⏳ AI yozmoqda…",aiNeed:"Avval sarlavha yozing",
+  fonts:["Arial","Calibri","Times New Roman","Georgia","Verdana","Trebuchet MS"],al:["Chap","O'rta","O'ng"],last:"Kamida 1 slayd bo'lishi kerak",
+  themes:["Toza","Chap polosa","Burchak","To'lqin","Ramka","Doiralar","Gradient","Qirra","Nuqtalar","Lenta","Qorong'i","Qog'oz"]},
+ ru:{title:"🛠 Конструктор слайдов",tabs:["🔤 Текст","🎨 Тема","🌈 Цвет","📐 Макет","🖼 Фото"],done:"✅ Готово — получить PPTX",
+  tt:"Заголовок",tb:"Текст (каждая строка — пункт)",tb2:"Вторая колонка",ts:"Размер заголовка",bs:"Размер текста",font:"Шрифт",align:"Выравнивание",
+  bold:"Жирный заголовок",bul:"Маркер (•)",ai:"✨ Пусть ИИ напишет текст",theme:"Применить ко всем слайдам",deco:"Сила декора",
+  bg:"Цвет фона",acc:"Основной цвет (декор)",tcol:"Цвет заголовка",bcol:"Цвет текста",photo:"📷 Выбрать фото",ph_rm:"Убрать фото",
+  dim:"Затемнение фото",zoom:"Масштаб фото",posx:"Положение фото (лево ↔ право)",phHint:"Фото видно в макетах «Текст + фото» и «Фото на весь слайд».",
+  lays:["Титул","Заголовок + текст","Текст + фото","Фото + текст","2 колонки","Раздел","Фото на весь"],
+  ph_t:"Напишите заголовок…",ph_b:"Напишите текст…",sending:"⏳ Готовлю слайды…",sent:"🎉 Готово! PPTX отправлен в бот",
+  err:"Ошибка: ",openTg:"Откройте через кнопку «🛠 Конструктор» в боте",del:"Слайд удалён",aiw:"⏳ ИИ пишет…",aiNeed:"Сначала напишите заголовок",
+  fonts:["Arial","Calibri","Times New Roman","Georgia","Verdana","Trebuchet MS"],al:["Слева","По центру","Справа"],last:"Нужен хотя бы 1 слайд",
+  themes:["Чистая","Полоса слева","Уголки","Волна","Рамка","Круги","Градиент","Грани","Точки","Лента","Тёмная","Бумага"]},
+ en:{title:"🛠 Slide builder",tabs:["🔤 Text","🎨 Theme","🌈 Color","📐 Layout","🖼 Photo"],done:"✅ Done — get PPTX",
+  tt:"Title",tb:"Text (each line is a bullet)",tb2:"Second column",ts:"Title size",bs:"Text size",font:"Font",align:"Align",
+  bold:"Bold title",bul:"Bullets (•)",ai:"✨ Let AI write the text",theme:"Apply to all slides",deco:"Decor strength",
+  bg:"Background",acc:"Accent (decor)",tcol:"Title color",bcol:"Text color",photo:"📷 Choose photo",ph_rm:"Remove photo",
+  dim:"Photo darkening",zoom:"Photo zoom",posx:"Photo position (left ↔ right)",phHint:"The photo shows in «Text + photo» and «Full photo» layouts.",
+  lays:["Title","Title + text","Text + photo","Photo + text","2 columns","Section","Full photo"],
+  ph_t:"Type a title…",ph_b:"Type your text…",sending:"⏳ Building slides…",sent:"🎉 Done! The PPTX was sent to the bot",
+  err:"Error: ",openTg:"Open it via «🛠 Builder» in the bot",del:"Slide deleted",aiw:"⏳ AI is writing…",aiNeed:"Write a title first",
+  fonts:["Arial","Calibri","Times New Roman","Georgia","Verdana","Trebuchet MS"],al:["Left","Center","Right"],last:"Keep at least 1 slide",
+  themes:["Clean","Side band","Corners","Wave","Frame","Circles","Gradient","Facets","Dots","Ribbon","Dark","Paper"]}};
+const t = k => T[lang][k];
+
+// --- mavzular: standart ranglar (har biri PowerPoint'dagidek oddiy)
+const THEMES = [
+ {bg:"#ffffff",acc:"#2e75b6",tc:"#1f1f1f",bc:"#333333"}, {bg:"#ffffff",acc:"#1f4e79",tc:"#1f4e79",bc:"#262626"},
+ {bg:"#ffffff",acc:"#c0504d",tc:"#7f1d1d",bc:"#262626"}, {bg:"#ffffff",acc:"#0e8c7f",tc:"#0b4f48",bc:"#263238"},
+ {bg:"#fbfaf7",acc:"#8064a2",tc:"#3f2d63",bc:"#2d2d2d"}, {bg:"#ffffff",acc:"#f79646",tc:"#7a3e06",bc:"#2d2d2d"},
+ {bg:"#1f3864",acc:"#5b9bd5",tc:"#ffffff",bc:"#eef3fb"}, {bg:"#ffffff",acc:"#4f8a3c",tc:"#2f5320",bc:"#262626"},
+ {bg:"#f2f2f2",acc:"#203864",tc:"#203864",bc:"#262626"}, {bg:"#ffffff",acc:"#7030a0",tc:"#ffffff",bc:"#262626"},
+ {bg:"#1e1e24",acc:"#00b0f0",tc:"#ffffff",bc:"#e6e6e6"}, {bg:"#f6efe0",acc:"#8b5e3c",tc:"#4a2f1b",bc:"#3b2a1d"}];
+// maketlar: kasr koordinatalar (x, y, w, h)
+const LAYS = [
+ {t:[.08,.30,.84,.24],b:[.14,.58,.72,.24],align:1},
+ {t:[.07,.07,.86,.15],b:[.07,.25,.86,.68]},
+ {t:[.07,.07,.86,.15],b:[.07,.25,.48,.68],img:[.58,.25,.36,.64]},
+ {t:[.07,.07,.86,.15],b:[.45,.25,.48,.68],img:[.06,.25,.36,.64]},
+ {t:[.07,.07,.86,.15],b:[.07,.25,.42,.68],b2:[.51,.25,.42,.68]},
+ {t:[.08,.36,.84,.28],align:1},
+ {t:[.07,.66,.86,.16],b:[.07,.82,.86,.12],full:1}];
+
+const blank = () => ({lay:1,theme:0,deco:60,bg:THEMES[0].bg,acc:THEMES[0].acc,tc:THEMES[0].tc,bc:THEMES[0].bc,
+  title:"",body:"",body2:"",ts:36,bs:20,font:"Arial",align:0,bold:true,bul:true,img:null,dim:35,zoom:100,posx:50});
+let S = {slides:[Object.assign(blank(),{lay:0,ts:44,bs:22})], cur:0};
+try { const s = JSON.parse(localStorage.getItem("bz_builder") || "null"); if (s && s.slides && s.slides.length) S = s; } catch (e) {}
+const save = () => { try { localStorage.setItem("bz_builder", JSON.stringify(S)); } catch (e) {} };
+const cur = () => S.slides[S.cur];
+const IMGC = {};
+function imgOf(src, cb) { if (!src) return null; if (IMGC[src] && IMGC[src].complete) return IMGC[src];
+  if (!IMGC[src]) { const im = new Image(); im.onload = () => cb && cb(); im.src = src; IMGC[src] = im; } return null; }
+
+// --- fon chizish (ko'rinish va eksport uchun bir xil)
+function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function drawBg(ctx, W, H, s, redraw) {
+  const A = Math.max(0, Math.min(1, s.deco / 100)), ac = s.acc;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = s.bg; ctx.fillRect(0, 0, W, H);
+  const k = W / 1600;
+  switch (s.theme) {
+    case 1: ctx.fillStyle = hexA(ac, A); ctx.fillRect(0, 0, 60 * k, H); ctx.fillStyle = hexA(ac, A * .35); ctx.fillRect(60 * k, 0, 14 * k, H); break;
+    case 2: ctx.fillStyle = hexA(ac, A); ctx.beginPath(); ctx.moveTo(W, H); ctx.lineTo(W - 420 * k, H); ctx.lineTo(W, H - 300 * k); ctx.fill();
+      ctx.fillStyle = hexA(ac, A * .45); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(260 * k, 0); ctx.lineTo(0, 180 * k); ctx.fill(); break;
+    case 3: for (let j = 0; j < 3; j++) { ctx.fillStyle = hexA(ac, A * (0.25 + j * .25)); ctx.beginPath(); ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H - (70 + j * 30) * k + Math.sin(x / (180 * k) + j) * 26 * k);
+        ctx.lineTo(W, H); ctx.fill(); } break;
+    case 4: ctx.strokeStyle = hexA(ac, A); ctx.lineWidth = 6 * k; ctx.strokeRect(36 * k, 36 * k, W - 72 * k, H - 72 * k);
+      ctx.lineWidth = 2 * k; ctx.strokeRect(52 * k, 52 * k, W - 104 * k, H - 104 * k); break;
+    case 5: [[W * .92, H * .15, 260], [W * .78, H * .95, 200], [W * .05, H * .9, 120]].forEach(([x, y, r], i) => {
+        ctx.fillStyle = hexA(ac, A * (i ? .25 : .4)); ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.fill(); }); break;
+    case 6: { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, s.bg); g.addColorStop(1, hexA(ac, .25 + A * .6));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); } break;
+    case 7: ctx.fillStyle = hexA(ac, A); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(120 * k, 0); ctx.lineTo(40 * k, H); ctx.lineTo(0, H); ctx.fill();
+      ctx.fillStyle = hexA(ac, A * .5); ctx.beginPath(); ctx.moveTo(120 * k, 0); ctx.lineTo(190 * k, 0); ctx.lineTo(70 * k, H); ctx.lineTo(40 * k, H); ctx.fill(); break;
+    case 8: ctx.fillStyle = hexA(ac, A * .8); for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) {
+        ctx.beginPath(); ctx.arc(W - 60 * k - x * 34 * k, 60 * k + y * 34 * k, 5 * k, 0, 7); ctx.fill(); } break;
+    case 9: ctx.fillStyle = hexA(ac, .35 + A * .65); ctx.fillRect(0, 0, W, H * .22); ctx.fillStyle = hexA(ac, A * .4); ctx.fillRect(0, H * .22, W, 8 * k); break;
+    case 10: ctx.fillStyle = hexA(ac, A); ctx.fillRect(W * .07, H * .225, 180 * k, 6 * k); ctx.fillRect(0, H - 10 * k, W, 10 * k); break;
+    case 11: ctx.strokeStyle = hexA(ac, A * .6); ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(W * .07, H * .225); ctx.lineTo(W * .93, H * .225); ctx.stroke();
+      ctx.fillStyle = hexA(ac, A * .08); for (let i = 0; i < 400; i++) ctx.fillRect((i * 97) % W, (i * 57) % H, 2 * k, 2 * k); break;
+  }
+  const L = LAYS[s.lay];
+  const im = imgOf(s.img, redraw);
+  if (im && (L.img || L.full)) {
+    const [x, y, w, h] = L.full ? [0, 0, 1, 1] : L.img;
+    const bx = x * W, by = y * H, bw = w * W, bh = h * H;
+    const z = s.zoom / 100, r = Math.max(bw / im.width, bh / im.height) * z;
+    const iw = im.width * r, ih = im.height * r, ox = bx + (bw - iw) * (s.posx / 100), oy = by + (bh - ih) / 2;
+    ctx.save(); ctx.beginPath(); if (ctx.roundRect && !L.full) ctx.roundRect(bx, by, bw, bh, 14 * k); else ctx.rect(bx, by, bw, bh); ctx.clip();
+    ctx.drawImage(im, ox, oy, iw, ih);
+    if (L.full) { const g = ctx.createLinearGradient(0, H * .4, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(0,0,0,${.3 + s.dim / 100 * .7})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    else if (s.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${s.dim / 250})`; ctx.fillRect(bx, by, bw, bh); }
+    ctx.restore();
+  } else if (L.img) {
+    const [x, y, w, h] = L.img; ctx.strokeStyle = hexA(ac, .5); ctx.setLineDash([12 * k, 10 * k]); ctx.lineWidth = 3 * k;
+    ctx.strokeRect(x * W, y * H, w * W, h * H); ctx.setLineDash([]);
+  }
+}
+
+// --- matn qutilari (ko'rinish va eksport uchun)
+function boxes(s) {
+  const L = LAYS[s.lay], out = [];
+  const al = L.align != null ? L.align : s.align;
+  const tc = s.theme === 9 && [1, 2, 3, 4].includes(s.lay) ? "#ffffff" : s.tc;
+  if (L.full) out.push({k:"t", r:L.t, text:s.title, pt:s.ts, color:"#ffffff", bold:s.bold, align:s.align, bul:false});
+  else out.push({k:"t", r:L.t, text:s.title, pt:s.ts, color:tc, bold:s.bold, align:al, bul:false});
+  if (L.b) out.push({k:"b", r:L.b, text:s.body, pt:L.full ? Math.round(s.bs * .9) : s.bs, color:L.full ? "#f2f2f2" : s.bc, bold:false,
+                     align:L.full ? s.align : al, bul:s.bul && !L.full && s.lay !== 0});
+  if (L.b2) out.push({k:"b2", r:L.b2, text:s.body2, pt:s.bs, color:s.bc, bold:false, align:s.align, bul:s.bul});
+  return out;
+}
+function fmtText(text, bul) { return bul ? text.split("\n").filter(x => x.trim()).map(x => "• " + x.trim()).join("\n") : text; }
+
+// --- ko'rinish
+const stage = document.getElementById("stage"), cv = document.getElementById("cv"), cx = cv.getContext("2d");
+let selBox = "t";
+function render() {
+  const s = cur();
+  drawBg(cx, cv.width, cv.height, s, render);
+  stage.querySelectorAll(".tb").forEach(e => e.remove());
+  const Wp = stage.clientWidth || 360, Hp = Wp * 9 / 16;
+  boxes(s).forEach(b => {
+    const d = document.createElement("div"); d.className = "tb" + (b.k === selBox ? " sel" : "") + (b.text ? "" : " empty");
+    const [x, y, w, h] = b.r; Object.assign(d.style, {left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%",
+      fontSize: (b.pt * Wp / 960) + "px", color: b.color, fontWeight: b.bold ? 700 : 400, fontFamily: `"${s.font}", Arial, sans-serif`,
+      textAlign: ["left", "center", "right"][b.align]});
+    if (s.lay === 0 || s.lay === 5) { d.style.display = "flex"; d.style.alignItems = b.k === "t" ? "flex-end" : "flex-start";
+      d.style.justifyContent = ["flex-start", "center", "flex-end"][b.align]; }
+    if (LAYS[s.lay].full && b.k === "t") { d.style.display = "flex"; d.style.alignItems = "flex-end"; }
+    d.textContent = b.text ? fmtText(b.text, b.bul) : (b.k === "t" ? t("ph_t") : t("ph_b"));
+    d.onclick = () => { selBox = b.k; tab(0); render(); const el = document.getElementById(b.k === "t" ? "iTitle" : b.k === "b2" ? "iBody2" : "iBody"); el && el.focus(); };
+    stage.appendChild(d);
+  });
+  strip(); save();
+}
+function thumb(s) { const c = document.createElement("canvas"); c.width = 320; c.height = 180; const g = c.getContext("2d");
+  drawBg(g, 320, 180, s); boxes(s).forEach(b => { if (!b.text) return; g.fillStyle = b.color; g.font = `${b.bold ? "bold " : ""}${b.pt * 320 / 960}px Arial`;
+    const lines = fmtText(b.text, b.bul).split("\n").slice(0, 6); lines.forEach((ln, i) => g.fillText(ln.slice(0, 40), b.r[0] * 320, b.r[1] * 180 + (i + 1) * b.pt * 320 / 960 * 1.15)); });
+  return c.toDataURL("image/jpeg", .6); }
+let stripTimer;
+function strip() { clearTimeout(stripTimer); stripTimer = setTimeout(() => {
+  const el = document.getElementById("strip"); el.innerHTML = "";
+  S.slides.forEach((s, i) => { const d = document.createElement("div"); d.className = "th" + (i === S.cur ? " on" : "");
+    d.innerHTML = `<img src="${thumb(s)}"><b>${i + 1}</b>`; d.onclick = () => { S.cur = i; selBox = "t"; build(); render(); }; el.appendChild(d); });
+  const a = document.createElement("div"); a.className = "th add"; a.textContent = "+"; a.onclick = addSlide; el.appendChild(a);
+}, 120); }
+function addSlide() { const p = cur(); const n = Object.assign(blank(), {theme:p.theme, deco:p.deco, bg:p.bg, acc:p.acc, tc:p.tc, bc:p.bc, font:p.font,
+  ts:p.lay === 0 ? 36 : p.ts, bs:p.lay === 0 ? 20 : p.bs, bold:p.bold, bul:p.bul});
+  S.slides.splice(S.cur + 1, 0, n); S.cur++; build(); render(); setTimeout(() => document.getElementById("strip").scrollLeft = 9999, 200); hap(); }
+
+// --- boshqaruv panellari
+function tab(i) { document.querySelectorAll(".tab").forEach((e, j) => e.classList.toggle("on", i === j));
+  document.querySelectorAll(".pane").forEach((e, j) => e.classList.toggle("on", i === j)); }
+function slider(id, label, min, max, key, unit) { return `<div class="row"><label>${label}<b id="v-${id}">${cur()[key]}${unit || ""}</b></label>
+  <input type="range" id="${id}" min="${min}" max="${max}" value="${cur()[key]}" data-k="${key}" data-u="${unit || ""}"></div>`; }
+function build() {
+  const s = cur();
+  document.getElementById("hTitle").textContent = t("title");
+  document.getElementById("bDone").textContent = t("done");
+  document.getElementById("tabs").innerHTML = t("tabs").map((x, i) => `<button class="tab" onclick="tab(${i})">${x}</button>`).join("");
+  document.getElementById("p-text").innerHTML = `
+   <div class="row"><label>${t("tt")}</label><input type="text" id="iTitle" value="${esc(s.title)}" placeholder="${t("ph_t")}"></div>
+   ${LAYS[s.lay].b ? `<div class="row"><label>${t("tb")}</label><textarea id="iBody" placeholder="${t("ph_b")}">${esc(s.body)}</textarea></div>
+     <button class="btn" id="bAI" style="width:100%;margin:-4px 0 14px">${t("ai")}</button>` : ""}
+   ${LAYS[s.lay].b2 ? `<div class="row"><label>${t("tb2")}</label><textarea id="iBody2">${esc(s.body2)}</textarea></div>` : ""}
+   ${slider("rTs", t("ts"), 16, 72, "ts", " pt")}${slider("rBs", t("bs"), 10, 40, "bs", " pt")}
+   <div class="row"><label>${t("font")}</label><select id="iFont">${t("fonts").map(f => `<option ${f === s.font ? "selected" : ""} style="font-family:'${f}'">${f}</option>`).join("")}</select></div>
+   <div class="row"><label>${t("align")}</label><div class="seg">${t("al").map((a, i) => `<button class="btn ${s.align === i ? "on" : ""}" data-al="${i}">${a}</button>`).join("")}</div></div>
+   <div class="row seg"><button class="btn ${s.bold ? "on" : ""}" id="bBold">${t("bold")}</button><button class="btn ${s.bul ? "on" : ""}" id="bBul">${t("bul")}</button></div>`;
+  document.getElementById("p-theme").innerHTML = `<div class="grid c3">${THEMES.map((th, i) => `<div class="opt ${s.theme === i ? "on" : ""}" data-th="${i}"><canvas width="160" height="90"></canvas>${t("themes")[i]}</div>`).join("")}</div>
+   <div style="height:12px"></div>${slider("rDeco", t("deco"), 0, 100, "deco", "%")}<button class="btn" id="bAll" style="width:100%">${t("theme")}</button>`;
+  const sw = (key, list) => `<div class="sw" data-key="${key}">${list.map(c => `<span style="background:${c}" data-c="${c}" class="${s[key] === c ? "on" : ""}"></span>`).join("")}<input type="color" value="${s[key]}" data-key="${key}"></div>`;
+  const P = ["#ffffff", "#f2f2f2", "#fbfaf7", "#f6efe0", "#e8f1fb", "#fdecef", "#1f3864", "#1e1e24", "#0b3d2e", "#3b0a1e"];
+  const A = ["#2e75b6", "#1f4e79", "#c0504d", "#0e8c7f", "#8064a2", "#f79646", "#4f8a3c", "#7030a0", "#00b0f0", "#e91e63", "#ffc000", "#262626"];
+  const TX = ["#000000", "#1f1f1f", "#262626", "#1f4e79", "#7f1d1d", "#3f2d63", "#2f5320", "#ffffff", "#f2f2f2", "#ffc000"];
+  document.getElementById("p-color").innerHTML = `<div class="row"><label>${t("bg")}</label>${sw("bg", P)}</div><div class="row"><label>${t("acc")}</label>${sw("acc", A)}</div>
+   <div class="row"><label>${t("tcol")}</label>${sw("tc", TX)}</div><div class="row"><label>${t("bcol")}</label>${sw("bc", TX)}</div>`;
+  document.getElementById("p-layout").innerHTML = `<div class="grid c3">${LAYS.map((L, i) => `<div class="opt ${s.lay === i ? "on" : ""}" data-lay="${i}"><div class="lay">${
+    ["t", "b", "b2", "img"].filter(k => L[k]).map(k => `<i style="left:${L[k][0] * 100}%;top:${L[k][1] * 100}%;width:${L[k][2] * 100}%;height:${L[k][3] * 100}%;${k === "img" ? "background:#ff5ca855" : ""}"></i>`).join("")
+    }${L.full ? `<i style="inset:0;background:#ff5ca833"></i>` : ""}</div>${t("lays")[i]}</div>`).join("")}</div>`;
+  document.getElementById("p-photo").innerHTML = `<p class="hint">${t("phHint")}</p>
+   <label class="btn pri" style="display:block;text-align:center;margin-bottom:10px">${t("photo")}<input type="file" accept="image/*" id="iImg" hidden></label>
+   ${s.img ? `<button class="btn" id="bImgRm" style="width:100%;margin-bottom:14px">${t("ph_rm")}</button>` : ""}
+   ${slider("rZoom", t("zoom"), 100, 250, "zoom", "%")}${slider("rPos", t("posx"), 0, 100, "posx", "%")}${slider("rDim", t("dim"), 0, 100, "dim", "%")}`;
+  // tab holati
+  const on = [...document.querySelectorAll(".pane")].findIndex(p => p.classList.contains("on"));
+  tab(on < 0 ? 0 : on);
+  // mavzu kichik rasmlari
+  document.querySelectorAll("[data-th]").forEach(o => { const i = +o.dataset.th, th = THEMES[i];
+    drawBg(o.querySelector("canvas").getContext("2d"), 160, 90, Object.assign({}, s, {theme:i, bg:th.bg, acc:th.acc, img:null, lay:1, deco:70}));
+    const g = o.querySelector("canvas").getContext("2d"); g.fillStyle = i === 9 ? "#fff" : th.tc; g.font = "bold 12px Arial"; g.fillText("Aa", 14, 22);
+    o.onclick = () => { Object.assign(cur(), {theme:i, bg:th.bg, acc:th.acc, tc:th.tc, bc:th.bc}); hap(); build(); render(); }; });
+  bind();
+}
+function esc(x) { return (x || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+function bind() {
+  const s = cur();
+  const on = (id, ev, f) => { const e = document.getElementById(id); e && e.addEventListener(ev, f); };
+  on("iTitle", "input", e => { s.title = e.target.value; render(); });
+  on("iBody", "input", e => { s.body = e.target.value; render(); });
+  on("iBody2", "input", e => { s.body2 = e.target.value; render(); });
+  on("iFont", "change", e => { s.font = e.target.value; render(); });
+  on("bBold", "click", () => { s.bold = !s.bold; build(); render(); });
+  on("bBul", "click", () => { s.bul = !s.bul; build(); render(); });
+  on("bAll", "click", () => { S.slides.forEach(x => Object.assign(x, {theme:s.theme, deco:s.deco, bg:s.bg, acc:s.acc, tc:s.tc, bc:s.bc, font:s.font})); hap(); toast("✅"); render(); });
+  on("bImgRm", "click", () => { s.img = null; build(); render(); });
+  on("bAI", "click", aiFill);
+  on("iImg", "change", e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); const k = Math.min(1, 1400 / Math.max(im.width, im.height));
+      c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      s.img = c.toDataURL("image/jpeg", .85); if (!LAYS[s.lay].img && !LAYS[s.lay].full) s.lay = 2; build(); render(); }; im.src = r.result; };
+    r.readAsDataURL(f); });
+  document.querySelectorAll("input[type=range]").forEach(r => r.oninput = () => { s[r.dataset.k] = +r.value;
+    document.getElementById("v-" + r.id).textContent = r.value + r.dataset.u; render(); });
+  document.querySelectorAll("[data-al]").forEach(b => b.onclick = () => { s.align = +b.dataset.al; build(); render(); });
+  document.querySelectorAll("[data-lay]").forEach(b => b.onclick = () => { s.lay = +b.dataset.lay; hap(); build(); render(); });
+  document.querySelectorAll(".sw span").forEach(sp => sp.onclick = () => { s[sp.parentNode.dataset.key] = sp.dataset.c; build(); render(); });
+  document.querySelectorAll(".sw input").forEach(ip => ip.oninput = () => { s[ip.dataset.key] = ip.value; render(); });
+}
+function toast(m, ms) { const e = document.getElementById("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), ms || 2200); }
+function hap() { try { tg && tg.HapticFeedback.impactOccurred("light"); } catch (e) {} }
+
+async function aiFill() {
+  const s = cur(); if (!s.title.trim()) return toast(t("aiNeed"));
+  if (!tg || !tg.initData) return toast(t("openTg"));
+  toast(t("aiw"), 20000);
+  try { const r = await fetch("/api/builder/ai", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({initData: tg.initData, title: s.title, deck: S.slides[0].title, lang})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+    s.body = d.text; build(); render(); toast("✨");
+  } catch (e) { toast(t("err") + e.message); }
+}
+document.getElementById("bDel").onclick = () => { if (S.slides.length < 2) return toast(t("last"));
+  S.slides.splice(S.cur, 1); S.cur = Math.max(0, S.cur - 1); toast(t("del")); build(); render(); };
+document.getElementById("bDone").onclick = async () => {
+  if (!tg || !tg.initData) return toast(t("openTg"));
+  toast(t("sending"), 60000);
+  const c = document.createElement("canvas"); c.width = 1600; c.height = 900; const g = c.getContext("2d");
+  const slides = [];
+  for (const s of S.slides) {
+    if (s.img) await new Promise(res => { const im = imgOf(s.img, res); if (im) res(); setTimeout(res, 3000); });
+    drawBg(g, 1600, 900, s);
+    slides.push({bg: c.toDataURL("image/jpeg", .86), font: s.font, mid: s.lay === 0 || s.lay === 5, full: !!LAYS[s.lay].full,
+      texts: boxes(s).filter(b => b.text && b.text.trim()).map(b => ({k:b.k, x:b.r[0], y:b.r[1], w:b.r[2], h:b.r[3], text:b.text, pt:b.pt,
+        color:b.color, bold:b.bold, align:b.align, bul:b.bul}))});
+  }
+  try { const r = await fetch("/api/builder", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({initData: tg.initData, lang, name: S.slides[0].title || "Taqdimot", slides})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+    toast(t("sent"), 4000); try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+    setTimeout(() => tg.close(), 2200);
+  } catch (e) { toast(t("err") + e.message, 5000); }
+};
+document.getElementById("bLang").onclick = () => { lang = {uz:"ru", ru:"en", en:"uz"}[lang]; build(); render(); };
+window.addEventListener("resize", render);
+build(); render();
+</script>
+</body>
+</html>

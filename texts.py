@@ -478,13 +478,13 @@ TX = {
 # Bot menyusidagi buyruqlar (chap pastdagi «Menu» tugmasi)
 COMMANDS = {
     "uz": [("start", "Botni ishga tushirish"), ("order", "Buyurtma berish"), ("bonus", "Bonus va aksiyalar"),
-           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"), ("insta", "Instagram — −50% chegirma"), ("eslatma", "Deadline eslatma"), ("asbob", "Tarjima, matnni yaxshilash"), ("reyting", "Hafta tanlovi — bepul obuna"), ("tugilgan", "Tug'ilgan kun sovg'asi"),
+           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"), ("insta", "Instagram — −50% chegirma"), ("eslatma", "Deadline eslatma"), ("konstruktor", "Slaydni o'zingiz yig'ing"), ("asbob", "Tarjima, matnni yaxshilash"), ("reyting", "Hafta tanlovi — bepul obuna"), ("tugilgan", "Tug'ilgan kun sovg'asi"),
            ("privacy", "Maxfiylik siyosati")],
     "ru": [("start", "Запустить бота"), ("order", "Сделать заказ"), ("bonus", "Бонусы и акции"),
-           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"), ("insta", "Instagram — скидка −50%"), ("eslatma", "Напоминание о дедлайне"), ("asbob", "Перевод, улучшение текста"), ("reyting", "Конкурс недели — подписка"), ("tugilgan", "Подарок на день рождения"),
+           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"), ("insta", "Instagram — скидка −50%"), ("eslatma", "Напоминание о дедлайне"), ("konstruktor", "Соберите слайды сами"), ("asbob", "Перевод, улучшение текста"), ("reyting", "Конкурс недели — подписка"), ("tugilgan", "Подарок на день рождения"),
            ("privacy", "Политика конфиденциальности")],
     "en": [("start", "Start the bot"), ("order", "Place an order"), ("bonus", "Bonuses & promos"),
-           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"), ("insta", "Instagram — 50% off"), ("eslatma", "Deadline reminder"), ("asbob", "Translate, improve text"), ("reyting", "Weekly contest — free plan"), ("tugilgan", "Birthday gift"),
+           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"), ("insta", "Instagram — 50% off"), ("eslatma", "Deadline reminder"), ("konstruktor", "Build slides yourself"), ("asbob", "Translate, improve text"), ("reyting", "Weekly contest — free plan"), ("tugilgan", "Birthday gift"),
            ("privacy", "Privacy policy")],
 }
 

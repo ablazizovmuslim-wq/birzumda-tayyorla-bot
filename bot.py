@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import sqlite3
+import time
 from datetime import datetime, timedelta
 from urllib.parse import quote
 from pathlib import Path
@@ -7083,6 +7084,16 @@ def make_web_app(bot: Bot | None = None):
     if (SAMPLES / "4_Reklama.mp4").exists():
         app.router.add_get("/4_Reklama.mp4", video)
     app.router.add_get("/privacy.html", privacy)
+
+    # 🛠 Slayd konstruktor (Mini App sahifasi + API)
+    async def builder_page(_):
+        return web.FileResponse(WEBAPP_DIR / "builder.html")
+
+    app.router.add_get("/builder", builder_page)
+    app.router.add_get("/builder.html", builder_page)
+    if bot is not None:
+        app.router.add_post("/api/builder", lambda r: builder_api(r, bot))
+        app.router.add_post("/api/builder/ai", builder_ai)
     # mybirzumda.uz sayti uchun API (/api/site/...)
     try:
         import site_api
@@ -7096,6 +7107,158 @@ def make_web_app(bot: Bot | None = None):
     except Exception as e:
         logging.warning("site_api ulanmadi: %s", e)
     return app
+
+
+# ================================================================== 🛠 slayd konstruktor: Mini App → PPTX
+BUILDER_TX = {"cap": {"uz": "🛠 <b>Konstruktorda yasalgan taqdimot</b> — {n} ta slayd ✨\n\nMatnlarni PowerPoint'da bemalol tahrirlashingiz mumkin.",
+                      "ru": "🛠 <b>Презентация из конструктора</b> — {n} слайдов ✨\n\nТексты можно свободно редактировать в PowerPoint.",
+                      "en": "🛠 <b>Presentation from the builder</b> — {n} slides ✨\n\nAll texts are editable in PowerPoint."},
+              "btn": {"uz": "🛠 Slayd konstruktor", "ru": "🛠 Конструктор слайдов", "en": "🛠 Slide builder"},
+              "intro": {"uz": "🛠 <b>Slayd konstruktor</b> — slaydni o'zingiz yig'ing!\n\n🎨 12 ta mavzu (PowerPoint uslubida) · 🌈 istalgan rang\n"
+                                "🔤 shrift va o'lchamlar (slayder bilan) · 📐 7 ta maket · 🖼 o'z rasmingiz\n"
+                                "👀 Har bir o'zgarish tepada darhol ko'rinadi. Tayyor bo'lgach — PPTX fayl shu yerga keladi. <b>Bepul!</b>",
+                        "ru": "🛠 <b>Конструктор слайдов</b> — соберите слайды сами!\n\n🎨 12 тем (в стиле PowerPoint) · 🌈 любой цвет\n"
+                                "🔤 шрифт и размеры (ползунками) · 📐 7 макетов · 🖼 своё фото\n"
+                                "👀 Каждое изменение сразу видно сверху. Готово — PPTX придёт сюда. <b>Бесплатно!</b>",
+                        "en": "🛠 <b>Slide builder</b> — make the slides yourself!\n\n🎨 12 themes (PowerPoint style) · 🌈 any color\n"
+                                "🔤 fonts and sizes (sliders) · 📐 7 layouts · 🖼 your own photo\n"
+                                "👀 Every change shows on top instantly. When done — the PPTX comes here. <b>Free!</b>"}}
+BUILDER_DAY = int(os.getenv("BUILDER_DAY", "15"))  # kuniga nechta PPTX
+
+
+def webapp_user(init_data: str):
+    """Telegram Mini App initData ni tekshiradi → user dict yoki None."""
+    import hashlib
+    import hmac
+    from urllib.parse import parse_qsl
+    try:
+        pairs = dict(parse_qsl(init_data or "", keep_blank_values=True))
+        h = pairs.pop("hash", "")
+        dcs = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
+        secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+        if not hmac.compare_digest(hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest(), h):
+            return None
+        if time.time() - int(pairs.get("auth_date", "0")) > 86400:
+            return None
+        return json.loads(pairs.get("user", "{}"))
+    except Exception:
+        return None
+
+
+def builder_pptx(slides: list) -> bytes:
+    import base64
+    from pptx import Presentation as _P
+    from pptx.util import Inches as _In, Pt as _Pt
+    from pptx.dml.color import RGBColor as _RGB
+    from pptx.enum.text import PP_ALIGN as _AL, MSO_ANCHOR as _AN
+    prs = _P()
+    prs.slide_width, prs.slide_height = _In(13.333), _In(7.5)
+    W, H = prs.slide_width, prs.slide_height
+    for sl in slides[:40]:
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        bg = str(sl.get("bg") or "")
+        if bg.startswith("data:image/jpeg;base64,"):
+            raw = base64.b64decode(bg.split(",", 1)[1])
+            if len(raw) < 3_000_000:
+                s.shapes.add_picture(io.BytesIO(raw), 0, 0, W, H).name = "Fon"
+        font = str(sl.get("font") or "Arial")[:40]
+        for tx in (sl.get("texts") or [])[:6]:
+            try:
+                x, y, w, h = (float(tx[k]) for k in ("x", "y", "w", "h"))
+                box = s.shapes.add_textbox(int(W * x), int(H * y), int(W * w), int(H * h))
+                tf = box.text_frame
+                tf.word_wrap = True
+                tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+                k = tx.get("k")
+                tf.vertical_anchor = _AN.BOTTOM if k == "t" and (sl.get("mid") or sl.get("full")) else _AN.TOP
+                lines = str(tx.get("text") or "")[:4000].split("\n")
+                if tx.get("bul"):
+                    lines = ["• " + ln.strip() for ln in lines if ln.strip()]
+                col = str(tx.get("color") or "#000000").lstrip("#")[:6]
+                for i, ln in enumerate(lines):
+                    p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+                    p.alignment = [_AL.LEFT, _AL.CENTER, _AL.RIGHT][int(tx.get("align") or 0) % 3]
+                    p.line_spacing = 1.1
+                    if tx.get("bul"):
+                        p.space_after = _Pt(6)
+                    r = p.add_run(); r.text = ln
+                    r.font.size = _Pt(max(8, min(96, float(tx.get("pt") or 18))))
+                    r.font.name = font; r.font.bold = bool(tx.get("bold"))
+                    r.font.color.rgb = _RGB.from_string(col.upper() if len(col) == 6 else "000000")
+            except Exception as e:
+                logging.warning("konstruktor matni: %s", e)
+    out = io.BytesIO(); prs.save(out)
+    return out.getvalue()
+
+
+async def builder_api(request, bot: Bot):
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"error": "bad_json"}, status=400)
+    u = webapp_user(body.get("initData"))
+    if not u:
+        return web.json_response({"error": "auth"}, status=403)
+    uid = int(u["id"])
+    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else L(uid)
+    slides = body.get("slides") or []
+    if not isinstance(slides, list) or not slides:
+        return web.json_response({"error": "empty"}, status=400)
+    key = f"bld_{uid}_{local_now():%Y-%m-%d}"
+    n = int(get_setting(key) or 0)
+    if n >= BUILDER_DAY and not is_admin(uid):
+        return web.json_response({"error": "limit"}, status=429)
+    try:
+        data = await asyncio.to_thread(builder_pptx, slides)
+        name = re.sub(r"[^\w\- ]+", "", str(body.get("name") or "Taqdimot"))[:50].strip() or "Taqdimot"
+        await bot.send_document(uid, BufferedInputFile(data, f"{name}.pptx"),
+                                caption=BUILDER_TX["cap"][lang].format(n=len(slides[:40])))
+    except Exception as e:
+        logging.warning("konstruktor: %s", e)
+        return web.json_response({"error": "build"}, status=500)
+    set_setting(key, str(n + 1))
+    return web.json_response({"ok": True})
+
+
+async def builder_ai(request):
+    """✨ Konstruktorda: sarlavhaga 4–5 ta qisqa punkt (Haiku, asboblar limiti bilan)."""
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"error": "bad_json"}, status=400)
+    u = webapp_user(body.get("initData"))
+    if not u:
+        return web.json_response({"error": "auth"}, status=403)
+    uid = int(u["id"])
+    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else "uz"
+    key = f"tool_{uid}_{local_now():%Y-%m-%d}"
+    used = int(get_setting(key) or 0)
+    lim = TOOL_FREE * 2 * (4 if active_sub(uid) else 1)
+    if used >= lim and not is_admin(uid):
+        return web.json_response({"error": "limit"}, status=429)
+    title = str(body.get("title") or "")[:200]
+    deck = str(body.get("deck") or "")[:200]
+    txt = await tool_ai(f"Siz o'qituvchisiz. Javob tili: {LANG_NAME.get(lang, 'uz')}. Faqat punktlar, har biri yangi qatorda, "
+                        "belgisiz va raqamsiz, kirish so'zsiz.",
+                        f"Taqdimot mavzusi: {deck}\nSlayd sarlavhasi: {title}\n\nShu slayd uchun 4–5 ta qisqa, aniq punkt yoz "
+                        "(har biri 1 gap, 15 so'zgacha). Faktlar to'g'ri bo'lsin.", 600)
+    if not txt:
+        return web.json_response({"error": "ai"}, status=502)
+    set_setting(key, str(used + 1))
+    lines = [re.sub(r"^[\-•*\d.)\s]+", "", ln).strip() for ln in txt.splitlines()]
+    return web.json_response({"text": "\n".join(ln for ln in lines if ln)[:1500]})
+
+
+@router.message(Command("konstruktor", "builder", "konstruktor_slayd"))
+async def builder_cmd(m: Message):
+    from aiogram.types import WebAppInfo, InlineKeyboardButton, InlineKeyboardMarkup
+    lang = L(m.from_user.id)
+    if not WEBAPP_URL:
+        await m.answer("Mini ilova manzili sozlanmagan.")
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=BUILDER_TX["btn"][lang], web_app=WebAppInfo(url=f"{WEBAPP_URL}/builder?lang={lang}"), style="success")]])
+    await m.answer(BUILDER_TX["intro"][lang], reply_markup=kb)
 
 
 class RetryMiddleware:
