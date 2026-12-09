@@ -298,7 +298,7 @@ def init_db():
             ("orders", "qty", "INTEGER DEFAULT 1"), ("orders", "paid_at", "TEXT"), ("orders", "remind_pay", "INTEGER DEFAULT 0"),
             ("orders", "remind_adm", "INTEGER DEFAULT 0"), ("orders", "shop_id", "INTEGER"),
             ("orders", "ai_cost", "REAL DEFAULT 0"), ("orders", "auto", "TEXT DEFAULT ''"),
-            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("users", "birthday", "TEXT DEFAULT ''"), ("users", "bday_year", "INTEGER DEFAULT 0"), ("promos", "expires_at", "TEXT"),
+            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("users", "birthday", "TEXT DEFAULT ''"), ("users", "block_why", "TEXT DEFAULT ''"), ("users", "bday_year", "INTEGER DEFAULT 0"), ("promos", "expires_at", "TEXT"),
             ("subs", "daily", "INTEGER DEFAULT 0"), ("subs", "win_start", "TEXT DEFAULT ''"), ("subs", "win_used", "INTEGER DEFAULT 0")]:
             cols = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:
@@ -345,10 +345,42 @@ def all_user_ids():
         return [r["user_id"] for r in con.execute("SELECT user_id FROM users WHERE blocked=0")]
 
 
-def mark_blocked(uid: int):
+def mark_blocked(uid: int, exact: bool = False):
+    """Blokni yozadi. exact=True — Telegram aynan hozir bloklaganini aytdi (vaqt aniq, sababi ham yoziladi)."""
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    why = block_reason(uid, datetime.now()) if exact else ""
     with db() as con:
-        con.execute("UPDATE users SET blocked=1, blocked_at=? WHERE user_id=? AND blocked=0",
-                    (datetime.now().strftime("%Y-%m-%d %H:%M"), uid))
+        if exact:
+            con.execute("UPDATE users SET blocked=1, blocked_at=?, block_why=? WHERE user_id=?", (now, why, uid))
+        else:
+            con.execute("UPDATE users SET blocked=1, blocked_at=? WHERE user_id=? AND blocked=0", (now, uid))
+
+
+BLOCK_WHY = {"bc": "📢 Reklamadan keyin (48 soat ichida)", "remind": "🔔 To'lov eslatmasidan keyin", "unpaid": "💸 Narxni ko'rib, to'lamagan",
+             "done": "✅ Ishini olgandan keyin", "quick": "⚡ Kirib, 1 soatda chiqib ketgan", "none": "🤷 Buyurtmasiz, sababi noma'lum"}
+
+
+def block_reason(uid: int, at: datetime | None = None) -> str:
+    """Blok sababini ma'lumotlardan taxmin qiladi (vaqti ma'lum bo'lsa — reklama ta'sirini ham hisoblaydi)."""
+    from datetime import timedelta as _td
+    with db() as con:
+        u = con.execute("SELECT * FROM users WHERE user_id=?", (uid,)).fetchone()
+        os_ = con.execute("SELECT status, remind_pay FROM orders WHERE user_id=? AND service!='sub'", (uid,)).fetchall()
+    if at:
+        bc = parse_dt(get_setting("last_bc_ts") or "")
+        if bc and timedelta(0) <= at - bc <= _td(hours=48):
+            return "bc"
+    if any(o["status"] == "new" and (o["remind_pay"] or 0) > 0 for o in os_):
+        return "remind"
+    if any(o["status"] == "new" for o in os_):
+        return "unpaid"
+    if any(o["status"] in ("work", "done") for o in os_):
+        return "done"
+    if u:
+        j, ls = parse_dt(u["joined_at"]), parse_dt(u["last_seen"])
+        if j and ls and ls - j <= _td(hours=1):
+            return "quick"
+    return "none"
 
 
 def user_stats():
@@ -3209,6 +3241,7 @@ async def run_broadcast_text(bot: Bot, ids, text_for, status_msg):
                 await status_msg.edit_text(f"📤 Yuborilmoqda... {n} / {len(ids)}")
             except Exception:
                 pass
+    set_setting("last_bc_ts", datetime.now().strftime("%Y-%m-%d %H:%M"))
     set_setting("last_broadcast", f"{datetime.now() + timedelta(hours=TZ_OFFSET):%d.%m %H:%M} — promokod: {ok} ta yetkazildi, {fail} ta yo'q")
     await status_msg.edit_text(f"✅ <b>E'lon yuborildi!</b>\n\n📨 Yetkazildi: <b>{ok}</b>\n🚫 Yetkazilmadi: <b>{fail}</b>")
 
@@ -3251,7 +3284,7 @@ def _tz(ts):
 async def blocked_list(m: Message):
     with db() as con:
         rows = con.execute(
-            "SELECT u.user_id, u.username, u.full_name, u.joined_at, u.last_seen, u.blocked_at, "
+            "SELECT u.user_id, u.username, u.full_name, u.joined_at, u.last_seen, u.blocked_at, u.block_why, "
             "(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id) AS n, "
             "(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id AND o.status IN ('work','done')) AS paid "
             "FROM users u WHERE u.blocked=1 ORDER BY COALESCE(u.blocked_at, u.last_seen) DESC").fetchall()
@@ -3259,6 +3292,11 @@ async def blocked_list(m: Message):
     if not rows:
         await m.answer("🚫 Hozircha hech kim bloklamagan 👍")
         return
+    cnt = {}
+    for r in rows:
+        k = (r["block_why"] or "") or block_reason(r["user_id"])
+        cnt[k] = cnt.get(k, 0) + 1
+    why = "\n".join(f"  {BLOCK_WHY.get(k, k)}: <b>{v}</b>" for k, v in sorted(cnt.items(), key=lambda x: -x[1]))
     ordered = sum(1 for r in rows if r["n"])
     paid = sum(1 for r in rows if r["paid"])
     quick = 0  # kirib, 1 soat ichida chiqib ketganlar
@@ -3276,8 +3314,9 @@ async def blocked_list(m: Message):
                      + (f" · 🚫 {_tz(r['blocked_at'])}" if r["blocked_at"] else ""))
     txt = (f"🚫 <b>Bloklaganlar: {len(rows)}</b> / {total} ({len(rows) * 100 // max(total, 1)}%)\n"
            f"📦 Buyurtma berganlar: <b>{ordered}</b> · ✅ to'laganlar: <b>{paid}</b>\n"
-           f"⚡ Kirib 1 soatda chiqib ketganlar: <b>{quick}</b>\n"
-           "<i>Blok faqat xabar yuborilganda aniqlanadi (rassilka / eslatma).</i>\n\n" + "\n".join(lines))
+           f"⚡ Kirib 1 soatda chiqib ketganlar: <b>{quick}</b>\n\n"
+           f"🔎 <b>Taxminiy sabablar:</b>\n{why}\n"
+           "<i>Bugundan boshlab blok vaqti aniq yoziladi (Telegram darhol xabar beradi).</i>\n\n" + "\n".join(lines))
     if len(rows) > 40:
         txt += f"\n… yana {len(rows) - 40} ta"
     await m.answer(txt[:4000], disable_web_page_preview=True)
@@ -6489,8 +6528,26 @@ async def run_broadcast(bot: Bot, ids, from_chat, msg_id, status_msg, markup=Non
                 await status_msg.edit_text(f"📤 Yuborilmoqda... {n} / {len(ids)}")
             except Exception:
                 pass
+    set_setting("last_bc_ts", datetime.now().strftime("%Y-%m-%d %H:%M"))
     set_setting("last_broadcast", f"{datetime.now() + timedelta(hours=TZ_OFFSET):%d.%m %H:%M} — {ok} ta yetkazildi, {fail} ta yo'q")
     await status_msg.edit_text(f"✅ <b>Tayyor!</b>\n\n📨 Yetkazildi: <b>{ok}</b>\n🚫 Yetkazilmadi (bloklagan): <b>{fail}</b>")
+
+
+@router.my_chat_member()
+async def on_block(ev, bot: Bot):
+    """Foydalanuvchi botni bloklasa/qayta yoqsa — Telegram darhol xabar beradi."""
+    try:
+        st = ev.new_chat_member.status
+        if ev.chat.type != "private":
+            return
+        uid = ev.chat.id
+        if st == "kicked":
+            mark_blocked(uid, exact=True)
+        elif st == "member":
+            with db() as con:
+                con.execute("UPDATE users SET blocked=0 WHERE user_id=?", (uid,))
+    except Exception as e:
+        logging.warning("my_chat_member: %s", e)
 
 
 @router.message(StateFilter(None), F.photo | F.document)
