@@ -18,6 +18,7 @@ import aiohttp
 from PIL import Image
 
 import art_design as AD
+import classic_design as CD
 import plain_design as PD
 import subject_design as SD
 
@@ -1450,6 +1451,142 @@ class ArtDeck(Deck):
         return out.getvalue()
 
 
+class ClassicDeck:
+    """📄 Klassik PowerPoint: standart maketlar (Title Slide / Title and Content / Two Content), haqiqiy placeholder'lar,
+    oddiy punktlar, bezaksiz va animatsiyasiz — qo'lda PowerPoint'da qilingandek sodda ko'rinish."""
+    W, H = Inches(13.333), Inches(7.5)
+
+    def __init__(self, scheme: int, lang: str):
+        self.sc = CD.SCHEMES[scheme % len(CD.SCHEMES)]
+        self.lang = lang
+        self.p = Presentation()
+        self.p.slide_width, self.p.slide_height = self.W, self.H
+        self.n = 0
+
+    def _bg(self, s):
+        if self.sc["bg"] != "FFFFFF":
+            f = s.background.fill
+            f.solid(); f.fore_color.rgb = _rgb(self.sc["bg"])
+
+    def _fmt(self, tf, size, color, bold=False, align=None):
+        for p in tf.paragraphs:
+            if align is not None:
+                p.alignment = align
+            for r in p.runs:
+                r.font.size = Pt(size); r.font.name = self.sc["font"]; r.font.color.rgb = _rgb(color); r.font.bold = bold
+
+    def _title(self, s, text, size=36):
+        t = s.shapes.title
+        t.left, t.top, t.width, t.height = Inches(0.7), Inches(0.35), Inches(11.9), Inches(1.2)
+        t.text = text
+        t.text_frame.word_wrap = True
+        self._fmt(t.text_frame, size if len(text) <= 45 else size - 6, self.sc["title"], True)
+        return t
+
+    def _bullets(self, ph, items, size):
+        tf = ph.text_frame
+        tf.word_wrap = True
+        tf.text = ""
+        for i, it in enumerate(items):
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            p.text = it
+            p.level = 0
+            p.space_after = Pt(6)
+        self._fmt(tf, size, self.sc["text"])
+
+    @staticmethod
+    def _size(items, area_chars):
+        n = sum(len(x) for x in items) + 40 * len(items)
+        return 28 if n < area_chars * 0.45 else 24 if n < area_chars * 0.7 else 20 if n < area_chars else 18
+
+    def title_slide(self, d):
+        s = self.p.slides.add_slide(self.p.slide_layouts[0]); self.n += 1
+        self._bg(s)
+        t = s.shapes.title
+        t.left, t.top, t.width, t.height = Inches(1.0), Inches(1.9), Inches(11.33), Inches(2.0)
+        t.text = d.get("title", "")
+        self._fmt(t.text_frame, 44 if len(t.text) <= 40 else 36, self.sc["title"], True, PP_ALIGN.CENTER)
+        sub = s.placeholders[1]
+        sub.left, sub.top, sub.width, sub.height = Inches(1.5), Inches(4.2), Inches(10.33), Inches(2.4)
+        c = d.get("cover") or {}
+        lines = [x for x in (d.get("subtitle", ""), " · ".join(x for x in (c.get("author"), c.get("group")) if x),
+                             c.get("university") or "") if x]
+        sub.text_frame.text = "\n".join(lines)
+        self._fmt(sub.text_frame, 22, self.sc["text"], align=PP_ALIGN.CENTER)
+
+    def list_slide(self, title, items):
+        s = self.p.slides.add_slide(self.p.slide_layouts[1]); self.n += 1
+        self._bg(s)
+        self._title(s, title)
+        ph = s.placeholders[1]
+        ph.left, ph.top, ph.width, ph.height = Inches(0.7), Inches(1.7), Inches(11.9), Inches(5.3)
+        self._bullets(ph, items, self._size(items, 900))
+        return s
+
+    def content_slide(self, d, images):
+        pts = []
+        for p in d.get("points", []) or []:
+            if isinstance(p, dict):
+                h, t = (p.get("h") or "").strip(), (p.get("t") or "").strip()
+                pts.append(f"{h}: {t}" if h and t else h or t)
+        st = d.get("stat") or {}
+        if st.get("value"):
+            pts.insert(0, f"{st['value']} — {st.get('label', '')}. {st.get('text', '')}".strip(" .—"))
+        pts = [x for x in pts if x][:5]
+        img = d.get("_web")
+        try:
+            k = int(d.get("image") or 0)
+            if 1 <= k <= len(images):
+                img = images[k - 1]
+        except (TypeError, ValueError):
+            pass
+        if not img:
+            s = self.list_slide(d.get("title", ""), pts)
+        else:  # Two Content: chapda punktlar, o'ngda rasm
+            s = self.p.slides.add_slide(self.p.slide_layouts[3]); self.n += 1
+            self._bg(s)
+            self._title(s, d.get("title", ""))
+            left, right = s.placeholders[1], s.placeholders[2]
+            left.left, left.top, left.width, left.height = Inches(0.7), Inches(1.7), Inches(6.6), Inches(5.3)
+            self._bullets(left, pts, self._size(pts, 480))
+            x, y, w, h = Inches(7.6), Inches(1.8), Inches(5.0), Inches(5.0)
+            right._element.getparent().remove(right._element)
+            try:
+                from PIL import Image as _Im
+                im = _Im.open(io.BytesIO(img["bytes"])); iw, ih = im.size
+                r = min(w / iw, h / ih)
+                pw, phh = int(iw * r), int(ih * r)
+                s.shapes.add_picture(io.BytesIO(img["bytes"]), x + (w - pw) // 2, y + (h - phh) // 2, pw, phh)
+            except Exception:
+                pass
+        if d.get("notes"):
+            s.notes_slide.notes_text_frame.text = d["notes"]
+
+    def build(self, d, images) -> bytes:
+        self.title_slide(d)
+        plan = [str(x) for x in d.get("plan", [])][:7]
+        if plan:
+            self.list_slide({"uz": "Reja", "ru": "План", "en": "Outline"}[self.lang], plan)
+        for sl in d.get("slides", []):
+            if isinstance(sl, dict):
+                self.content_slide(sl, images)
+        if d.get("conclusion"):
+            self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang], [str(x) for x in d["conclusion"]][:5])
+        s = self.p.slides.add_slide(self.p.slide_layouts[5]); self.n += 1
+        self._bg(s)
+        t = s.shapes.title
+        t.left, t.top, t.width, t.height = Inches(1), Inches(2.9), Inches(11.33), Inches(1.6)
+        t.text = d.get("thanks") or {"uz": "E'tiboringiz uchun rahmat!", "ru": "Спасибо за внимание!", "en": "Thank you for your attention!"}[self.lang]
+        self._fmt(t.text_frame, 40, self.sc["title"], True, PP_ALIGN.CENTER)
+        out = io.BytesIO(); self.p.save(out)
+        return out.getvalue()
+
+
+def classic_style(o):
+    """📄 Klassik PowerPoint tanlangan bo'lsa — sxema raqami."""
+    return CD.find(brief_dict(o).get("style") or "")
+
+
 def art_style(o):
     """🖼 Art dizayn bo'lsa — variant dict {fam, tier, hue, deco}: tavsiyadan tanlangan yorliq yoki art shablon raqami."""
     pkg = (o["package"] or "") if "package" in o.keys() else ""
@@ -1771,6 +1908,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
         notes = (o["package"] or "") in ("pro", "premium")
         prompt = slides_prompt(ctx, lang, n, len(images), notes)
         _art = art_style(o)
+        if classic_style(o) is not None:
+            prompt += ("\n\n📄 KLASSIK ODDIY USLUB: barcha slaydlar layout \"bullets\"; har slaydda 4–5 ta punkt, har biri 1–2 gapli; "
+                       "sodda va tushunarli, oddiy talaba tilida yoz — dabdabali iboralar, emoji va murakkab atamalarsiz. "
+                       "photo/callout/chart ishlatma; img_query faqat 2–3 ta slayd uchun (aniq obyekt), qolganlarida bo'sh.")
         if _art:
             prompt += ("\n\n🖼 DIZAYN RASMLI: HAR BIR slayd uchun \"img_query\" majburiy (barcha layoutlarda) va \"cover_query\" majburiy — "
                        "INGLIZCHA, 2–4 so'z, slayd mazmuniga mos aniq obyekt yoki manzara"
@@ -1793,8 +1934,9 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
         await step("build")
         tn, subj, tier = deck_design(o)
         art = art_style(o)
+        cls = classic_style(o)
         try:
-            await attach_web_images(d, tier, art)
+            await attach_web_images(d, tier, art or ({"fam": "epic"} if cls is not None else None))
         except Exception as e:
             logging.warning("web rasmlar: %s", e)
         if tier == "oddiy":
@@ -1802,6 +1944,10 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
             deck = PD.RibbonDeck(lang, col)
             data = deck.build(d, images)
             return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, oddiy dizayn ({PD.label(col)})"
+        if cls is not None:
+            deck = ClassicDeck(cls, lang)
+            data = deck.build(d, images)
+            return (f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, {CD.label(cls)} uslubida")
         if art:
             deck = ArtDeck(art["fam"], lang, tier, art)
             data = deck.build(d, images)
@@ -2004,6 +2150,10 @@ class PlainDeck:
 # ------------------------------------------------------------------ 👀 bepul namuna: 1-slayd (titul) rasmi
 def cover_preview(o, lang: str = "uz", img=None) -> bytes:
     """Mijozning o'z mavzusi va ismi bilan titul slaydi — JPEG, 'NAMUNA' suv belgisi bilan. API sarflanmaydi."""
+    cls = classic_style(o)
+    if cls is not None:
+        bd = brief_dict(o)
+        return CD.preview(cls, (o["topic"] if "topic" in o.keys() else "") or "Taqdimot", "", bd.get("author") or bd.get("name") or "")
     art = art_style(o)
     if art:
         bd = brief_dict(o)

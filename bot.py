@@ -1352,6 +1352,7 @@ DESIGN_TX = {
     "yes": {"uz": "✅ Ha, shuni qilaylik", "ru": "✅ Да, делаем", "en": "✅ Yes, let's go"},
     "next": {"uz": "🔄 Boshqasini ko'rsat", "ru": "🔄 Показать другой", "en": "🔄 Show another"},
     "no": {"uz": "❌ Yo'q, o'zim tanlayman", "ru": "❌ Нет, выберу сам", "en": "❌ No, I'll choose"},
+    "cls": {"uz": "📄 Oddiy PowerPoint uslubi", "ru": "📄 Простой стиль PowerPoint", "en": "📄 Simple PowerPoint style"},
     "great": {"uz": "🎉 <b>Ajoyib tanlov!</b> Slaydlaringiz shu dizaynda tayyorlanadi ✨",
               "ru": "🎉 <b>Отличный выбор!</b> Слайды будут в этом дизайне ✨",
               "en": "🎉 <b>Great choice!</b> Your slides will use this design ✨"},
@@ -1383,6 +1384,8 @@ def design_candidates(field: str, pkg: str, topic: str, uid: int) -> list:
 
 def design_label(cand, lang: str) -> str:
     kind, v = cand
+    if kind == "k":
+        return AG.CD.label(v, lang)
     if kind == "a":
         return AG.AD.label(v, lang)
     if kind == "s":
@@ -1416,8 +1419,11 @@ async def show_design(m: Message, state: FSMContext, lang: str):
     except Exception as e:
         logging.warning("dizayn tavsiyasi: %s", e)
         return await start_brief(m, state, lang)
-    kb = ikb([[(DESIGN_TX["yes"][lang], "rec:yes", "success")],
-              [(DESIGN_TX["next"][lang], "rec:next", "primary")], [(DESIGN_TX["no"][lang], "rec:no", None)]])
+    rows = [[(DESIGN_TX["yes"][lang], "rec:yes", "success")], [(DESIGN_TX["next"][lang], "rec:next", "primary")]]
+    if cand[0] != "k":  # 📄 sodda, qo'lda qilingandek klassik uslub
+        rows.append([(DESIGN_TX["cls"][lang], "rec:cls", "primary")])
+    rows.append([(DESIGN_TX["no"][lang], "rec:no", None)])
+    kb = ikb(rows)
     await m.answer_photo(BufferedInputFile(img, "dizayn.jpg"), caption=DESIGN_TX["rec"][lang].format(name=html.escape(label)),
                          reply_markup=kb)
 
@@ -1448,6 +1454,9 @@ async def design_answer(c: CallbackQuery, state: FSMContext):
         pass
     if act == "next":
         await state.update_data(rec_i=data.get("rec_i", 0) + 1)
+        return await show_design(c.message, state, lang)
+    if act == "cls":  # klassik PowerPoint — 6 xil rang, «Boshqasini ko'rsat» bilan aylanadi
+        await state.update_data(rec=[["k", i] for i in range(len(AG.CD.SCHEMES))], rec_i=0)
         return await show_design(c.message, state, lang)
     if act == "yes":
         cands = data.get("rec") or []
