@@ -519,7 +519,7 @@ const T = {
 const qs = new URLSearchParams(location.search);
 let lang = qs.get('lang') || (() => { try { return localStorage.getItem('lang'); } catch (e) { return null; } })()
   || ((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || 'uz').slice(0, 2);
-if (!T[lang]) lang = 'uz';
+if (!T[lang]) lang = lang === 'ky' ? 'ru' : 'uz';
 const t = k => T[lang][k];
 const fmt = n => !n ? t('neg') : n.toLocaleString('ru-RU').replace(/\s/g, ' ') + ' ' + t('cur');
 const fromP = n => n ? t('from')(fmt(n)) : t('neg');

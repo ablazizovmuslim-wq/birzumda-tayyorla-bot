@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import sqlite3
+import sys
 import time
 from datetime import datetime, timedelta
 from urllib.parse import quote
@@ -701,7 +702,7 @@ def btn_texts(key: str) -> set:
 
 
 # til tanlash: animatsion bayroqlar — EMOJI_IDS ga flag_uz / flag_ru / flag_en premium ID qo'shilsa ishlaydi
-LANG_STYLE = {"uz": "success", "ru": "primary", "en": "danger"}
+LANG_STYLE = {"uz": "success", "ru": "primary", "en": "danger", "ky": "success"}
 
 
 def ibtn(text, data, style=None, icon=None):
@@ -4891,7 +4892,7 @@ XT_TX = {
     "fail": {"uz": "😔 Hozir tayyorlab bo'lmadi, birozdan keyin qayta bosing.", "ru": "😔 Сейчас не получилось, попробуйте чуть позже.",
              "en": "😔 Couldn't prepare it now, please try again later."},
 }
-LANG_NAME = {"uz": "o'zbek (lotin)", "ru": "русский", "en": "English"}
+LANG_NAME = {"uz": "o'zbek (lotin)", "ru": "русский", "en": "English", "ky": "кыргыз тили (кирилл)"}
 XT_SCHEMA = {
     "les": {"type": "object", "additionalProperties": False, "required": ["goals", "stages", "homework"], "properties": {
         "goals": {"type": "array", "items": {"type": "string"}},
@@ -4917,6 +4918,14 @@ XT_SCHEMA = {
 }
 
 
+def _lg(d: dict, lang: str):
+    """Ichki lug'at: til bo'lmasa — qirg'izcha tarjima (kesh) yoki ruscha."""
+    if lang in d:
+        return d[lang]
+    ru = d.get("ru", d.get("uz"))
+    return _KY_MAP.get(ru, ru) if isinstance(ru, str) else ru
+
+
 def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
     from docx import Document
     from docx.shared import Pt, RGBColor
@@ -4928,23 +4937,23 @@ def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
          "test": {"uz": "Test va flesh-kartalar", "ru": "Тест и флеш-карточки", "en": "Quiz and flashcards"}}
     doc.add_heading(f"{H[kind][lang]}: {o['topic']}", 1)
     if kind == "les":
-        doc.add_heading({"uz": "Dars maqsadlari", "ru": "Цели урока", "en": "Goals"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Dars maqsadlari", "ru": "Цели урока", "en": "Goals"}, lang), 2)
         for g in d.get("goals", []):
             doc.add_paragraph(g, style="List Bullet")
-        doc.add_heading({"uz": "Dars bosqichlari", "ru": "Этапы урока", "en": "Stages"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Dars bosqichlari", "ru": "Этапы урока", "en": "Stages"}, lang), 2)
         t = doc.add_table(rows=1, cols=3); t.style = "Table Grid"
-        for i, h in enumerate({"uz": ["Bosqich", "Vaqt", "Mazmun va metod"], "ru": ["Этап", "Время", "Содержание и метод"],
-                               "en": ["Stage", "Time", "Content and method"]}[lang]):
+        for i, h in enumerate(_lg({"uz": ["Bosqich", "Vaqt", "Mazmun va metod"], "ru": ["Этап", "Время", "Содержание и метод"],
+                               "en": ["Stage", "Time", "Content and method"]}, lang)):
             t.rows[0].cells[i].text = h
         for st_ in d.get("stages", []):
             r = t.add_row().cells
             r[0].text = st_.get("name", ""); r[1].text = f"{st_.get('minutes', '')} daq"; r[2].text = st_.get("text", "")
-        doc.add_heading({"uz": "Uyga vazifa", "ru": "Домашнее задание", "en": "Homework"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Uyga vazifa", "ru": "Домашнее задание", "en": "Homework"}, lang), 2)
         doc.add_paragraph(d.get("homework", ""))
     elif kind == "rub":
         t = doc.add_table(rows=1, cols=5); t.style = "Table Grid"
-        for i, h in enumerate({"uz": ["Mezon", "Ball", "A'lo", "Yaxshi", "Qoniqarli"], "ru": ["Критерий", "Баллы", "Отлично", "Хорошо", "Удовл."],
-                               "en": ["Criterion", "Points", "Excellent", "Good", "Fair"]}[lang]):
+        for i, h in enumerate(_lg({"uz": ["Mezon", "Ball", "A'lo", "Yaxshi", "Qoniqarli"], "ru": ["Критерий", "Баллы", "Отлично", "Хорошо", "Удовл."],
+                               "en": ["Criterion", "Points", "Excellent", "Good", "Fair"]}, lang)):
             t.rows[0].cells[i].text = h
         tot = 0
         for c_ in d.get("criteria", []):
@@ -4952,18 +4961,18 @@ def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
             r[0].text = c_.get("name", ""); r[1].text = str(c_.get("points", "")); r[2].text = c_.get("excellent", "")
             r[3].text = c_.get("good", ""); r[4].text = c_.get("fair", "")
             tot += int(c_.get("points") or 0)
-        doc.add_paragraph(f"{ {'uz': 'Jami', 'ru': 'Итого', 'en': 'Total'}[lang] }: {tot}")
+        doc.add_paragraph(f"{_lg({'uz': 'Jami', 'ru': 'Итого', 'en': 'Total', 'ky': 'Бардыгы'}, lang)}: {tot}")
     elif kind == "def":
-        doc.add_heading({"uz": "Nutq matni", "ru": "Текст выступления", "en": "Speech"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Nutq matni", "ru": "Текст выступления", "en": "Speech"}, lang), 2)
         for s_ in d.get("speech", []):
             p = doc.add_paragraph(); r = p.add_run(s_.get("part", "")); r.bold = True; r.font.color.rgb = RGBColor(0x6A, 0x1B, 0x9A)
             doc.add_paragraph(s_.get("text", ""))
-        doc.add_heading({"uz": "Ehtimoliy savollar va javoblar", "ru": "Возможные вопросы и ответы", "en": "Likely questions and answers"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Ehtimoliy savollar va javoblar", "ru": "Возможные вопросы и ответы", "en": "Likely questions and answers"}, lang), 2)
         for i, q in enumerate(d.get("questions", []), 1):
             p = doc.add_paragraph(); r = p.add_run(f"{i}. {q.get('q', '')}"); r.bold = True
             doc.add_paragraph("→ " + q.get("a", ""))
     else:
-        doc.add_heading({"uz": "Test", "ru": "Тест", "en": "Quiz"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Test", "ru": "Тест", "en": "Quiz"}, lang), 2)
         keys = []
         for i, q in enumerate(d.get("quiz", []), 1):
             p = doc.add_paragraph(); r = p.add_run(f"{i}. {q.get('q', '')}"); r.bold = True
@@ -4971,13 +4980,13 @@ def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
                 doc.add_paragraph(f"   {'ABCD'[j]}) {opt}")
             a = q.get("answer", 0)
             keys.append(f"{i}-{'ABCD'[a] if isinstance(a, int) and 0 <= a < 4 else '?'}")
-        doc.add_heading({"uz": "Flesh-kartalar", "ru": "Флеш-карточки", "en": "Flashcards"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Flesh-kartalar", "ru": "Флеш-карточки", "en": "Flashcards"}, lang), 2)
         t = doc.add_table(rows=0, cols=2); t.style = "Table Grid"
         for c_ in d.get("cards", []):
             row = t.add_row().cells
             row[0].text = c_.get("front", ""); row[1].text = c_.get("back", "")
             row[0].paragraphs[0].runs[0].bold = True if row[0].paragraphs[0].runs else False
-        doc.add_heading({"uz": "Javoblar", "ru": "Ответы", "en": "Answer key"}[lang], 2)
+        doc.add_heading(_lg({"uz": "Javoblar", "ru": "Ответы", "en": "Answer key"}, lang), 2)
         doc.add_paragraph(", ".join(keys))
     out = io.BytesIO(); doc.save(out)
     return out.getvalue()
@@ -6631,7 +6640,7 @@ TOOL_TX = {
     "done_imp": {"uz": "✍️ <b>Yaxshilangan matn</b>", "ru": "✍️ <b>Улучшенный текст</b>", "en": "✍️ <b>Improved text</b>"},
     "done_tr": {"uz": "🌐 <b>Tarjima</b>", "ru": "🌐 <b>Перевод</b>", "en": "🌐 <b>Translation</b>"},
 }
-TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
+TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча"}
 
 
 def tool_kb(lang):
@@ -6655,7 +6664,8 @@ async def tools_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
         await c.message.answer(tr(lang, "who_for"), reply_markup=audience_kb(lang))
         return
     if act == "tr":
-        await c.message.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in TR_LANG.items()]]))
+        await c.message.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[:2]],
+                                                                                 [(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[2:]]]))
         return
     job = "imp" if act == "imp" else act  # imp | to:uz | to:ru | to:en
     pre = _PRE_FILES.get(c.from_user.id)
@@ -6758,7 +6768,7 @@ async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", fil
         head = TOOL_TX["done_imp"][lang]
     else:
         to = job.split(":")[1] if ":" in job else "uz"
-        tname = {"uz": "o'zbek tili (lotin yozuvi)", "ru": "rus tili", "en": "ingliz tili"}[to]
+        tname = {"uz": "o'zbek tili (lotin yozuvi)", "ru": "rus tili", "en": "ingliz tili", "ky": "qirg'iz tili (kirill yozuvi)"}[to]
         system = (f"Siz professional tarjimonsiz. Matnni {tname}ga aniq, tabiiy va savodli tarjima qiling; atamalarni to'g'ri bering, "
                   "formatlash (sarlavha, ro'yxat) saqlansin. Faqat tarjimani qaytaring, izohsiz. Rasm berilsa — undagi matnni tarjima qiling.")
         head = TOOL_TX["done_tr"][lang] + f" → {TR_LANG[to]}"
@@ -7215,7 +7225,7 @@ async def builder_api(request, bot: Bot):
     if not u:
         return web.json_response({"error": "auth"}, status=403)
     uid = int(u["id"])
-    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else L(uid)
+    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else L(uid)
     slides = body.get("slides") or []
     if not isinstance(slides, list) or not slides:
         return web.json_response({"error": "empty"}, status=400)
@@ -7245,7 +7255,7 @@ async def builder_ai(request):
     if not u:
         return web.json_response({"error": "auth"}, status=403)
     uid = int(u["id"])
-    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else "uz"
+    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else "uz"
     key = f"tool_{uid}_{local_now():%Y-%m-%d}"
     used = int(get_setting(key) or 0)
     lim = TOOL_FREE * 2 * (4 if active_sub(uid) else 1)
@@ -7289,6 +7299,113 @@ class RetryMiddleware:
                     raise
                 logging.warning("Tarmoq xatosi, qayta urinish %s: %s", attempt + 1, e)
                 await asyncio.sleep(1 + attempt * 2)
+
+
+# ================================================================== 🇰🇬 qirg'iz tili: matnlar avtomatik tarjima (bir marta, keshlanadi)
+KY_KEY = "ky_map_v1"
+_KY_MAP: dict = {}
+
+
+def _ky_walk(obj, fn, depth=0):
+    """uz/ru kalitli barcha lug'atlarni topib, fn(d) ni chaqiradi (ichma-ich ham)."""
+    if depth > 6:
+        return
+    if isinstance(obj, dict):
+        if "ru" in obj and "uz" in obj:
+            fn(obj)
+        for v in list(obj.values()):
+            if isinstance(v, (dict, list, tuple)):
+                _ky_walk(v, fn, depth + 1)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            if isinstance(v, (dict, list, tuple)):
+                _ky_walk(v, fn, depth + 1)
+
+
+def _ky_roots():
+    import texts as _T
+    out = []
+    for mod in (_T, sys.modules[__name__]):
+        for nm, v in vars(mod).items():
+            if nm.isupper() and isinstance(v, (dict, list, tuple)) and nm not in ("LANGS", "COMMANDS"):
+                out.append(v)
+    return out
+
+
+def _ky_val(ru):
+    if isinstance(ru, str):
+        return _KY_MAP.get(ru, ru)
+    if isinstance(ru, list):
+        return [_KY_MAP.get(x, x) if isinstance(x, str) else x for x in ru]
+    if isinstance(ru, tuple):
+        return tuple(_KY_MAP.get(x, x) if isinstance(x, str) else x for x in ru)
+    return ru
+
+
+def ky_fill(force: bool = False):
+    """Har bir lug'atga "ky" qo'shadi: tarjima bo'lsa — tarjima, bo'lmasa — ruscha (vaqtincha)."""
+    def f(d):
+        if "ky" not in d or (force and d.get("_kyauto")):
+            d["ky"] = _ky_val(d["ru"])
+            d["_kyauto"] = True
+    for r in _ky_roots():
+        _ky_walk(r, f)
+    COMMANDS["ky"] = [(c, _KY_MAP.get(dd, dd)) for c, dd in COMMANDS.get("ru", [])]
+    MAIN_KBS["ky"] = main_kb("ky")
+
+
+def _ky_strings() -> list:
+    acc = set()
+
+    def f(d):
+        ru = d.get("ru")
+        for x in ([ru] if isinstance(ru, str) else list(ru) if isinstance(ru, (list, tuple)) else []):
+            if isinstance(x, str) and x.strip() and x not in _KY_MAP and re.search(r"[А-Яа-яЁё]", x):
+                acc.add(x)
+    for r in _ky_roots():
+        _ky_walk(r, f)
+    for _, dd in COMMANDS.get("ru", []):
+        if dd not in _KY_MAP:
+            acc.add(dd)
+    return sorted(acc)
+
+
+async def ky_translate(bot: Bot | None = None):
+    """Ruscha matnlarni qirg'izchaga (Haiku) — faqat yangilarini; natija bazada saqlanadi."""
+    global _KY_MAP
+    try:
+        _KY_MAP = json.loads(get_setting(KY_KEY) or "{}")
+    except Exception:
+        _KY_MAP = {}
+    ky_fill(force=True)
+    todo = _ky_strings()
+    if not todo or not AG.API_KEY:
+        return
+    logging.info("🇰🇬 qirg'izcha tarjima: %s ta matn", len(todo))
+    sysmsg = ("Сен кесипкөй котормочусуң. Берилген орусча тексттерди КЫРГЫЗ тилине (кирилл) которуп бер. Эрежелер: HTML тегдерин (<b>, <i>, "
+              "<code>, <a ...>) жана {placeholder} лорду, эмодзилерди, буйруктарды (/start) жана сандарды ӨЗГӨРТПӨ; аталыштарды (Birzumda, "
+              "Telegram, Payme, PowerPoint, Word, PDF) которбо. Жөнөкөй, табигый кыргыз тилинде жаз. Жоопту ГАНА JSON массив кылып бер: "
+              "ар бир элемент — тиешелүү котормо, ошол эле тартипте.")
+    for i in range(0, len(todo), 40):
+        chunk = todo[i:i + 40]
+        raw = await tool_ai(sysmsg, json.dumps(chunk, ensure_ascii=False), 8000)
+        try:
+            arr = json.loads(raw[raw.index("["): raw.rindex("]") + 1])
+        except Exception:
+            logging.warning("ky tarjima: JSON emas (%s)", raw[:120])
+            continue
+        if len(arr) != len(chunk):
+            continue
+        for ru, ky in zip(chunk, arr):
+            if isinstance(ky, str) and ky.strip() and set(re.findall(r"\{\w*\}", ru)) == set(re.findall(r"\{\w*\}", ky)) \
+                    and ru.count("<") == ky.count("<"):
+                _KY_MAP[ru] = ky
+        set_setting(KY_KEY, json.dumps(_KY_MAP, ensure_ascii=False))
+        await asyncio.sleep(0.5)
+    ky_fill(force=True)
+    if bot:
+        await set_commands(bot)
+    logging.info("🇰🇬 tarjima tayyor: %s ta", len(_KY_MAP))
 
 
 async def set_commands(bot: Bot):
@@ -7352,7 +7469,13 @@ async def main():
 
     dp.include_router(admin_router)
     dp.include_router(router)
+    try:
+        _KY_MAP.update(json.loads(get_setting(KY_KEY) or "{}"))
+    except Exception:
+        pass
+    ky_fill(force=True)
     await set_commands(bot)
+    asyncio.create_task(ky_translate(bot))
     asyncio.create_task(reminders_loop(bot))
     global BOT_USERNAME
     try:

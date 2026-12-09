@@ -79,7 +79,7 @@ const API = /railway\.app$/.test(location.hostname) ? "" : "https://bot-producti
 const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
 const Q = new URLSearchParams(location.search);
 let lang = Q.get("lang") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code === "ru" ? "ru" : "uz");
-if (!["uz","ru","en"].includes(lang)) lang = "uz";
+if (!["uz","ru","en"].includes(lang)) lang = lang === "ky" ? "ru" : "uz";
 const T = {
  uz:{title:"🛠 Slayd konstruktor",tabs:["🔤 Matn","🎨 Mavzu","🌈 Rang","📐 Maket","🖼 Rasm"],done:"✅ Tayyor — PPTX olish",
   tt:"Sarlavha",tb:"Matn (har qator — alohida punkt)",tb2:"Ikkinchi ustun",ts:"Sarlavha o'lchami",bs:"Matn o'lchami",font:"Shrift",align:"Tekislash",

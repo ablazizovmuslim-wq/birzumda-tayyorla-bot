@@ -116,7 +116,7 @@ except Exception as _ex:  # fayl bo'lmasa — 37 ta eski shablon bilan ishlayver
 TIER_RANK = {"start": 1, "pro": 2, "premium": 3}
 DEFAULT_THEME = 13
 
-LANG_NAMES = {"uz": "o'zbek (lotin yozuvida)", "ru": "rus", "en": "ingliz"}
+LANG_NAMES = {"uz": "o'zbek (lotin yozuvida)", "ru": "rus", "en": "ingliz", "ky": "qirg'iz (kirill yozuvida)"}
 WORDS_PER_PAGE = 260  # Times New Roman 14, 1.5 interval
 
 
@@ -256,11 +256,13 @@ def brief_dict(o) -> dict:
 
 def work_lang(o, client_lang: str) -> str:
     w = (brief_dict(o).get("wlang") or "").lower()
-    if any(x in w for x in ("rus", "рус", "russian")):
+    if any(x in w for x in ("qirg", "кырг", "kyrgyz", "киргиз")):
+        return "ky"
+    if any(x in w for x in ("rus", "рус", "russian", "орус")):
         return "ru"
     if any(x in w for x in ("ingl", "англ", "english")):
         return "en"
-    if any(x in w for x in ("o'zb", "узб", "uzbek")):
+    if any(x in w for x in ("o'zb", "узб", "uzbek", "өзбек")):
         return "uz"
     return client_lang if client_lang in LANG_NAMES else "uz"
 
@@ -871,7 +873,7 @@ class Deck:
             x, y, w = Inches(8.35), Inches(1.25), Inches(4.2)
             h = Inches(0.95 + 0.72 * len(plan[:5]))
             self.glass(s, x, y, w, h)
-            self.text(s, x + Inches(0.35), y + Inches(0.3), w, Inches(0.3), "REJA" if self.lang == "uz" else "ПЛАН" if self.lang == "ru" else "OUTLINE", 12, self.a1, True)
+            self.text(s, x + Inches(0.35), y + Inches(0.3), w, Inches(0.3), "REJA" if self.lang == "uz" else "ПЛАН" if self.lang in ("ru", "ky") else "OUTLINE", 12, self.a1, True)
             for i, item in enumerate(plan[:5]):
                 yy = y + Inches(0.8 + 0.72 * i)
                 self.badge(s, x + Inches(0.35), yy, Inches(0.46), str(i + 1))
@@ -885,7 +887,7 @@ class Deck:
 
     def plan_slide(self, plan):
         s = self.slide("c")
-        self.title(s, {"uz": "Reja", "ru": "План", "en": "Outline"}[self.lang])
+        self.title(s, {"uz": "Reja", "ru": "План", "en": "Outline", "ky": "План"}[self.lang])
         n = len(plan)
         cols = 1 if n <= 3 else 2
         rows = (n + cols - 1) // cols
@@ -1180,7 +1182,7 @@ class Deck:
 
     def conclusion_slide(self, points):
         s = self.slide("c")
-        self.title(s, {"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang])
+        self.title(s, {"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion", "ky": "Корутунду"}[self.lang])
         ih = Inches(4.55) / max(len(points[:4]), 1)
         for i, p in enumerate(points[:4]):
             y = Inches(1.95) + i * ih
@@ -1193,7 +1195,7 @@ class Deck:
     def sources_slide(self, items):
         """📚 Foydalanilgan adabiyotlar."""
         s = self.slide("c")
-        self.title(s, {"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References"}[self.lang])
+        self.title(s, {"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References", "ky": "Пайдаланылган адабияттар"}[self.lang])
         txt = "\n".join(f"{i}. {x}" for i, x in enumerate(items[:6], 1))
         self.glass(s, Inches(0.75), Inches(1.95), Inches(11.85), Inches(4.75))
         self.text(s, Inches(1.1), Inches(2.1), Inches(11.2), Inches(4.45), txt, self.fit(txt, Inches(11.2), Inches(4.4), 18, 11, 1.25),
@@ -1390,13 +1392,13 @@ class ArtDeck(Deck):
         self.num(s)
 
     def plan_slide(self, plan):
-        self.list_slide({"uz": "Reja", "ru": "План", "en": "Outline"}[self.lang], plan, True)
+        self.list_slide({"uz": "Reja", "ru": "План", "en": "Outline", "ky": "План"}[self.lang], plan, True)
 
     def conclusion_slide(self, points):
-        self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang], points[:4], False)
+        self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion", "ky": "Корутунду"}[self.lang], points[:4], False)
 
     def sources_slide(self, items):
-        self.list_slide({"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References"}[self.lang], items[:5], True)
+        self.list_slide({"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References", "ky": "Пайдаланылган адабияттар"}[self.lang], items[:5], True)
 
     def content_slide(self, d, images):
         img = d.get("_web")
@@ -1587,19 +1589,19 @@ class ClassicDeck:
         self.title_slide(d)
         plan = [str(x) for x in d.get("plan", [])][:7]
         if plan:
-            self.list_slide({"uz": "Reja", "ru": "План", "en": "Outline"}[self.lang], plan)
+            self.list_slide({"uz": "Reja", "ru": "План", "en": "Outline", "ky": "План"}[self.lang], plan)
         for sl in d.get("slides", []):
             if isinstance(sl, dict):
                 self.content_slide(sl, images)
         if d.get("conclusion"):
-            self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang], [str(x) for x in d["conclusion"]][:5])
+            self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion", "ky": "Корутунду"}[self.lang], [str(x) for x in d["conclusion"]][:5])
         if d.get("sources"):
-            sl = self.list_slide({"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References"}[self.lang], [f"{i}. {x}" for i, x in enumerate(d["sources"][:6], 1)])
+            sl = self.list_slide({"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References", "ky": "Пайдаланылган адабияттар"}[self.lang], [f"{i}. {x}" for i, x in enumerate(d["sources"][:6], 1)])
         s = self.p.slides.add_slide(self.p.slide_layouts[5]); self.n += 1
         self._bg(s)
         t = s.shapes.title
         t.left, t.top, t.width, t.height = Inches(1), Inches(2.9), Inches(11.33), Inches(1.6)
-        t.text = d.get("thanks") or {"uz": "E'tiboringiz uchun rahmat!", "ru": "Спасибо за внимание!", "en": "Thank you for your attention!"}[self.lang]
+        t.text = d.get("thanks") or {"uz": "E'tiboringiz uchun rahmat!", "ru": "Спасибо за внимание!", "en": "Thank you for your attention!", "ky": "Көңүл бурганыңыздарга рахмат!"}[self.lang]
         self._fmt(t.text_frame, 40, self.sc["title"], True, PP_ALIGN.CENTER)
         out = io.BytesIO(); self.p.save(out)
         return out.getvalue()
@@ -1786,14 +1788,14 @@ class Paper:
         for _ in range(5):
             self.para("", indent=False)
         if c.get("subject"):
-            self.para({"uz": "Fan", "ru": "Дисциплина", "en": "Subject"}[self.lang] + f": {c['subject']}", False, 14, C, False, mu or tx)
+            self.para({"uz": "Fan", "ru": "Дисциплина", "en": "Subject", "ky": "Сабак"}[self.lang] + f": {c['subject']}", False, 14, C, False, mu or tx)
         self.para(work_type, True, 26 if self.th else 22, C, False, acc, before=8, after=6, spacing=1.1)
-        self.para({"uz": "Mavzu", "ru": "Тема", "en": "Topic"}[self.lang] + ":", False, 14, C, False, mu or tx)
+        self.para({"uz": "Mavzu", "ru": "Тема", "en": "Topic", "ky": "Тема"}[self.lang] + ":", False, 14, C, False, mu or tx)
         self.para(f"«{title}»", True, 20 if self.th else 18, C, False, tx, spacing=1.15)
         for _ in range(6):
             self.para("", indent=False)
         lab = {"uz": ("Bajardi", "Guruh", "Tekshirdi"), "ru": ("Выполнил(а)", "Группа", "Проверил(а)"),
-               "en": ("Prepared by", "Group", "Checked by")}[self.lang]
+               "en": ("Prepared by", "Group", "Checked by"), "ky": ("Аткарган", "Тайпа", "Текшерген")}[self.lang]
         R = WD_ALIGN_PARAGRAPH.RIGHT
         for label, key in zip(lab, ("author", "group", "teacher")):
             if c.get(key):
@@ -1814,7 +1816,7 @@ class Paper:
 
     def contents(self, sections):
         C = WD_ALIGN_PARAGRAPH.CENTER
-        self.para({"uz": "REJA", "ru": "СОДЕРЖАНИЕ", "en": "CONTENTS"}[self.lang], True, 14, C, False, after=10)
+        self.para({"uz": "REJA", "ru": "СОДЕРЖАНИЕ", "en": "CONTENTS", "ky": "МАЗМУНУ"}[self.lang], True, 14, C, False, after=10)
         for s in sections:
             self.para(s["heading"], True, 14, WD_ALIGN_PARAGRAPH.LEFT, False)
             for sub in s.get("subs", []):
@@ -1835,7 +1837,7 @@ class Paper:
                 self.para(b["p"].strip())
 
     def tests(self, blocks):
-        self.para({"uz": "TEST SAVOLLARI", "ru": "ТЕСТОВЫЕ ВОПРОСЫ", "en": "TEST QUESTIONS"}[self.lang], True, 14,
+        self.para({"uz": "TEST SAVOLLARI", "ru": "ТЕСТОВЫЕ ВОПРОСЫ", "en": "TEST QUESTIONS", "ky": "ТЕСТ СУРООЛОРУ"}[self.lang], True, 14,
                   WD_ALIGN_PARAGRAPH.CENTER, False, after=8)
         keys = []
         for i, b in enumerate([b for b in blocks if isinstance(b, dict) and b.get("q")], 1):
@@ -1846,13 +1848,13 @@ class Paper:
                 p.paragraph_format.left_indent = Cm(1)
             keys.append(f"{i}-{b.get('c', '?')}")
         self.page_break()
-        self.para({"uz": "TO'G'RI JAVOBLAR KALITI", "ru": "КЛЮЧ ОТВЕТОВ", "en": "ANSWER KEY"}[self.lang], True, 14,
+        self.para({"uz": "TO'G'RI JAVOBLAR KALITI", "ru": "КЛЮЧ ОТВЕТОВ", "en": "ANSWER KEY", "ky": "ЖООПТОРДУН АЧКЫЧЫ"}[self.lang], True, 14,
                   WD_ALIGN_PARAGRAPH.CENTER, False, after=8)
         self.para(",  ".join(keys), False, 14, WD_ALIGN_PARAGRAPH.LEFT, False)
 
     def references(self, refs):
         self.page_break()
-        self.para({"uz": "FOYDALANILGAN ADABIYOTLAR", "ru": "СПИСОК ЛИТЕРАТУРЫ", "en": "REFERENCES"}[self.lang], True, 14,
+        self.para({"uz": "FOYDALANILGAN ADABIYOTLAR", "ru": "СПИСОК ЛИТЕРАТУРЫ", "en": "REFERENCES", "ky": "ПАЙДАЛАНЫЛГАН АДАБИЯТТАР"}[self.lang], True, 14,
                   WD_ALIGN_PARAGRAPH.CENTER, False, after=8)
         for i, r in enumerate(refs, 1):
             self.para(f"{i}. {r}", False, 14, WD_ALIGN_PARAGRAPH.JUSTIFY, False)
@@ -2122,7 +2124,7 @@ class PlainDeck:
     def build(self, d, images) -> bytes:
         tr = {"uz": ("Reja", "Xulosa", "Bajardi", "Qabul qildi", "E'tiboringiz uchun rahmat!"),
               "ru": ("План", "Заключение", "Выполнил(а)", "Проверил(а)", "Спасибо за внимание!"),
-              "en": ("Outline", "Conclusion", "Prepared by", "Checked by", "Thank you for your attention!")}[self.lang if self.lang in ("uz", "ru", "en") else "uz"]
+              "en": ("Outline", "Conclusion", "Prepared by", "Checked by", "Thank you for your attention!"), "ky": ("План", "Корутунду", "Аткарган", "Текшерген", "Көңүл бурганыңыздарга рахмат!")}[self.lang if self.lang in ("uz", "ru", "en", "ky") else "uz"]
         cv = d.get("cover") or {}
         # 1. Titul
         s = self.slide()
@@ -2228,7 +2230,7 @@ def cover_preview(o, lang: str = "uz", img=None) -> bytes:
     bd = brief_dict(o)
     x0 = int(0.8 * k)
     # kicker chip
-    kick = {"uz": "TAQDIMOT", "ru": "ПРЕЗЕНТАЦИЯ", "en": "PRESENTATION"}.get(lang, "TAQDIMOT")
+    kick = {"uz": "TAQDIMOT", "ru": "ПРЕЗЕНТАЦИЯ", "en": "PRESENTATION", "ky": "ПРЕЗЕНТАЦИЯ"}.get(lang, "TAQDIMOT")
     fk = F(13 * pt, True)
     cw = d.textlength(kick, font=fk) + 44
     y = int(1.35 * k)
@@ -2267,7 +2269,7 @@ def cover_preview(o, lang: str = "uz", img=None) -> bytes:
         ch = int((0.95 + 0.72 * len(plan)) * k)
         d.rounded_rectangle((cx, cy, cx + cwd, cy + ch), 26, fill=rgb(card) + (int(card_a * 2.0) if card_a < 120 else 200,),
                             outline=rgb(border) + (160,), width=2)
-        d.text((cx + int(0.35 * k), cy + int(0.3 * k)), {"uz": "REJA", "ru": "ПЛАН", "en": "OUTLINE"}.get(lang, "REJA"),
+        d.text((cx + int(0.35 * k), cy + int(0.3 * k)), {"uz": "REJA", "ru": "ПЛАН", "en": "OUTLINE", "ky": "ПЛАН"}.get(lang, "REJA"),
                font=F(12 * pt, True), fill=rgb(a1))
         for i, item in enumerate(plan):
             yy = cy + int((0.8 + 0.72 * i) * k)
