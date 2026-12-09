@@ -165,7 +165,7 @@ SLIDES_SCHEMA = _o({
         "chart": _o({"type": {"type": "string", "enum": ["bar", "pie", "line", "none"]}, "title": _S, "unit": _S,
                      "labels": _arr(_S), "values": _arr(_N)})})),
     "cover_query": _S,
-    "conclusion": _arr(_S), "thanks": _S,
+    "conclusion": _arr(_S), "thanks": _S, "sources": _arr(_S),
 })
 OUTLINE_SCHEMA = _o({
     "cover": _o({k: _S for k in ("ministry", "university", "faculty", "author", "group", "teacher", "subject", "city")}),
@@ -532,8 +532,12 @@ JSON tuzilishi:
  ],
  "cover_query": "titul uchun mavzuga mos real foto — INGLIZCHA Wikimedia qidiruvi (2–5 so'z) yoki bo'sh",
  "conclusion": ["xulosa, 3–4 ta band, har biri to'liq gap, 90–170 belgi"],
- "thanks": "E'tiboringiz uchun rahmat! (ish tilida)"
+ "thanks": "E'tiboringiz uchun rahmat! (ish tilida)",
+ "sources": ["foydalanilgan adabiyotlar, 3–5 ta: Muallif. Nomi. — Shahar: Nashriyot, yil."]
 }}
+📚 sources: FAQAT haqiqatan mavjud, ishonchingiz komil bo'lgan manbalar — O'zbekiston maktab/OTM darsliklari (Respublika ta'lim markazi),
+   O'zbekiston Milliy Ensiklopediyasi, mashhur darslik va monografiyalar, rasmiy saytlar (masalan stat.uz, lex.uz). Bet raqami, ISBN va
+   aniq bo'lmagan URL o'ylab topma. Mijoz kitob/manba fayl yuborgan bo'lsa — uni birinchi yoz. Ishonchli manba topilmasa — kamroq yoz.
 Qoidalar: "slides" massivida titul, reja va yakuniy slayd YO'Q — ularni men qo'shaman, shuning uchun "slides" uzunligi {max(n_slides - 4, 2)} ta bo'lsin.
 Layoutlarni almashtirib ishlat (ketma-ket bir xil bo'lmasin). cards: 3 ta point; bullets: 3 point (izohlar to'liq bo'lgani uchun 4 tadan oshmasin); timeline: 3–5 point (bosqichlar);
 compare: aniq 2 point (taqqoslash); stat: stat to'ldiriladi + 2 point; quote: faqat haqiqiy, mashhur iqtibos bo'lsa.
@@ -1186,6 +1190,16 @@ class Deck:
                       self.fit(p, Inches(10.4), ih - Inches(0.3), 20, 13), self.tx, anchor=MSO_ANCHOR.MIDDLE, spacing=1.15)
         self.footer(s)
 
+    def sources_slide(self, items):
+        """📚 Foydalanilgan adabiyotlar."""
+        s = self.slide("c")
+        self.title(s, {"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References"}[self.lang])
+        txt = "\n".join(f"{i}. {x}" for i, x in enumerate(items[:6], 1))
+        self.glass(s, Inches(0.75), Inches(1.95), Inches(11.85), Inches(4.75))
+        self.text(s, Inches(1.1), Inches(2.1), Inches(11.2), Inches(4.45), txt, self.fit(txt, Inches(11.2), Inches(4.4), 18, 11, 1.25),
+                  self.tx, spacing=1.25)
+        self.footer(s)
+
     def thanks_slide(self, d):
         s = self.slide("c" if self.subj else "t")
         self.text(s, Inches(1), Inches(2.55), Inches(11.33), Inches(1.4), d.get("thanks") or "E'tiboringiz uchun rahmat!",
@@ -1209,6 +1223,8 @@ class Deck:
                 self.content_slide(sl, images)
         if d.get("conclusion"):
             self.conclusion_slide([str(x) for x in d["conclusion"]])
+        if d.get("sources"):
+            self.sources_slide([str(x) for x in d["sources"] if str(x).strip()])
         self.thanks_slide(d)
         if self._cur is not None:
             self._animate(self._cur)
@@ -1379,6 +1395,9 @@ class ArtDeck(Deck):
     def conclusion_slide(self, points):
         self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang], points[:4], False)
 
+    def sources_slide(self, items):
+        self.list_slide({"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References"}[self.lang], items[:5], True)
+
     def content_slide(self, d, images):
         img = d.get("_web")
         try:
@@ -1443,6 +1462,8 @@ class ArtDeck(Deck):
                 self.content_slide(sl, images)
         if d.get("conclusion"):
             self.conclusion_slide([str(x) for x in d["conclusion"]])
+        if d.get("sources"):
+            self.sources_slide([str(x) for x in d["sources"] if str(x).strip()])
         self.thanks_slide(d)
         if self._cur is not None:
             self._animate(self._cur)
@@ -1572,6 +1593,8 @@ class ClassicDeck:
                 self.content_slide(sl, images)
         if d.get("conclusion"):
             self.list_slide({"uz": "Xulosa", "ru": "Заключение", "en": "Conclusion"}[self.lang], [str(x) for x in d["conclusion"]][:5])
+        if d.get("sources"):
+            sl = self.list_slide({"uz": "Foydalanilgan adabiyotlar", "ru": "Список литературы", "en": "References"}[self.lang], [f"{i}. {x}" for i, x in enumerate(d["sources"][:6], 1)])
         s = self.p.slides.add_slide(self.p.slide_layouts[5]); self.n += 1
         self._bg(s)
         t = s.shapes.title
@@ -1583,8 +1606,12 @@ class ClassicDeck:
 
 
 def classic_style(o):
-    """📄 Klassik PowerPoint tanlangan bo'lsa — sxema raqami."""
-    return CD.find(brief_dict(o).get("style") or "")
+    """📄 Klassik PowerPoint tanlangan bo'lsa — sxema raqami. Start paketda uslub tanlanmagan bo'lsa ham — oddiy (Ko'k)."""
+    st = brief_dict(o).get("style") or ""
+    k = CD.find(st)
+    if k is None and not st.strip() and ((o["package"] or "") if "package" in o.keys() else "") == "start":
+        return 1
+    return k
 
 
 def art_style(o):

@@ -307,6 +307,13 @@ class RibbonDeck:
             s = self.slide("a", True)
             self.tx(s, 0.55, 0.95, 7.6, 1.0, tr[1], 32, self.TITLE, True, fit=False)
             self.tx(s, 0.7, 2.0, 8.6, 5.0, self.items(d["conclusion"]), 26, bullets=True, space=12)
+        # 4b. Foydalanilgan adabiyotlar
+        src = [str(x) for x in (d.get("sources") or []) if str(x).strip()][:6]
+        if src:
+            s = self.slide("a", True)
+            lit = {"ru": "Список литературы", "en": "References"}.get(getattr(self, "lang", "uz"), "Foydalanilgan adabiyotlar")
+            self.tx(s, 0.55, 0.95, 7.6, 1.0, lit, 30, self.TITLE, True, fit=False)
+            self.tx(s, 0.7, 2.0, 8.6, 5.0, [f"{i}. {x}" for i, x in enumerate(src, 1)], 18, space=8)
         # 5. Rahmat
         s = self.slide("a", False)
         self.tx(s, 0.3, 1.55, 11.0, 2.6, (d.get("thanks") or tr[4]).upper(), 46, self.TITLE, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE, minsize=26)

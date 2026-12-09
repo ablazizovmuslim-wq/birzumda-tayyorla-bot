@@ -1373,6 +1373,8 @@ def design_candidates(field: str, pkg: str, topic: str, uid: int) -> list:
     arts = AG.AD.FIELD_ART.get(field, AG.AD.ORDER[:2])
     # 🖼 rasmli art dizayn (videodagidek) — birinchi tavsiya, keyin fanga mos, keyin ikkinchi art
     out = [("a", arts[0]), ("s", subj), ("a", arts[1])] if pkg in ("start", "pro", "premium") else [("s", subj)]
+    if pkg == "start":  # Start — avval oddiy, sodda PowerPoint uslubi (ustozlar shuni so'rayapti)
+        out = [("k", 1), ("k", 0), ("k", 5)] + out
     allowed = tpl_allowed(pkg)
     extra = getattr(AG, "THEME_MOTIF", {})
     own = [n for n in allowed if extra.get(n) in motifs and TPL_TIER.get(n) == pkg]
