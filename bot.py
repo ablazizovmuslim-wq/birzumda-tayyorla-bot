@@ -274,6 +274,9 @@ def init_db():
             code TEXT PRIMARY KEY, percent INTEGER, uses_left INTEGER, used INTEGER DEFAULT 0,
             active INTEGER DEFAULT 1, created_at TEXT)""")
         con.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
+        con.execute("""CREATE TABLE IF NOT EXISTS deadlines(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, title TEXT, due TEXT, r3 INTEGER DEFAULT 0,
+            r1 INTEGER DEFAULT 0, created_at TEXT)""")
         con.execute("""CREATE TABLE IF NOT EXISTS subs(
             id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, plan TEXT, starts TEXT, ends TEXT,
             quota INTEGER, used INTEGER DEFAULT 0, order_id INTEGER, created_at TEXT)""")
@@ -295,7 +298,7 @@ def init_db():
             ("orders", "qty", "INTEGER DEFAULT 1"), ("orders", "paid_at", "TEXT"), ("orders", "remind_pay", "INTEGER DEFAULT 0"),
             ("orders", "remind_adm", "INTEGER DEFAULT 0"), ("orders", "shop_id", "INTEGER"),
             ("orders", "ai_cost", "REAL DEFAULT 0"), ("orders", "auto", "TEXT DEFAULT ''"),
-            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("promos", "expires_at", "TEXT"),
+            ("users", "ad_seen", "INTEGER DEFAULT 0"), ("users", "ig", "TEXT DEFAULT ''"), ("users", "ig_sub", "TEXT DEFAULT ''"), ("users", "nudged", "INTEGER DEFAULT 0"), ("users", "gender", "TEXT DEFAULT ''"), ("users", "birthday", "TEXT DEFAULT ''"), ("users", "bday_year", "INTEGER DEFAULT 0"), ("promos", "expires_at", "TEXT"),
             ("subs", "daily", "INTEGER DEFAULT 0"), ("subs", "win_start", "TEXT DEFAULT ''"), ("subs", "win_used", "INTEGER DEFAULT 0")]:
             cols = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:
@@ -821,6 +824,11 @@ class Order(StatesGroup):
 
 class Brief(StatesGroup):
     q = State()
+
+
+class Extra(StatesGroup):
+    deadline = State()
+    birthday = State()
 
 
 class FixReq(StatesGroup):
@@ -1664,6 +1672,10 @@ async def ask_brief(m: Message, state: FSMContext, lang: str):
         mx = len(tpl_allowed(pkg))
         if mx < len(TPL):
             extra = "\n\n" + ttx(lang, "locked").format(a=len(TPL) - mx)
+        top = tpl_top(pkg)
+        if len(top) >= 3:
+            extra += "\n\n" + {"ru": "⭐ <b>Популярные:</b> ", "en": "⭐ <b>Most picked:</b> "}.get(lang, "⭐ <b>Eng ko'p tanlanganlar:</b> ") + \
+                " · ".join(f"№{k}" for k in top)
     head = f"<b>{btr(lang, 'step', i=i + 1, n=len(qs))}</b>  {progress_bar(i, len(qs))}"
     msg = await m.answer(f"{head}\n\n{q.get(lang) or q['uz']}{extra}",
                          reply_markup=brief_kb(lang, qs[i], pkg, can_back=i > 0))
@@ -5321,6 +5333,240 @@ async def agents_tick(bot: Bot):
         await sell_tick(bot)
 
 
+# ================================================================== ⏰ deadline · 🎂 tug'ilgan kun · 🔔 haftalik dayjest
+EX_TX = {
+    "dl_ask": {"uz": "⏰ <b>Deadline eslatma</b>\n\nIsh nomi va topshirish sanasini yozing, masalan:\n<code>Fizika slayd, 15.12</code>\n\n"
+                     "3 kun va 1 kun oldin eslatib, tayyorlashni taklif qilaman 😉",
+               "ru": "⏰ <b>Напоминание о дедлайне</b>\n\nНапишите название работы и дату сдачи, например:\n<code>Слайды по физике, 15.12</code>\n\n"
+                     "Напомню за 3 дня и за 1 день и предложу подготовить 😉",
+               "en": "⏰ <b>Deadline reminder</b>\n\nSend the task name and due date, e.g.:\n<code>Physics slides, 15.12</code>\n\n"
+                     "I'll remind you 3 days and 1 day before 😉"},
+    "dl_list": {"uz": "📋 <b>Eslatmalaringiz:</b>", "ru": "📋 <b>Ваши напоминания:</b>", "en": "📋 <b>Your reminders:</b>"},
+    "dl_ok": {"uz": "✅ Saqlandi: <b>{t}</b> — {d}. 3 kun va 1 kun oldin eslataman ⏰", "ru": "✅ Сохранено: <b>{t}</b> — {d}. Напомню за 3 дня и за 1 день ⏰",
+              "en": "✅ Saved: <b>{t}</b> — {d}. I'll remind you 3 days and 1 day before ⏰"},
+    "dl_bad": {"uz": "Sanani tushunmadim 🤔 Masalan: <code>Tarix referat, 20.12</code>", "ru": "Не понял дату 🤔 Например: <code>Реферат по истории, 20.12</code>",
+               "en": "Couldn't read the date 🤔 E.g.: <code>History essay, 20.12</code>"},
+    "dl_rem": {"uz": "⏰ <b>Eslatma:</b> «{t}» topshirishga <b>{n}</b> qoldi ({d})!\n\nHozir tayyorlab beraymi? 5 daqiqada tayyor ⚡",
+               "ru": "⏰ <b>Напоминание:</b> до сдачи «{t}» осталось <b>{n}</b> ({d})!\n\nПодготовить сейчас? Готово за 5 минут ⚡",
+               "en": "⏰ <b>Reminder:</b> «{t}» is due in <b>{n}</b> ({d})!\n\nShall I prepare it now? Ready in 5 minutes ⚡"},
+    "days": {"uz": {3: "3 kun", 1: "1 kun"}, "ru": {3: "3 дня", 1: "1 день"}, "en": {3: "3 days", 1: "1 day"}},
+    "go": {"uz": "⚡ Hozir tayyorlash", "ru": "⚡ Подготовить сейчас", "en": "⚡ Prepare now"},
+    "add": {"uz": "➕ Yangi eslatma", "ru": "➕ Новое напоминание", "en": "➕ New reminder"},
+    "bd_ask": {"uz": "🎂 Tug'ilgan kuningizni yozing (kun.oy), masalan <code>02.03</code>\n\nO'sha kuni sizga <b>−50%</b> sovg'a promokodi yuboraman 🎁",
+               "ru": "🎂 Напишите день рождения (день.месяц), например <code>02.03</code>\n\nВ этот день пришлю промокод <b>−50%</b> в подарок 🎁",
+               "en": "🎂 Send your birthday (day.month), e.g. <code>02.03</code>\n\nOn that day you'll get a <b>−50%</b> gift promo code 🎁"},
+    "bd_ok": {"uz": "🎉 Saqlandi: {d}. O'sha kuni sovg'a kutib turadi 🎁", "ru": "🎉 Сохранено: {d}. В этот день вас ждёт подарок 🎁",
+              "en": "🎉 Saved: {d}. A gift will be waiting for you 🎁"},
+    "bd_bad": {"uz": "Sanani tushunmadim 🤔 Masalan: <code>02.03</code>", "ru": "Не понял 🤔 Например: <code>02.03</code>", "en": "Couldn't read it 🤔 E.g.: <code>02.03</code>"},
+    "bd_gift": {"uz": "🎂 <b>Tug'ilgan kuningiz bilan!</b> 🎉\n\nSizga sovg'a — <b>−50%</b> promokod:\n<code>{code}</code>\n\n3 kun amal qiladi. Buyurtmada promokod so'ralganda yozing 💜",
+                "ru": "🎂 <b>С днём рождения!</b> 🎉\n\nВаш подарок — промокод <b>−50%</b>:\n<code>{code}</code>\n\nДействует 3 дня. Введите при заказе 💜",
+                "en": "🎂 <b>Happy birthday!</b> 🎉\n\nYour gift — a <b>−50%</b> promo code:\n<code>{code}</code>\n\nValid for 3 days. Enter it when ordering 💜"},
+    "digest": {"uz": "🔔 <b>Haftalik dayjest</b> — sizga foydali mavzular 💎\n\n{body}\n\nObunangiz bilan istalganini <b>to'lovsiz</b> tayyorlab beraman ⚡",
+               "ru": "🔔 <b>Еженедельный дайджест</b> — полезные темы для вас 💎\n\n{body}\n\nПо подписке любую подготовлю <b>бесплатно</b> ⚡",
+               "en": "🔔 <b>Weekly digest</b> — useful topics for you 💎\n\n{body}\n\nWith your plan I'll prepare any of them <b>for free</b> ⚡"},
+}
+
+
+def parse_dm(txt: str):
+    """«15.12», «15/12/2026», «15-12» → date (yaqin kelajakdagi)."""
+    import datetime as _dt
+    m = re.search(r"(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?", txt or "")
+    if not m:
+        return None, txt
+    d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
+    today = local_now().date()
+    try:
+        if y:
+            y = int(y); y = y + 2000 if y < 100 else y
+            dt = _dt.date(y, mo, d)
+        else:
+            dt = _dt.date(today.year, mo, d)
+            if dt < today:
+                dt = _dt.date(today.year + 1, mo, d)
+    except ValueError:
+        return None, txt
+    title = (txt[:m.start()] + txt[m.end():]).strip(" ,.-—:;\n") or "—"
+    return dt, title[:120]
+
+
+def dl_kb(uid: int, lang: str):
+    with db() as con:
+        rows = con.execute("SELECT * FROM deadlines WHERE user_id=? AND due>=? ORDER BY due", (uid, local_now().strftime("%Y-%m-%d"))).fetchall()
+    btns = [[(f"🗑 {r['title'][:28]} · {r['due'][8:10]}.{r['due'][5:7]}", f"dl:del:{r['id']}", "danger")] for r in rows[:10]]
+    btns.append([(EX_TX["add"][lang], "dl:add", "success")])
+    return ikb(btns), rows
+
+
+@router.message(Command("eslatma", "deadline", "napomni"))
+async def deadline_cmd(m: Message, state: FSMContext):
+    lang = L(m.from_user.id)
+    kb, rows = dl_kb(m.from_user.id, lang)
+    if rows:
+        await m.answer(EX_TX["dl_list"][lang], reply_markup=kb)
+    await state.set_state(Extra.deadline)
+    await m.answer(EX_TX["dl_ask"][lang])
+
+
+@router.callback_query(F.data.startswith("dl:"))
+async def deadline_cb(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    p = c.data.split(":")
+    await c.answer()
+    if p[1] == "add":
+        await state.set_state(Extra.deadline)
+        await c.message.answer(EX_TX["dl_ask"][lang])
+    elif p[1] == "del":
+        with db() as con:
+            con.execute("DELETE FROM deadlines WHERE id=? AND user_id=?", (int(p[2]), c.from_user.id))
+        kb, rows = dl_kb(c.from_user.id, lang)
+        await c.message.edit_reply_markup(reply_markup=kb)
+    elif p[1] == "go":
+        await state.clear()
+        await c.message.answer(tr(lang, "who_for"), reply_markup=audience_kb(lang))
+
+
+@router.message(Extra.deadline, F.text)
+async def deadline_got(m: Message, state: FSMContext):
+    lang = L(m.from_user.id)
+    if m.text.startswith("/"):
+        await state.clear()
+        return
+    dt, title = parse_dm(m.text)
+    if not dt:
+        await m.answer(EX_TX["dl_bad"][lang])
+        return
+    await state.clear()
+    with db() as con:
+        con.execute("INSERT INTO deadlines(user_id, title, due, created_at) VALUES(?,?,?,?)",
+                    (m.from_user.id, title, dt.strftime("%Y-%m-%d"), datetime.now().strftime("%Y-%m-%d %H:%M")))
+    await m.answer(EX_TX["dl_ok"][lang].format(t=html.escape(title), d=dt.strftime("%d.%m.%Y")), reply_markup=MAIN_KBS[lang])
+
+
+@router.message(Command("tugilgan", "birthday", "dr"))
+async def birthday_cmd(m: Message, state: FSMContext):
+    await state.set_state(Extra.birthday)
+    await m.answer(EX_TX["bd_ask"][L(m.from_user.id)])
+
+
+@router.message(Extra.birthday, F.text)
+async def birthday_got(m: Message, state: FSMContext):
+    lang = L(m.from_user.id)
+    if m.text.startswith("/"):
+        await state.clear()
+        return
+    mm = re.search(r"(\d{1,2})[./-](\d{1,2})", m.text)
+    if not mm or not (1 <= int(mm.group(2)) <= 12 and 1 <= int(mm.group(1)) <= 31):
+        await m.answer(EX_TX["bd_bad"][lang])
+        return
+    await state.clear()
+    d, mo = int(mm.group(1)), int(mm.group(2))
+    with db() as con:
+        con.execute("UPDATE users SET birthday=? WHERE user_id=?", (f"{mo:02d}-{d:02d}", m.from_user.id))
+    await m.answer(EX_TX["bd_ok"][lang].format(d=f"{d:02d}.{mo:02d}"), reply_markup=MAIN_KBS[lang])
+
+
+async def digest_text(lang: str) -> str:
+    """Haftaning foydali mavzulari (har til uchun haftada 1 marta Haiku, keshlanadi)."""
+    wk = local_now().strftime("%G-%V")
+    key = f"digest_{lang}_{wk}"
+    cached = get_setting(key)
+    if cached:
+        return cached
+    mon = local_now().strftime("%d.%m")
+    body = await agent_ask(
+        f"Siz O'zbekistondagi talabalar va o'qituvchilar uchun maslahatchisiz. Javob tili: {LANG_NAME.get(lang, 'uz')}. Faqat ro'yxat, kirish so'zsiz.",
+        f"Bugun {mon}. Shu hafta talabalar va o'qituvchilarga kerak bo'lishi mumkin bo'lgan 6 ta taqdimot/mustaqil ish mavzusi "
+        "(mavsumga, bayramlarga, sessiyaga mos) — har biri yangi qatorda, boshida mos emoji, mavzu qisqa (8 so'zgacha).", 500)
+    if body:
+        set_setting(key, body)
+    return body
+
+
+async def extras_tick(bot: Bot):
+    from datetime import timedelta
+    loc = local_now()
+    today = loc.date()
+    day = today.strftime("%Y-%m-%d")
+    # ⏰ deadline — soat 10:00 dan keyin, kuniga bir marta tekshiriladi
+    if loc.hour >= 10 and get_setting("dl_day") != day:
+        set_setting("dl_day", day)
+        with db() as con:
+            rows = con.execute("SELECT * FROM deadlines WHERE due>=?", (day,)).fetchall()
+            con.execute("DELETE FROM deadlines WHERE due<?", ((today - timedelta(days=7)).strftime("%Y-%m-%d"),))
+        for r in rows:
+            left = (datetime.strptime(r["due"], "%Y-%m-%d").date() - today).days
+            col = "r3" if left in (2, 3) and not r["r3"] else "r1" if left in (0, 1) and not r["r1"] else None
+            if not col:
+                continue
+            ul = L(r["user_id"])
+            n = EX_TX["days"][ul][3 if col == "r3" else 1]
+            try:
+                await bot.send_message(r["user_id"], EX_TX["dl_rem"][ul].format(t=html.escape(r["title"]), n=n,
+                                                                                d=datetime.strptime(r["due"], "%Y-%m-%d").strftime("%d.%m")),
+                                       reply_markup=ikb([[(EX_TX["go"][ul], "dl:go", "success")]]))
+            except Exception:
+                pass
+            with db() as con:
+                con.execute(f"UPDATE deadlines SET {col}=1 WHERE id=?", (r["id"],))
+    # 🎂 tug'ilgan kun — soat 9:00 dan keyin
+    if loc.hour >= 9 and get_setting("bd_day") != day:
+        set_setting("bd_day", day)
+        with db() as con:
+            rows = con.execute("SELECT user_id FROM users WHERE birthday=? AND bday_year<? AND blocked=0",
+                               (today.strftime("%m-%d"), today.year)).fetchall()
+        for r in rows:
+            uid = r["user_id"]
+            code = f"TUGILGAN{uid % 100000}{today.year % 100}"
+            with db() as con:
+                con.execute("INSERT OR REPLACE INTO promos(code, percent, uses_left, used, active, created_at, expires_at) VALUES(?,?,?,0,1,?,?)",
+                            (code, 50, 1, datetime.now().strftime("%Y-%m-%d %H:%M"),
+                             (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d %H:%M")))
+                con.execute("UPDATE users SET bday_year=? WHERE user_id=?", (today.year, uid))
+            ul = L(uid)
+            try:
+                await bot.send_message(uid, EX_TX["bd_gift"][ul].format(code=code), message_effect_id=EFFECT_PARTY,
+                                       reply_markup=ikb([[(EX_TX["go"][ul], "dl:go", "success")]]))
+            except Exception:
+                pass
+    # 🔔 haftalik dayjest — dushanba 11:00, faol obunachilarga
+    if loc.weekday() == 0 and loc.hour >= 11 and get_setting("digest_wk") != loc.strftime("%G-%V") and AG.API_KEY:
+        set_setting("digest_wk", loc.strftime("%G-%V"))
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        with db() as con:
+            uids = [r[0] for r in con.execute("SELECT DISTINCT user_id FROM subs WHERE ends>?", (now,))]
+        for uid in uids:
+            ul = L(uid)
+            body = await digest_text(ul)
+            if not body:
+                continue
+            try:
+                await bot.send_message(uid, EX_TX["digest"][ul].format(body=html.escape(body)),
+                                       reply_markup=ikb([[(EX_TX["go"][ul], "dl:go", "success")]]))
+            except Exception:
+                pass
+            await asyncio.sleep(0.05)
+
+
+def tpl_top(pkg: str, n: int = 5) -> list:
+    """⭐ Oxirgi 60 kunda eng ko'p tanlangan shablonlar (1 soat keshlanadi)."""
+    import time as _t
+    c = _TPL_TOP.get("v")
+    if not c or _t.time() - c[0] > 3600:
+        since = (datetime.now() - __import__("datetime").timedelta(days=60)).strftime("%Y-%m-%d %H:%M")
+        cnt = {}
+        with db() as con:
+            for (b,) in con.execute("SELECT brief FROM orders WHERE created_at>? AND brief LIKE '%№%'", (since,)):
+                for mm in re.finditer(r"№\s*(\d{1,3})", b or ""):
+                    k = int(mm.group(1)); cnt[k] = cnt.get(k, 0) + 1
+        c = (_t.time(), sorted(cnt, key=lambda k: -cnt[k]))
+        _TPL_TOP["v"] = c
+    ok = set(tpl_allowed(pkg))
+    return [k for k in c[1] if k in ok][:n]
+
+
+_TPL_TOP: dict = {}
+
+
 async def reminders_loop(bot: Bot):
     await asyncio.sleep(20)
     while True:
@@ -5336,6 +5582,10 @@ async def reminders_loop(bot: Bot):
             await agents_tick(bot)
         except Exception as e:
             logging.warning("Agentlar xatosi: %s", e)
+        try:
+            await extras_tick(bot)
+        except Exception as e:
+            logging.warning("Eslatma/tug'ilgan kun/dayjest xatosi: %s", e)
         await asyncio.sleep(300)  # har 5 daqiqada
 
 

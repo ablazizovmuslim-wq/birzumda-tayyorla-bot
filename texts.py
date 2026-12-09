@@ -478,13 +478,13 @@ TX = {
 # Bot menyusidagi buyruqlar (chap pastdagi «Menu» tugmasi)
 COMMANDS = {
     "uz": [("start", "Botni ishga tushirish"), ("order", "Buyurtma berish"), ("bonus", "Bonus va aksiyalar"),
-           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"), ("insta", "Instagram — −50% chegirma"),
+           ("info", "Bot haqida ma'lumot"), ("tayyor", "Tayyor ishlar do'koni"), ("shablon", "Dizayn shablonlari"), ("lang", "Tilni o'zgartirish"), ("yordam", "Yordam xizmati"), ("insta", "Instagram — −50% chegirma"), ("eslatma", "Deadline eslatma"), ("tugilgan", "Tug'ilgan kun sovg'asi"),
            ("privacy", "Maxfiylik siyosati")],
     "ru": [("start", "Запустить бота"), ("order", "Сделать заказ"), ("bonus", "Бонусы и акции"),
-           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"), ("insta", "Instagram — скидка −50%"),
+           ("info", "Информация о боте"), ("tayyor", "Магазин готовых работ"), ("shablon", "Шаблоны дизайна"), ("lang", "Сменить язык"), ("yordam", "Служба поддержки"), ("insta", "Instagram — скидка −50%"), ("eslatma", "Напоминание о дедлайне"), ("tugilgan", "Подарок на день рождения"),
            ("privacy", "Политика конфиденциальности")],
     "en": [("start", "Start the bot"), ("order", "Place an order"), ("bonus", "Bonuses & promos"),
-           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"), ("insta", "Instagram — 50% off"),
+           ("info", "About the bot"), ("tayyor", "Ready works shop"), ("shablon", "Design templates"), ("lang", "Change language"), ("yordam", "Support"), ("insta", "Instagram — 50% off"), ("eslatma", "Deadline reminder"), ("tugilgan", "Birthday gift"),
            ("privacy", "Privacy policy")],
 }
 
