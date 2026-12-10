@@ -602,7 +602,7 @@ function renderPrices() {
   list.innerHTML = Object.entries(A).map(([k, v]) => `<div class="row tap" onclick="pick('${aud}','${k}')"><div style="display:flex;gap:12px;align-items:center"><div class="ico" style="width:36px;height:36px;margin:0">${svg(k)}</div><div><b>${sName(aud, k)}</b><small>${sDesc(aud, k) || t('pkgsBelow')}</small></div></div><div class="v">${fromP(minPrice(v))}<span class="go">›</span></div></div>`).join('');
   const pkKey = Object.keys(A).find(k => A[k].packages); const pk = A[pkKey];
   document.getElementById('pkTitle').textContent = t('pkgs')(sName(aud, pkKey));
-  document.getElementById('pkRow').innerHTML = Object.entries(pk.packages).map(([k, p]) => `<div class="tap ${k === 'pro' ? 'hi' : ''}" onclick="pickPkg('${aud}','${pkKey}','${k}')"><small>${pName(aud, pkKey, k)}${aud === 't' && k !== 'start' ? ' 🐢' : ''}</small><b>${fmt(p[1]).replace(' ' + t('cur'), '')}</b><em>${t('pick')}</em></div>`).join('');
+  document.getElementById('pkRow').innerHTML = Object.entries(pk.packages).map(([k, p]) => `<div class="tap ${k === 'pro' ? 'hi' : ''}" onclick="pickPkg('${aud}','${pkKey}','${k}')"><small>${pName(aud, pkKey, k)}${aud === 't' && k !== 'start' ? ' 🐢' : ''}</small><b>${ffPk(pkKey, k) ? ffP(fmt(p[1]), 1) : fmt(p[1]).replace(' ' + t('cur'), '')}</b><em>${t('pick')}</em></div>`).join('');
 }
 function pickPkg(a, svc, pkg) { aud = a; order = { aud: a, svc, pkg, deadline: 'normal' }; go('order'); setTimeout(() => document.getElementById('topic').scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); toast(t('picked')(pName(a, svc, pkg))); }
 function pick(a, svc) { aud = a; order = { aud: a, svc, pkg: '', deadline: 'normal' }; go('order'); setTimeout(() => document.getElementById(CAT[a].services[svc].packages ? 'pkgWrap' : 'topic').scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); toast(t('picked')(sName(a, svc))); }
@@ -631,8 +631,10 @@ function renderGallery() {
   g.innerHTML = TIERS[galTier].map(n => tplCard(galKind, n, false, `toast('№${n} ' + t('tplNames')[${n - 1}])`)).join('');
 }
 let FF = false;
+const ffPk = (svc, k) => FF && ['taqdimot', 'dars'].includes(svc) && ['oddiy', 'start'].includes(k);
+const ffP = (v, short) => `<span style="display:inline-flex;flex-direction:column;align-items:flex-end;white-space:nowrap;line-height:1.15"><s style="opacity:.55;font-weight:400;font-size:.85em">${short ? v.replace(' ' + t('cur'), '') : v}</s><span style="color:#22c55e">🎁 0</span></span>`;
 const ffHit = () => FF && ['taqdimot', 'dars'].includes(order.svc) && ['oddiy', 'start'].includes(order.pkg) && order.deadline !== 'urgent';
-const FFTX = { uz: "🎁 0 so'm — birinchi slayd sovg'a!", ru: '🎁 0 сум — первая презентация в подарок!', en: '🎁 0 — first presentation is a gift!', ky: '🎁 0 сом — биринчи презентация белек!' };
+const FFTX = { uz: "🎁 0 so'm — sovg'a", ru: '🎁 0 сум — подарок', en: '🎁 0 — a gift', ky: '🎁 0 сом — белек' };
 function price() {
   const s = CAT[order.aud].services[order.svc]; if (!s) return 0;
   let p = s.packages ? (order.pkg ? s.packages[order.pkg][1] : 0) : s.price;
@@ -644,11 +646,11 @@ function renderOrder() {
   if (order.aud !== aud) order = { aud, svc: null, pkg: '', deadline: order.deadline };
   syncSeg('seg2'); const A = CAT[aud].services;
   document.getElementById('svcOpts').innerHTML = Object.entries(A).map(([k, v]) =>
-    `<div class="opt ${order.svc === k ? 'on' : ''}" onclick="order.svc='${k}';order.pkg='';hap();renderOrder()"><span>${sName(aud, k)}</span><span class="v">${minPrice(v) ? (v.packages ? fromP(minPrice(v)) : fmt(minPrice(v))) : t('neg')}</span></div>`).join('');
+    `<div class="opt ${order.svc === k ? 'on' : ''}" onclick="order.svc='${k}';order.pkg='';hap();renderOrder()"><span>${sName(aud, k)}</span><span class="v">${ffPk(k, 'start') ? ffP(fromP(minPrice(v))) : minPrice(v) ? (v.packages ? fromP(minPrice(v)) : fmt(minPrice(v))) : t('neg')}</span></div>`).join('');
   const s = A[order.svc];
   document.getElementById('pkgWrap').style.display = s && s.packages ? 'block' : 'none';
   if (s && s.packages) document.getElementById('pkgOpts').innerHTML = Object.entries(s.packages).map(([k, p]) =>
-    `<div class="opt ${order.pkg === k ? 'on' : ''}" onclick="order.pkg='${k}';hap();renderOrder()"><span><b>${pName(aud, order.svc, k)}</b><br><small style="color:var(--m)">${pDesc(aud, order.svc, k)}</small></span><span class="v">${fmt(p[1])}</span></div>`).join('');
+    `<div class="opt ${order.pkg === k ? 'on' : ''}" onclick="order.pkg='${k}';hap();renderOrder()"><span><b>${pName(aud, order.svc, k)}</b><br><small style="color:var(--m)">${pDesc(aud, order.svc, k)}</small></span><span class="v">${ffPk(order.svc, k) ? ffP(fmt(p[1])) : fmt(p[1])}</span></div>`).join('');
   const kind = order.pkg === 'oddiy' ? '' : tplKind(); if (!kind) order.tpl = 0; document.getElementById('tplWrap').style.display = kind ? 'block' : 'none';
   if (order.tpl && !tplOk(order.tpl)) order.tpl = 0;
   if (kind) document.getElementById('tplOpts').innerHTML = TPL_SORTED.map(n => !tplOk(n)
@@ -663,8 +665,8 @@ function renderOrder() {
   document.getElementById('dlOpts').innerHTML = [['normal', t('normal'), ''], ['urgent', t('urgent'), '+' + Math.round(CAT.urgent * 100) + '%']].map(([k, n, x]) =>
     `<div class="opt ${order.deadline === k ? 'on' : ''}" onclick="order.deadline='${k}';hap();renderOrder()"><span>${n}</span><span class="v">${x}</span></div>`).join('');
   const p = price(); const sv = CAT[order.aud].services[order.svc]; const tot = document.getElementById('total');
-  const nv = ffHit() ? (FFTX[lang] || FFTX.uz) : p ? fmt(p) : (sv && !sv.packages && sv.price == null ? t('adminSays') : '—');
-  if (tot.textContent !== nv) { tot.textContent = nv; tot.classList.remove('bump'); tot.offsetHeight; tot.classList.add('bump'); }
+  const nv = ffHit() ? `<s style="opacity:.55;font-weight:400">${fmt(p)}</s> ` + (FFTX[lang] || FFTX.uz) : p ? fmt(p) : (sv && !sv.packages && sv.price == null ? t('adminSays') : '—');
+  if (tot.innerHTML !== nv) { tot.innerHTML = nv; tot.classList.remove('bump'); tot.offsetHeight; tot.classList.add('bump'); }
 }
 bindSeg('seg', renderPrices); bindSeg('seg2', renderOrder);
 document.querySelectorAll('#seg4 button').forEach(b => b.onclick = () => { galKind = b.dataset.k; document.querySelectorAll('#seg4 button').forEach(x => x.classList.toggle('on', x === b)); hap(); renderGallery(); });
@@ -720,7 +722,7 @@ function confetti() {
 }
 const startPage = qs.get('page');
 try { if (tg && tg.initData) fetch('/api/ff', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({initData: tg.initData})})
-  .then(r => r.json()).then(j => { FF = !!j.ff; if (CAT && document.querySelector('#p-order.on')) renderOrder(); }).catch(() => {}); } catch (e) {}
+  .then(r => r.json()).then(j => { FF = !!j.ff; if (CAT) { renderHome(); renderPrices(); if (document.querySelector('#p-order.on')) renderOrder(); } }).catch(() => {}); } catch (e) {}
 fetch('catalog.json?v=' + Date.now()).then(r => r.json()).then(c => { CAT = c; renderHome(); if (['order', 'prices', 'samples'].includes(startPage)) go(startPage); }).catch(() => toast(t('noPrices')));
 </script>
 
