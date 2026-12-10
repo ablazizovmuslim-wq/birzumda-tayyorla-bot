@@ -669,11 +669,11 @@ def kbtn(text, style=None, icon=None, **kw):
 def main_kb(lang: str = DEFAULT_LANG):
     # Mini ilova — buyurtma shu yerdan; Mini ilova bo'lmasa — oddiy «Buyurtma berish» tugmasi
     if WEBAPP_URL:
-        rows = [[kbtn(b(lang, "app"), "plain", "app", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))]]
+        rows = [[kbtn(b(lang, "app"), "primary", "app", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))]]
         rows.append([kbtn(b(lang, "builder"), "success", "tools", web_app=WebAppInfo(url=f"{WEBAPP_URL}/builder.html?lang={lang}")),
                      kbtn(b(lang, "orders"), "success", "orders")])
     else:
-        rows = [[kbtn(b(lang, "order"), "plain", "order")], [kbtn(b(lang, "orders"), "success", "orders")]]
+        rows = [[kbtn(b(lang, "order"), "primary", "order")], [kbtn(b(lang, "orders"), "success", "orders")]]
     rows += [
         [kbtn(b(lang, "sub"), "danger", "fire"), kbtn(b(lang, "bonus"), "danger", "heart")],
         [kbtn(b(lang, "contact"), "success", "contact"), kbtn(b(lang, "lang"), "success", "globe")],
