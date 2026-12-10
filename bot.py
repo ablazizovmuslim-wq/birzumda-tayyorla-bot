@@ -7104,6 +7104,7 @@ def make_web_app(bot: Bot | None = None):
         return web.FileResponse(WEBAPP_DIR / "builder.html")
 
     app.router.add_get("/builder", builder_page)
+    app.router.add_post("/api/ky", ky_api)
     app.router.add_get("/builder.html", builder_page)
     if bot is not None:
         def _cors(h):
@@ -7385,6 +7386,15 @@ async def ky_translate(bot: Bot | None = None):
     if not todo or not AG.API_KEY:
         return
     logging.info("🇰🇬 qirg'izcha tarjima: %s ta matn", len(todo))
+    await ky_batch(todo)
+    ky_fill(force=True)
+    if bot:
+        await set_commands(bot)
+    logging.info("🇰🇬 tarjima tayyor: %s ta", len(_KY_MAP))
+
+
+async def ky_batch(todo: list):
+    """Ruscha matnlar ro'yxatini qirg'izchaga (40 tadan) — _KY_MAP ga yozadi va bazada saqlaydi."""
     sysmsg = ("Сен кесипкөй котормочусуң. Берилген орусча тексттерди КЫРГЫЗ тилине (кирилл) которуп бер. Эрежелер: HTML тегдерин (<b>, <i>, "
               "<code>, <a ...>) жана {placeholder} лорду, эмодзилерди, буйруктарды (/start) жана сандарды ӨЗГӨРТПӨ; аталыштарды (Birzumda, "
               "Telegram, Payme, PowerPoint, Word, PDF) которбо. Жөнөкөй, табигый кыргыз тилинде жаз. Жоопту ГАНА JSON массив кылып бер: "
@@ -7405,10 +7415,25 @@ async def ky_translate(bot: Bot | None = None):
                 _KY_MAP[ru] = ky
         set_setting(KY_KEY, json.dumps(_KY_MAP, ensure_ascii=False))
         await asyncio.sleep(0.5)
-    ky_fill(force=True)
-    if bot:
-        await set_commands(bot)
-    logging.info("🇰🇬 tarjima tayyor: %s ta", len(_KY_MAP))
+
+
+async def ky_api(request):
+    """🇰🇬 Mini App matnlari uchun: ruscha → qirg'izcha (kesh + yangilarini tarjima, kunlik chegara)."""
+    try:
+        body = await request.json()
+        strings = [x for x in (body.get("strings") or []) if isinstance(x, str) and 0 < len(x) <= 800][:1500]
+    except Exception:
+        return web.json_response({"error": "bad"}, status=400)
+    need = [x for x in strings if x not in _KY_MAP and re.search(r"[А-Яа-яЁё]", x)]
+    key = f"ky_api_{local_now():%Y-%m-%d}"
+    used = int(get_setting(key) or 0)
+    if need and used < 3000 and AG.API_KEY:
+        need = need[:3000 - used]
+        set_setting(key, str(used + len(need)))
+        await ky_batch(need)
+    resp = web.json_response({"map": {x: _KY_MAP[x] for x in strings if x in _KY_MAP}})
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    return resp
 
 
 async def set_commands(bot: Bot):
