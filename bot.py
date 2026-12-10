@@ -2271,7 +2271,11 @@ async def show_confirm(m: Message, state: FSMContext):
     if price and not sub_use:
         admin_free = is_admin(uid) and not promo  # admin promokod yozsa — sinov: mijoz kabi narx ko'rsatamiz
         tier = None if is_admin(uid) else (pick_credit(uid, data.get("pkg") or "") if qty == 1 else None)
-        if admin_free or tier:
+        if not admin_free and not tier and first_free_ok(uid, data):
+            free = "first"
+            calc.update(price=0, discount=calc["full_price"], bonus_used=0, welcome=0, promo_off=0, group_off=0, loyalty_off=0)
+            sub_line = FF_TX["line"].get(lang) or FF_TX["line"]["uz"]
+        elif admin_free or tier:
             free = "admin" if admin_free else tier
             calc.update(price=0, discount=calc["full_price"], bonus_used=0, welcome=0, promo_off=0, group_off=0, loyalty_off=0)
             sub_line = (CR_TX["admin"][lang] if free == "admin" else
@@ -2574,6 +2578,26 @@ async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
         await send_order_files(bot, oid, data.get("files", []))
         await send_tz(bot, o)
         await approve_order(bot, oid, None, f"💎 #{oid} — obuna hisobidan (bugun qoldi {left}/{sub_daily(sub)} ta).")
+        await c.answer()
+        return
+    if data.get("free") == "first" and not quote:
+        uid = c.from_user.id
+        if not first_free_ok(uid, data):
+            await state.update_data(free="")
+            await c.answer(FF_TX["gone"].get(lang) or FF_TX["gone"]["uz"], show_alert=True)
+            await show_confirm(c.message, state)
+            return
+        set_setting(f"ff_{uid}", "1")
+        oid = create_order(dict(data, price=0, bonus_used=0, welcome=0, promo=""), c.from_user)
+        with db() as con:
+            con.execute("UPDATE orders SET status='paid', details=details || ? WHERE id=?", (" [🎁 birinchi bepul]", oid))
+        await state.clear()
+        await c.message.answer(CR_TX["used_ok"].get(lang, CR_TX["used_ok"]["uz"]).format(oid=oid), reply_markup=MAIN_KBS[lang])
+        o = get_order(oid)
+        await notify_admins(bot, f"🎁 <b>Birinchi bepul slayd</b>\n🌐 {LANGS[lang]}\n\n" + order_text(o, True))
+        await send_order_files(bot, oid, data.get("files", []))
+        await send_tz(bot, o)
+        await approve_order(bot, oid, None, f"🎁 #{oid} — birinchi bepul slayd.")
         await c.answer()
         return
     if data.get("free") and not quote:
@@ -3557,6 +3581,36 @@ def pick_credit(uid: int, pkg: str):
     return min(ok, key=TIER_RANK.get) if ok else None
 
 
+FIRST_FREE = os.getenv("FIRST_FREE", "1") == "1"  # 🎁 birinchi slayd bepul (Start/Oddiy, 1 marta)
+FF_TX = {
+    "line": {"uz": "🎁 Birinchi slayd — sovg'a: <b>0 so'm</b>", "ru": "🎁 Первая презентация — в подарок: <b>0 сум</b>",
+             "en": "🎁 First presentation — a gift: <b>0</b>", "ky": "🎁 Биринчи презентация — белек: <b>0 сом</b>"},
+    "gone": {"uz": "Birinchi bepul slayd allaqachon ishlatilgan", "ru": "Бесплатная первая презентация уже использована",
+             "en": "Your free first presentation was already used", "ky": "Биринчи акысыз презентация колдонулган"},
+    "up": {"uz": "🎁 Bu birinchi slaydingiz edi — sovg'a!\n\nYoqdimi? <b>Professional</b> va <b>Premium 3D</b> dizaynlar bundan ham chiroyli: "
+                 "animatsiya, diagrammalar, nutq matni. «✨ Buyurtmalar uchun» tugmasidan sinab ko'ring 👇",
+           "ru": "🎁 Это была ваша первая презентация — в подарок!\n\nПонравилось? Дизайны <b>Professional</b> и <b>Premium 3D</b> ещё красивее: "
+                 "анимация, диаграммы, текст выступления. Попробуйте через кнопку «✨ Для заказов» 👇",
+           "en": "🎁 That was your first presentation — a gift!\n\nLike it? <b>Professional</b> and <b>Premium 3D</b> designs look even better: "
+                 "animation, charts, speech text. Try them via «✨ For orders» 👇",
+           "ky": "🎁 Бул сиздин биринчи презентацияңыз эле — белек!\n\nЖактыбы? <b>Professional</b> жана <b>Premium 3D</b> дизайндар андан да кооз. "
+                 "«✨ Буйрутмалар үчүн» баскычы аркылуу байкап көрүңүз 👇"},
+}
+
+
+def first_free_ok(uid: int, data: dict) -> bool:
+    """Hech qachon pul to'lamagan, bepulni olmagan odam: Start/Oddiy slayd, 1 dona."""
+    if not FIRST_FREE or is_admin(uid) or get_setting(f"ff_{uid}"):
+        return False
+    if data.get("svc") not in ("taqdimot", "dars") or (data.get("pkg") or "") not in ("oddiy", "start"):
+        return False
+    if data.get("qty", 1) != 1 or data.get("deadline") == "urgent":
+        return False
+    with db() as con:
+        return not con.execute("SELECT 1 FROM orders WHERE user_id=? AND price>0 AND status IN ('work','done') LIMIT 1",
+                               (uid,)).fetchone()
+
+
 def take_credit(uid: int, tier: str) -> bool:
     with db() as con:
         return con.execute("UPDATE credits SET left=left-1 WHERE user_id=? AND tier=? AND left>0", (uid, tier)).rowcount == 1
@@ -4426,6 +4480,11 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             await bot.send_message(o["user_id"], tr(ul, "done", oid=oid, contact=CONTACT), reply_markup=fix_kb(oid, ul))
             if not is_admin(o["user_id"]) and not fix:
                 await ask_review(bot, get_order(oid))
+                if "[🎁 birinchi bepul]" in (o["details"] or ""):
+                    try:
+                        await bot.send_message(o["user_id"], FF_TX["up"].get(ul) or FF_TX["up"]["uz"])
+                    except Exception:
+                        pass
         if sent_fid:
             set_setting(f"ai_file_{oid}", sent_fid)
     except Exception as e:
