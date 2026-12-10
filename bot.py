@@ -653,7 +653,7 @@ def _strip_emoji(text: str) -> str:
 
 def kbtn(text, style=None, icon=None, **kw):
     """Rangli pastki tugma. style: primary (ko'k), success (yashil), danger (qizil). Rangsiz qolmaydi — standart ko'k."""
-    extra = {"style": style or "primary"}
+    extra = {} if style == "plain" else {"style": style or "primary"}  # plain — rangsiz (qora)
     if icon and EMOJI_IDS.get(icon):
         extra["icon_custom_emoji_id"] = EMOJI_IDS[icon]
         text = _strip_emoji(text)
@@ -663,15 +663,14 @@ def kbtn(text, style=None, icon=None, **kw):
 def main_kb(lang: str = DEFAULT_LANG):
     # Mini ilova — buyurtma shu yerdan; Mini ilova bo'lmasa — oddiy «Buyurtma berish» tugmasi
     if WEBAPP_URL:
-        rows = [[kbtn(b(lang, "app"), "success", "app", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))]]
+        rows = [[kbtn(b(lang, "app"), "plain", "app", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))]]
+        rows.append([kbtn(b(lang, "builder"), "success", "tools", web_app=WebAppInfo(url=f"{WEBAPP_URL}/builder.html?lang={lang}")),
+                     kbtn(b(lang, "orders"), "success", "orders")])
     else:
-        rows = [[kbtn(b(lang, "order"), "success", "order")]]
+        rows = [[kbtn(b(lang, "order"), "plain", "order")], [kbtn(b(lang, "orders"), "success", "orders")]]
     rows += [
-        [kbtn(b(lang, "prices"), "primary", "prices"), kbtn(b(lang, "samples"), "primary", "samples")],
-        [kbtn(b(lang, "sub"), "success", "fire"), kbtn(b(lang, "bonus"), "danger", "heart")],
-        [kbtn(b(lang, "shop"), "primary", "fire"), kbtn(b(lang, "info"), "primary", "book")],
-        [kbtn(b(lang, "orders"), "success", "orders"), kbtn(b(lang, "contact"), "primary", "contact"),
-         kbtn(b(lang, "lang"), "primary", "globe")],
+        [kbtn(b(lang, "sub"), "danger", "fire"), kbtn(b(lang, "bonus"), "danger", "heart")],
+        [kbtn(b(lang, "contact"), "success", "contact"), kbtn(b(lang, "lang"), "success", "globe")],
     ]
     return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=rows)
 
