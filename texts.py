@@ -93,6 +93,11 @@ CAT_TR = {
             "oum": {"name": "Учебно-методический комплекс", "desc": "Лекции, практические занятия, тесты"},
             "ishlanma": {"name": "Разработка урока", "desc": "План открытого или обычного урока"},
             "maqola": {"name": "Научная статья / тезисы", "desc": "Для журнала или конференции"},
+            "dissertatsiya": {"name": "Презентация к защите диссертации", "packages": {
+                "start": ("Start", "15–20 слайдов, научный стиль, результаты и выводы"),
+                "pro": ("Professional", "20–25 слайдов, диаграммы и таблицы, текст выступления"),
+                "premium": ("Premium", "25–30 слайдов, Premium 3D дизайн, текст речи, подготовка к вопросам")}},
+            "disreja": {"name": "План диссертации и обзор литературы", "desc": "План, структура глав, обзор источников, оформление по ВАК"},
             "test": {"name": "Тесты и задания", "desc": "Тесты, вопросы, кейсы по предмету"},
             "tadbir": {"name": "Презентация мероприятия", "desc": "Конференция, мероприятие, отчёт"},
             "boshqa": {"name": "Другое — напишите сами", "desc": "Напишите, что нужно, цену согласуем"},
@@ -125,6 +130,11 @@ CAT_TR = {
             "oum": {"name": "Teaching materials set (O'UM)", "desc": "Lectures, practical classes, tests"},
             "ishlanma": {"name": "Lesson plan", "desc": "Open lesson or everyday lesson plan"},
             "maqola": {"name": "Research article / abstract", "desc": "For a journal or conference"},
+            "dissertatsiya": {"name": "Dissertation defense presentation", "packages": {
+                "start": ("Start", "15–20 slides, academic style, results and conclusions"),
+                "pro": ("Professional", "20–25 slides, charts and tables, defense speech text"),
+                "premium": ("Premium", "25–30 slides, Premium 3D design, speech text, Q&A prep")}},
+            "disreja": {"name": "Dissertation outline and literature review", "desc": "Outline, chapter structure, source review, formatting"},
             "test": {"name": "Tests and tasks", "desc": "Subject tests, questions, case studies"},
             "tadbir": {"name": "Event presentation", "desc": "Conference, event, report"},
             "boshqa": {"name": "Other — describe it", "desc": "Tell us what you need, we'll agree on the price"},
@@ -537,7 +547,7 @@ BRIEF_GROUPS = {
 }
 SVC_GROUP = {"taqdimot": "slides", "dars": "slides", "tadbir": "slides",
              "mustaqil": "paper", "kurs": "paper", "maqola": "paper", "amaliy": "paper", "referat": "paper",
-             "portfolio": "portfolio", "oum": "teach", "ishlanma": "teach", "test": "teach", "boshqa": "other"}
+             "portfolio": "portfolio", "oum": "teach", "ishlanma": "teach", "test": "teach", "dissertatsiya": "teach", "disreja": "teach", "boshqa": "other"}
 
 # Savol matni va tezkor javob tugmalari (opts)
 BRIEF_Q = {

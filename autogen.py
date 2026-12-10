@@ -55,7 +55,7 @@ def cost_tracker() -> list:
 # Avtomatik qilinadigan xizmatlar (qolganlari — qo'lda)
 AUTO_SERVICES = {
     "s": {"taqdimot": "slides", "mustaqil": "paper", "kurs": "paper", "maqola": "article", "amaliy": "paper", "referat": "paper"},
-    "t": {"dars": "slides", "tadbir": "slides", "maqola": "article", "test": "test", "ishlanma": "lesson"},
+    "t": {"dars": "slides", "tadbir": "slides", "dissertatsiya": "slides", "maqola": "article", "test": "test", "ishlanma": "lesson"},
 }
 
 # n: name, bg, a1, a2, text, muted, card, card_alpha, border, light, title_font

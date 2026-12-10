@@ -198,6 +198,12 @@ CATALOG = {
             "oum": {"name": "O'quv-uslubiy majmua", "price": 40000, "desc": "Ma'ruza, amaliy mashg'ulot, testlar"},
             "ishlanma": {"name": "Dars ishlanmasi", "price": 45000, "desc": "Ochiq dars yoki kundalik dars rejasi"},
             "maqola": {"name": "Ilmiy maqola / tezis", "price": 90000, "desc": "Jurnal yoki konferensiya uchun"},
+            "dissertatsiya": {"name": "Dissertatsiya himoyasi taqdimoti", "packages": {
+                "start": ("Start", 150000, "15–20 slayd, ilmiy uslub, natijalar va xulosalar"),
+                "pro": ("Professional", 200000, "20–25 slayd, diagramma va jadvallar, himoya nutqi matni"),
+                "premium": ("Premium", 300000, "25–30 slayd, Premium 3D dizayn, nutq matni, savol-javobga tayyorgarlik")}},
+            "disreja": {"name": "Dissertatsiya rejasi va adabiyotlar sharhi", "price": 150000,
+                        "desc": "Mavzu bo'yicha reja, bob tuzilmasi, manbalar sharhi, OAK talablari bo'yicha formatlash"},
             "test": {"name": "Test va topshiriqlar", "price": 40000, "desc": "Fan bo'yicha test, savollar, keyslar"},
             "tadbir": {"name": "Tadbir taqdimoti", "price": 60000, "desc": "Konferensiya, tadbir, hisobot"},
             "boshqa": {"name": "Boshqa — o'zingiz yozing", "price": None, "desc": "Kerakli ishni yozing, narxni kelishamiz"},
@@ -731,7 +737,7 @@ def audience_kb(lang: str = DEFAULT_LANG, prefix="aud"):
 
 SVC_ICON = {"taqdimot": "image", "dars": "image", "mustaqil": "edit", "kurs": "channel",
             "portfolio": "star", "oum": "bot", "tadbir": "fire", "maqola": "globe", "amaliy": "orders",
-            "referat": "music", "ishlanma": "check", "test": "ok", "boshqa": "heart"}
+            "referat": "music", "ishlanma": "check", "test": "ok", "dissertatsiya": "star", "disreja": "book", "boshqa": "heart"}
 
 
 def services_kb(aud, lang: str = DEFAULT_LANG):
@@ -7149,7 +7155,7 @@ BUILDER_TX = {"cap": {"uz": "🛠 <b>Konstruktorda yasalgan taqdimot</b> — {n}
                         "en": "🛠 <b>Slide builder</b> — make the slides yourself!\n\n🎨 12 themes (PowerPoint style) · 🌈 any color\n"
                                 "🔤 fonts and sizes (sliders) · 📐 7 layouts · 🖼 your own photo\n"
                                 "👀 Every change shows on top instantly. When done — the PPTX comes here. <b>Free!</b>"}}
-BUILDER_DAY = int(os.getenv("BUILDER_DAY", "15"))  # kuniga nechta PPTX
+BUILDER_DAY = int(os.getenv("BUILDER_DAY", "200"))  # konstruktor bepul; faqat suiiste'molga qarshi chegara
 
 
 def webapp_user(init_data: str):
