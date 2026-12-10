@@ -7182,7 +7182,7 @@ def make_web_app(bot: Bot | None = None):
                 resp.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
                 return resp
             return w
-        for path, h in (("/api/builder", lambda r: builder_api(r, bot)), ("/api/builder/ai", builder_ai)):
+        for path, h in (("/api/builder", lambda r: builder_api(r, bot)), ("/api/builder/ai", builder_ai), ("/api/ff", ff_api)):
             app.router.add_post(path, _cors(h))
             app.router.add_route("OPTIONS", path, _cors(h))
     # mybirzumda.uz sayti uchun API (/api/site/...)
@@ -7310,6 +7310,19 @@ async def builder_api(request, bot: Bot):
         return web.json_response({"error": "build"}, status=500)
     set_setting(key, str(n + 1))
     return web.json_response({"ok": True})
+
+
+async def ff_api(request):
+    """Mini App: bu odamga birinchi bepul slayd tegishlimi?"""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    u = webapp_user(body.get("initData"))
+    if not u:
+        return web.json_response({"ff": False})
+    ok = first_free_ok(int(u["id"]), {"svc": "taqdimot", "pkg": "start", "qty": 1, "deadline": "normal"})
+    return web.json_response({"ff": ok})
 
 
 async def builder_ai(request):

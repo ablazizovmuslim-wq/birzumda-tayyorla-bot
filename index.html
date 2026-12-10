@@ -630,6 +630,9 @@ function renderGallery() {
   g.className = 'tgrid ' + (galKind === 'c' ? 'c' : '');
   g.innerHTML = TIERS[galTier].map(n => tplCard(galKind, n, false, `toast('№${n} ' + t('tplNames')[${n - 1}])`)).join('');
 }
+let FF = false;
+const ffHit = () => FF && ['taqdimot', 'dars'].includes(order.svc) && ['oddiy', 'start'].includes(order.pkg) && order.deadline !== 'urgent';
+const FFTX = { uz: "🎁 0 so'm — birinchi slayd sovg'a!", ru: '🎁 0 сум — первая презентация в подарок!', en: '🎁 0 — first presentation is a gift!', ky: '🎁 0 сом — биринчи презентация белек!' };
 function price() {
   const s = CAT[order.aud].services[order.svc]; if (!s) return 0;
   let p = s.packages ? (order.pkg ? s.packages[order.pkg][1] : 0) : s.price;
@@ -660,7 +663,7 @@ function renderOrder() {
   document.getElementById('dlOpts').innerHTML = [['normal', t('normal'), ''], ['urgent', t('urgent'), '+' + Math.round(CAT.urgent * 100) + '%']].map(([k, n, x]) =>
     `<div class="opt ${order.deadline === k ? 'on' : ''}" onclick="order.deadline='${k}';hap();renderOrder()"><span>${n}</span><span class="v">${x}</span></div>`).join('');
   const p = price(); const sv = CAT[order.aud].services[order.svc]; const tot = document.getElementById('total');
-  const nv = p ? fmt(p) : (sv && !sv.packages && sv.price == null ? t('adminSays') : '—');
+  const nv = ffHit() ? (FFTX[lang] || FFTX.uz) : p ? fmt(p) : (sv && !sv.packages && sv.price == null ? t('adminSays') : '—');
   if (tot.textContent !== nv) { tot.textContent = nv; tot.classList.remove('bump'); tot.offsetHeight; tot.classList.add('bump'); }
 }
 bindSeg('seg', renderPrices); bindSeg('seg2', renderOrder);
@@ -716,6 +719,8 @@ function confetti() {
   }
 }
 const startPage = qs.get('page');
+try { if (tg && tg.initData) fetch('/api/ff', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({initData: tg.initData})})
+  .then(r => r.json()).then(j => { FF = !!j.ff; if (CAT && document.querySelector('#p-order.on')) renderOrder(); }).catch(() => {}); } catch (e) {}
 fetch('catalog.json?v=' + Date.now()).then(r => r.json()).then(c => { CAT = c; renderHome(); if (['order', 'prices', 'samples'].includes(startPage)) go(startPage); }).catch(() => toast(t('noPrices')));
 </script>
 
