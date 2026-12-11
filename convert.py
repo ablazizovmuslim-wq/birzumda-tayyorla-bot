@@ -2,6 +2,7 @@
 import asyncio
 import io
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -66,13 +67,13 @@ def _pptx_to_docx_sync(data: bytes, pdf: bytes | None) -> bytes:
         if i:
             doc.add_page_break()
         if i < len(pages):
-            doc.add_picture(io.BytesIO(pages[i]), width=Cm(20))
+            doc.add_picture(io.BytesIO(pages[i]), width=Cm(18))
         texts = []
         for shp in sl.shapes:
             if shp.has_text_frame:
                 for p in shp.text_frame.paragraphs:
                     t = "".join(r.text for r in p.runs).strip()
-                    if t:
+                    if t and len(t) > 3 and not re.fullmatch(r"[\d\s/.|·-]+", t) and t not in texts:
                         texts.append(t)
             if getattr(shp, "has_table", False) and shp.has_table:
                 for row in shp.table.rows:
