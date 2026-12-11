@@ -807,10 +807,10 @@ def confirm_kb(has_price: bool, promo: str, balance: int, use_bonus: bool, lang:
     if has_price:
         extra = [(b(lang, "promo") if not promo else b(lang, "promo_off"), "promo" if not promo else "promo:off",
                   "primary", "star")]
-        if balance:
-            extra.append((b(lang, "bonus_off") if use_bonus else b(lang, "bonus_use", sum=money(balance, lang)),
-                          "bonus:toggle", "primary", "money"))
         rows.append(extra)
+        if balance:  # 💰 bonus — alohida, ko'zga tashlanadigan qator (sukut bo'yicha yoqilgan)
+            rows.insert(1, [(b(lang, "bonus_off") if use_bonus else b(lang, "bonus_use", sum=money(balance, lang)),
+                             "bonus:toggle", None if use_bonus else "success", "money")])
     rows.append([(b(lang, "restart"), "restart", "primary", "edit"), (b(lang, "cancel"), "cancel", "danger", "cancel")])
     return ikb(rows)
 
@@ -2251,7 +2251,7 @@ async def show_confirm(m: Message, state: FSMContext):
     if promo and not p:  # muddati tugagan bo'lsa
         promo = ""
     qty = data.get("qty", 1) if price else 1
-    calc = calc_price(uid, price, p["percent"] if p else 0, data.get("use_bonus", False), qty)
+    calc = calc_price(uid, price, p["percent"] if p else 0, data.get("use_bonus", True), qty)
     sub = active_sub(uid) if price and qty == 1 else None
     sub_line, sub_use = "", False
     if sub:
@@ -2327,7 +2327,7 @@ async def show_confirm(m: Message, state: FSMContext):
         txt += "\n" + tr(lang, "admin_price")
     elif can_turtle and tk != "add":
         txt += "\n\n" + ttr(lang, "hint", sum=money(TURTLE_ADDON, lang))
-    kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", False),
+    kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", True),
                     lang, ("on" if tk == "add" else "") if can_turtle else None, qty,
                     preview=qty == 1 and AG.AUTO_SERVICES.get(data["aud"], {}).get(data["svc"]) == "slides" and data.get("pkg") != "oddiy")
     if price and IG_PCT and not sub_use and not free and not ig_ok(uid):
@@ -2470,7 +2470,7 @@ async def promo_got(m: Message, state: FSMContext):
 @router.callback_query(Order.confirm, F.data == "bonus:toggle")
 async def bonus_toggle(c: CallbackQuery, state: FSMContext):
     data = await state.get_data()
-    await state.update_data(use_bonus=not data.get("use_bonus", False))
+    await state.update_data(use_bonus=not data.get("use_bonus", True))
     await c.answer()
     await show_confirm(c.message, state)
 
@@ -2946,6 +2946,11 @@ async def bonus_menu(m: Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=b(lang, "share"), url=share, style="success")],
         [ibtn(b(lang, "order"), "go_order", "primary", "order")]])
+    if bonus_balance(uid):  # 💰 bonusni ishlatish — buyurtmaga olib boradi, bonus avtomatik qo'llanadi
+        btn = (InlineKeyboardButton(text=b(lang, "bonus_go", sum=money(bonus_balance(uid), lang)), style="success",
+                                    web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))
+               if WEBAPP_URL else ibtn(b(lang, "bonus_go", sum=money(bonus_balance(uid), lang)), "go_order", "success", "money"))
+        kb.inline_keyboard.insert(0, [btn])
     n = paid_count(uid)
     left = 4 - (n % 5)
     loy = fx(lang, "loy_menu", lvl=fx(lang, "lvl")[loyalty_level(n)], n=n,
