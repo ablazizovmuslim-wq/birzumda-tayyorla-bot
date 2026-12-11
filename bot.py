@@ -974,6 +974,15 @@ async def send_welcome(m: Message, user, lang: str):
         await m.answer_photo(FSInputFile(banner), caption=text, reply_markup=MAIN_KBS[lang])
     else:
         await m.answer(text, reply_markup=MAIN_KBS[lang])
+    if NAMUNA_URL:  # ⭐ namunalar va otzivlar guruhi — har /start da ko'rinadi
+        tx = {"uz": "⭐ Mijozlarimiz uchun qilingan <b>haqiqiy ishlar</b> va <b>otzivlar</b> — guruhimizda 👇",
+              "ru": "⭐ <b>Реальные работы</b> наших клиентов и <b>отзывы</b> — в нашей группе 👇",
+              "en": "⭐ <b>Real works</b> we made for clients and <b>reviews</b> — in our group 👇",
+              "ky": "⭐ Кардарларыбыз үчүн жасалган <b>чыныгы иштер</b> жана <b>пикирлер</b> — тобубузда 👇"}
+        try:
+            await m.answer(tx.get(lang) or tx["uz"], reply_markup=InlineKeyboardMarkup(inline_keyboard=[[namuna_btn(lang)]]))
+        except Exception:
+            pass
 
 
 SITE_URL = os.getenv("SITE_URL", "https://mybirzumda.uz")
@@ -1270,8 +1279,10 @@ async def my_orders(m: Message):
 
 
 def support_kb(lang: str):
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-        text=SUPPORT_BTN.get(lang, SUPPORT_BTN["uz"]), url=SUPPORT_URL)]])
+    rows = [[InlineKeyboardButton(text=SUPPORT_BTN.get(lang, SUPPORT_BTN["uz"]), url=SUPPORT_URL)]]
+    if NAMUNA_URL:
+        rows.append([namuna_btn(lang)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @router.message(F.text.in_(btn_texts("contact")))
