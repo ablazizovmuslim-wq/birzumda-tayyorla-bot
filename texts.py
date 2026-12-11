@@ -169,7 +169,7 @@ TX = {
                "{e[n2]} Ishni tanlab, mavzuni yozasiz\n"
                "{e[n3]} To'lov qilib, chekni yuborasiz\n"
                "{e[n4]} Tayyor ish shu yerga keladi\n\n"
-               "{e[contact]} Yordam: {contact} · 👤 Admin: @Musya_owner\n\n"
+               "{e[contact]} Yordam: {contact} · 👤 Admin: @Birzumda_owner\n\n"
                "Boshlash uchun menyudan tanlang {e[down]}"),
         "ru": ("Ассалому алайкум, <b>{name}</b>! {e[hi]}\n\n"
                "{e[star]} <b>{bot}</b> — быстро, красиво и вовремя готовит работы для учёбы и работы.\n\n"
@@ -186,7 +186,7 @@ TX = {
                "{e[n2]} Выбираете работу и пишете тему\n"
                "{e[n3]} Оплачиваете и отправляете чек\n"
                "{e[n4]} Готовая работа приходит сюда\n\n"
-               "{e[contact]} Поддержка: {contact} · 👤 Админ: @Musya_owner\n\n"
+               "{e[contact]} Поддержка: {contact} · 👤 Админ: @Birzumda_owner\n\n"
                "Выберите в меню {e[down]}"),
         "en": ("Hello, <b>{name}</b>! {e[hi]}\n\n"
                "{e[star]} <b>{bot}</b> makes the work you need for study and teaching — fast, beautiful and on time.\n\n"
@@ -203,7 +203,7 @@ TX = {
                "{e[n2]} Pick the work and write the topic\n"
                "{e[n3]} Pay and send the receipt\n"
                "{e[n4]} The finished work arrives here\n\n"
-               "{e[contact]} Support: {contact} · 👤 Admin: @Musya_owner\n\n"
+               "{e[contact]} Support: {contact} · 👤 Admin: @Birzumda_owner\n\n"
                "Choose from the menu {e[down]}")},
     "ref_welcome": {
         "uz": "{e[heart]} Siz do'stingiz taklifi bilan keldingiz!\nBirinchi buyurtmangizga <b>{sum} chegirma</b> avtomatik qo'llanadi.",
@@ -239,8 +239,8 @@ TX = {
         "uz": "Sizda hali buyurtma yo'q. «✨ Buyurtmalar uchun» tugmasini bosing.",
         "ru": "У вас пока нет заказов. Нажмите «✨ Для заказов».",
         "en": "You have no orders yet. Tap «✨ For orders»."},
-    "contact": {"uz": "Savollar bo'lsa yozing: {contact}\n👤 Admin: @Musya_owner", "ru": "По вопросам пишите: {contact}\n👤 Админ: @Musya_owner",
-                "en": "Questions? Write to: {contact}\n👤 Admin: @Musya_owner"},
+    "contact": {"uz": "Savollar bo'lsa yozing: {contact}\n👤 Admin: @Birzumda_owner", "ru": "По вопросам пишите: {contact}\n👤 Админ: @Birzumda_owner",
+                "en": "Questions? Write to: {contact}\n👤 Admin: @Birzumda_owner"},
     "choose_service": {"uz": "<b>{title}</b>\nXizmatni tanlang 👇", "ru": "<b>{title}</b>\nВыберите услугу 👇",
                        "en": "<b>{title}</b>\nChoose a service 👇"},
     "choose_pkg": {"uz": "<b>{name}</b> — paketni tanlang:\n", "ru": "<b>{name}</b> — выберите пакет:\n",
@@ -435,7 +435,7 @@ TX = {
                "• Haftalik promokodlar — shu botda e'lon qilinadi\n\n"
                "{e[globe]} Tillar: O'zbekcha · Русский · English — /lang\n"
                "{e[bot]} Video yuklash boti: {yukla}\n"
-               "{e[contact]} Yordam: {contact} · 👤 Admin: @Musya_owner\n"
+               "{e[contact]} Yordam: {contact} · 👤 Admin: @Birzumda_owner\n"
                "🔒 Maxfiylik siyosati: /privacy"),
         "ru": ("{e[bot]} <b>О боте {bot}</b>\n\n"
                "{e[student]} <b>Студентам</b> ({min_s}): слайды, самостоятельная, курсовая, статья, практическая, реферат, портфолио\n"
@@ -459,7 +459,7 @@ TX = {
                "• Еженедельные промокоды — объявляем в этом боте\n\n"
                "{e[globe]} Языки: O'zbekcha · Русский · English — /lang\n"
                "{e[bot]} Бот для скачивания видео: {yukla}\n"
-               "{e[contact]} Поддержка: {contact} · 👤 Админ: @Musya_owner\n"
+               "{e[contact]} Поддержка: {contact} · 👤 Админ: @Birzumda_owner\n"
                "🔒 Политика конфиденциальности: /privacy"),
         "en": ("{e[bot]} <b>About {bot}</b>\n\n"
                "{e[student]} <b>For students</b> ({min_s}): slides, independent work, term paper, article, lab work, essay, portfolio\n"
@@ -483,7 +483,7 @@ TX = {
                "• Weekly promo codes — announced right here in the bot\n\n"
                "{e[globe]} Languages: O'zbekcha · Русский · English — /lang\n"
                "{e[bot]} Video downloader bot: {yukla}\n"
-               "{e[contact]} Support: {contact} · 👤 Admin: @Musya_owner\n"
+               "{e[contact]} Support: {contact} · 👤 Admin: @Birzumda_owner\n"
                "🔒 Privacy policy: /privacy")},
 }
 
@@ -510,7 +510,7 @@ DESCRIPTION = {
            "🎁 Do'st taklif qiling — bonus oling · 🎟 promokodlar\n"
            "🌐 O'zbekcha · Русский · English\n\n{channel_line}"
            "📥 Video yuklash: {yukla}\n"
-           "💜 Yordam: {contact}\n👤 Admin: @Musya_owner"),
+           "💜 Yordam: {contact}\n👤 Admin: @Birzumda_owner"),
     "ru": ("🎓 Студентам и 👩‍🏫 преподавателям быстро и красиво: слайды, самостоятельные, курсовые, "
            "статьи, рефераты, портфолио, УМК, разработки уроков, тесты.\n\n"
            "📦 Start · Professional · Premium\n"
@@ -519,7 +519,7 @@ DESCRIPTION = {
            "🎁 Приглашайте друзей — бонусы · 🎟 промокоды\n"
            "🌐 O'zbekcha · Русский · English\n\n{channel_line}"
            "📥 Скачать видео: {yukla}\n"
-           "💜 Поддержка: {contact}\n👤 Админ: @Musya_owner"),
+           "💜 Поддержка: {contact}\n👤 Админ: @Birzumda_owner"),
     "en": ("🎓 For students and 👩‍🏫 teachers: slides, independent work, term papers, articles, essays, "
            "portfolios, teaching materials, lesson plans, tests — fast and beautiful.\n\n"
            "📦 Start · Professional · Premium\n"
@@ -528,7 +528,7 @@ DESCRIPTION = {
            "🎁 Invite friends — earn bonuses · 🎟 promo codes\n"
            "🌐 O'zbekcha · Русский · English\n\n{channel_line}"
            "📥 Video downloader: {yukla}\n"
-           "💜 Support: {contact}\n👤 Admin: @Musya_owner"),
+           "💜 Support: {contact}\n👤 Admin: @Birzumda_owner"),
 }
 CHANNEL_LINE = {"uz": "📢 Kanal: {ch}\n", "ru": "📢 Канал: {ch}\n", "en": "📢 Channel: {ch}\n"}
 SHORT_DESC = {
