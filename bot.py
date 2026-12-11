@@ -4461,6 +4461,15 @@ async def prev_variant(bot: Bot, oid: int):
     return None
 
 
+def _json_clean(x):
+    """JSON'ga saqlash uchun: "_" bilan boshlanuvchi ichki kalitlar (rasm baytlari) va bytes olib tashlanadi."""
+    if isinstance(x, dict):
+        return {k: _json_clean(v) for k, v in x.items() if not str(k).startswith("_") and not isinstance(v, (bytes, bytearray))}
+    if isinstance(x, list):
+        return [_json_clean(v) for v in x if not isinstance(v, (bytes, bytearray))]
+    return x
+
+
 async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
     o = get_order(oid)
     if not o:
@@ -4537,7 +4546,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
                 elif qa:
                     report += f" · 🔍 QA {qa.get('score', '?')}/10"
                 if gen_out.get("json"):
-                    set_setting(f"ai_json_{oid}", json.dumps(gen_out["json"], ensure_ascii=False))
+                    set_setting(f"ai_json_{oid}", json.dumps(_json_clean(gen_out["json"]), ensure_ascii=False))
                 break
             except AG.AutoError as e:
                 last_err = e
