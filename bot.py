@@ -4533,7 +4533,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
                 if qa and not qa.get("ok") and qa.get("fix"):
                     logging.info("QA #%s: %s ball — qayta yasaladi: %s", oid, qa.get("score"), qa.get("fix"))
                     await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, "build", note=QA_NOTE.get(lg) or QA_NOTE["uz"]))
-                    prev2 = gen_out.get("json") or (AG.deck_text(data) if name.endswith(".pptx") else None)
+                    prev2 = _json_clean(gen_out.get("json")) or (AG.deck_text(data) if name.endswith(".pptx") else None)
                     fix2 = ((fix + "\n\n") if fix else "") + "SIFAT TEKSHIRUVI TOPGAN KAMCHILIKLAR (albatta tuzat): " + qa["fix"]
                     try:
                         gen_out = {}
