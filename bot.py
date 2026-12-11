@@ -4352,7 +4352,7 @@ def live_text(lang: str, oid: int, kind: str, stage: str, done: int = 0, total: 
         frac = (cur + (done / total if total else 0.3)) / len(steps)
     lines = []
     for i, k in enumerate(steps):
-        label = t(k) + (f" ({done}/{total})" if k == "write" and k == stage and total else "")
+        label = t(k) + (f" ({done}/{total})" if k == "write" and k == stage and total and total != 20 else "")
         lines.append((E["ok"] + " " if i < cur else "⏳ <b>" if i == cur else "▫️ ") + label + ("</b>" if i == cur else ""))
     tail = (f"\n\n🎉 <b>{t('done')}</b>" if stage == "done" else f"\n\n{t('wait')}")
     return (t("head").replace("🤖", E["bot"]).format(oid=oid) + "\n\n" + "\n".join(lines) + f"\n\n{progress_bar(round(frac * 20), 20, 10)} "
@@ -4458,10 +4458,29 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             targets.append((aid, msg.message_id, "uz"))
         except Exception:
             pass
-    state = {"note": ""}
+    state = {"note": "", "stage": "", "tick": None}
+
+    async def ticker(stage):
+        """AI uzoq yozayotganda foiz bir joyda qotib qolmasin — sekin-asta oldinga siljiydi (95% gacha)."""
+        k = 0
+        try:
+            for _ in range(160):  # ko'pi bilan ~16 daqiqa
+                await asyncio.sleep(6)
+                if state["stage"] != stage:
+                    break
+                k = min(k + 1, 19)
+                await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, stage, k, 20, state["note"]))
+        except asyncio.CancelledError:
+            pass
 
     async def progress(stage, done=0, total=0):
+        state["stage"] = stage
+        if state["tick"]:
+            state["tick"].cancel()
+            state["tick"] = None
         await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, stage, done, total, state["note"]))
+        if stage in ("write", "plan") and not total:  # bitta uzun AI chaqiruv — ichida foizni yurgizamiz
+            state["tick"] = asyncio.create_task(ticker(stage))
 
     prev = await prev_variant(bot, oid) if fix else None
     try:
@@ -4472,7 +4491,8 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
                 name, data, report = await asyncio.wait_for(
                     AG.generate(bot, o, svc_tr(o["audience"], o["service"], "uz")[0], ul, progress=progress,
                                 fix=fix, prev=prev, out=gen_out), timeout=900)
-                qa = await qa_review(o, name, data, ul) if agent_on("qa") else None
+                cheap = (o["package"] or "") in ("oddiy", "start")  # arzon paketlar — tezlik muhim, QA'siz
+                qa = await qa_review(o, name, data, ul) if agent_on("qa") and not cheap else None
                 if qa and not qa.get("ok") and qa.get("fix"):
                     logging.info("QA #%s: %s ball — qayta yasaladi: %s", oid, qa.get("score"), qa.get("fix"))
                     await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, "build", note=QA_NOTE.get(lg) or QA_NOTE["uz"]))
@@ -4500,6 +4520,9 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
                 await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, "read", note=LIVE_TX["retry"].get(lg) or ""))
         else:
             raise last_err
+        state["stage"] = "done"
+        if state["tick"]:
+            state["tick"].cancel()
         await live_edit(bot, targets, lambda lg: live_text(lg, oid, kind, "done"))
         file = BufferedInputFile(data, filename=name)
         cost = acc[0]
@@ -4538,6 +4561,9 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
         if sent_fid:
             set_setting(f"ai_file_{oid}", sent_fid)
     except Exception as e:
+        state["stage"] = "err"
+        if state["tick"]:
+            state["tick"].cancel()
         cost = acc[0]
         with db() as con:
             con.execute("UPDATE orders SET auto='fail', ai_cost=COALESCE(ai_cost,0)+? WHERE id=?", (cost, oid))
