@@ -66,6 +66,14 @@ BOT_NAME = os.getenv("BOT_NAME", "Birzumda Taqdimot")
 URGENT_EXTRA = 0.5  # shoshilinch: +50%
 # --- referal / bonus / aksiya
 BOT_USERNAME = os.getenv("BOT_USERNAME", "Birzumda_Tayyorla_bot")
+NAMUNA_URL = os.getenv("NAMUNA_URL", "https://t.me/Tayyorla_namuna")  # 📢 namunalar va otzivlar guruhi
+NAMUNA_BTN = {"uz": "⭐ Namunalar va otzivlar", "ru": "⭐ Примеры и отзывы", "en": "⭐ Samples & reviews",
+              "ky": "⭐ Үлгүлөр жана пикирлер"}
+
+
+def namuna_btn(lang: str):
+    from aiogram.types import InlineKeyboardButton as _B
+    return _B(text=NAMUNA_BTN.get(lang) or NAMUNA_BTN["uz"], url=NAMUNA_URL, style="success")
 REF_BONUS = int(os.getenv("REF_BONUS", "5000"))       # taklif qilganga: do'sti birinchi to'lovni qilganda
 REF_WELCOME = int(os.getenv("REF_WELCOME", "5000"))   # taklif qilinganga: birinchi buyurtmaga chegirma
 BONUS_MAX_PCT = int(os.getenv("BONUS_MAX_PCT", "30"))  # bonus bilan buyurtmaning ko'pi bilan 30% to'lanadi
@@ -1192,7 +1200,10 @@ def sample_kb(k: int, i: int, lang: str):
         rows.append([(stx(lang, "download"), f"smp:dl:{k}", None, "down")])
     rows.append([(ttx(lang, "btn"), "tpl:gallery", "primary", "image")])
     rows.append([(b(lang, "order"), "go_order", "success", "order")])
-    return ikb(rows)
+    kb = ikb(rows)
+    if NAMUNA_URL:
+        kb.inline_keyboard.insert(len(kb.inline_keyboard) - 1, [namuna_btn(lang)])
+    return kb
 
 
 def sample_photo(k: int, i: int):
@@ -2739,11 +2750,11 @@ def payment_text(oid: int, price: int, lang: str = DEFAULT_LANG) -> str:
 
 
 TRUST_TX = {
-    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — kanalimizda 👇",
+    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — @Tayyorla_namuna guruhimizda 👇",
            "⭐ Bajarilgan ishlar va otzivlar"),
-    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашем канале 👇",
+    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашей группе @Tayyorla_namuna 👇",
            "⭐ Готовые работы и отзывы"),
-    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our channel 👇",
+    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our group @Tayyorla_namuna 👇",
            "⭐ Finished works & reviews"),
 }
 
@@ -2809,7 +2820,7 @@ async def reviews_list_nav(c: CallbackQuery):
 
 async def send_trust(bot: Bot, chat_id: int, lang: str):
     """To'lov xabaridan keyin: otzivlar (bot ichida, bittalab) + kanal havolasi — ishonch uchun."""
-    url = channel_url()
+    url = NAMUNA_URL or channel_url()
     has_rv = bool(public_reviews())
     if not url and not has_rv:
         return
@@ -2940,6 +2951,8 @@ async def info_cmd(m: Message):
     rows.append([(RVL_TX["btn"].get(lang) or RVL_TX["btn"]["uz"], "rvl:open", "primary")])
     url = channel_url()
     kb = ikb(rows)
+    if NAMUNA_URL:
+        kb.inline_keyboard.append([namuna_btn(lang)])
     if url:
         kb.inline_keyboard.append(channel_kb(lang).inline_keyboard[0])
     await m.answer(txt, reply_markup=kb, link_preview_options=LinkPreviewOptions(is_disabled=True))
