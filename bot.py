@@ -7172,10 +7172,18 @@ def emoji_status_text() -> str:
             "▫️ — hali premium qo'yilmagan\n\n" + "  ".join(rows))
 
 
+_EMOJI_MODE: dict = {}  # admin_id -> qachongacha emoji sozlash rejimi (10 daqiqa)
+
+
+def emoji_mode_on(uid: int) -> bool:
+    return _EMOJI_MODE.get(uid, 0) > time.time()
+
+
 @router.message(Command("emoji"))
 async def emoji_help(m: Message, command: CommandObject | None = None):
     if not is_admin(m.chat.id):
         return
+    _EMOJI_MODE[m.chat.id] = time.time() + 600
     args = ((command.args if command else "") or "").split()
     if len(args) >= 2 and args[0].lower() == "reset":
         try:
@@ -7199,7 +7207,8 @@ def _utf16_prefix(text: str, offset: int) -> str:
     return text.encode("utf-16-le")[:offset * 2].decode("utf-16-le", errors="ignore")
 
 
-@router.message(lambda m: bool(m.entities) and any(e.type == "custom_emoji" for e in m.entities))
+@router.message(lambda m: bool(m.entities) and any(e.type == "custom_emoji" for e in m.entities)
+                and m.from_user is not None and emoji_mode_on(m.from_user.id))
 async def emoji_ids(m: Message, state: FSMContext):
     if not is_admin(m.from_user.id) or await state.get_state() is not None:
         return
@@ -7217,8 +7226,9 @@ async def emoji_ids(m: Message, state: FSMContext):
         if key in E_FALLBACK or key in DEFAULT_EMOJI_IDS:
             found[key] = ent.custom_emoji_id
     if not found:
-        await m.answer("Emoji ID'lari:\n" + "\n".join(f"<code>{i}</code>" for i in ids)
-                       + "\n\nBotga qo'yish uchun oldiga kalit yozing, masalan: <code>n1</code> 😀 — ro'yxat: /emoji")
+        await m.answer("Emoji ID'lari:\n" + "\n".join(f"<code>{i}</code>" for i in dict.fromkeys(ids))
+                       + "\n\nBotga qo'yish uchun oldiga kalit yozing, masalan: <code>n1</code> 😀 — ro'yxat: /emoji\n"
+                       "<i>Emoji sozlash rejimi 10 daqiqa ishlaydi, keyin oddiy xabarlaringizga javob bermaydi.</i>")
         return
     try:
         saved = json.loads(get_setting("emoji_ids", "{}") or "{}")
