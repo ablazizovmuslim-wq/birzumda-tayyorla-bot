@@ -6263,7 +6263,7 @@ def panel_text() -> str:
 
 
 # ------------------------------------------------------------------ 📢 Namunalar guruhi (mavzular bo'yicha)
-NAMUNA_CHAT = int(os.getenv("NAMUNA_CHAT", "-1005785223768") or 0)
+NAMUNA_CHAT = os.getenv("NAMUNA_CHAT", "@Tayyorla_namuna")  # @username yoki -100... ID
 NAMUNA_REVIEWS = int(os.getenv("NAMUNA_REVIEWS", "17"))
 NAMUNA_TOPIC = {"s": {"taqdimot": 3, "mustaqil": 9, "kurs": 10, "referat": 11, "maqola": 12, "amaliy": 14, "portfolio": 15},
                 "t": {"dars": 3, "tadbir": 3, "portfolio": 15, "maqola": 12, "oum": 16, "ishlanma": 16, "test": 16,
