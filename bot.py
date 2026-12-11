@@ -4491,7 +4491,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
                 name, data, report = await asyncio.wait_for(
                     AG.generate(bot, o, svc_tr(o["audience"], o["service"], "uz")[0], ul, progress=progress,
                                 fix=fix, prev=prev, out=gen_out), timeout=900)
-                cheap = (o["package"] or "") in ("oddiy", "start")  # arzon paketlar — tezlik muhim, QA'siz
+                cheap = (o["package"] or "") == "oddiy"  # faqat Oddiy — QA'siz (Start, Pro, Premium tekshiriladi)
                 qa = await qa_review(o, name, data, ul) if agent_on("qa") and not cheap else None
                 if qa and not qa.get("ok") and qa.get("fix"):
                     logging.info("QA #%s: %s ball — qayta yasaladi: %s", oid, qa.get("score"), qa.get("fix"))
