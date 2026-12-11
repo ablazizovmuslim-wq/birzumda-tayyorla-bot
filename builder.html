@@ -408,12 +408,12 @@ document.getElementById("bDel").onclick = () => { if (S.slides.length < 2) retur
 document.getElementById("bDone").onclick = async () => {
   if (!tg || !tg.initData) return toast(t("openTg"));
   toast(t("sending"), 60000);
-  const c = document.createElement("canvas"); c.width = 1600; c.height = 900; const g = c.getContext("2d");
+  const c = document.createElement("canvas"); c.width = 1280; c.height = 720; const g = c.getContext("2d");
   const slides = [];
   for (const s of S.slides) {
     if (s.img) await new Promise(res => { const im = imgOf(s.img, res); if (im) res(); setTimeout(res, 3000); });
-    drawBg(g, 1600, 900, s);
-    slides.push({bg: c.toDataURL("image/jpeg", .86), font: s.font, mid: s.lay === 0 || s.lay === 5, full: !!LAYS[s.lay].full,
+    drawBg(g, 1280, 720, s);
+    slides.push({bg: c.toDataURL("image/jpeg", .8), font: s.font, mid: s.lay === 0 || s.lay === 5, full: !!LAYS[s.lay].full,
       texts: boxes(s).filter(b => b.text && b.text.trim()).map(b => ({k:b.k, v:vAlign(s, b.k), x:b.r[0], y:b.r[1], w:b.r[2], h:b.r[3], text:b.text, pt:b.pt,
         color:b.color, bold:b.bold, align:b.align, bul:b.bul}))});
   }
