@@ -456,18 +456,18 @@ def bonus_balance(uid: int) -> int:
 BAUTO_TX = {
     "on": {"uz": "🟢 Bonus har buyurtmada ishlatiladi", "ru": "🟢 Бонус тратится в каждом заказе",
            "en": "🟢 Bonus is spent on every order", "ky": "🟢 Бонус ар бир буйрутмада колдонулат"},
-    "off": {"uz": "🐷 Bonus yig'ilmoqda — ishlatish uchun bosing", "ru": "🐷 Бонус копится — нажмите, чтобы тратить",
-            "en": "🐷 Bonus is being saved — tap to spend it", "ky": "🐷 Бонус чогулууда — колдонуу үчүн басыңыз"},
+    "off": {"uz": "🏦 Bonus yig'ilmoqda — ishlatish uchun bosing", "ru": "🏦 Бонус копится — нажмите, чтобы тратить",
+            "en": "🏦 Bonus is being saved — tap to spend it", "ky": "🏦 Бонус чогулууда — колдонуу үчүн басыңыз"},
     "set_on": {"uz": "✅ Endi bonus har buyurtmada avtomatik ishlatiladi", "ru": "✅ Теперь бонус будет тратиться автоматически",
                "en": "✅ Bonus will now be spent automatically", "ky": "✅ Эми бонус автоматтык түрдө колдонулат"},
-    "set_off": {"uz": "🐷 Bonus yig'iladi, buyurtmada ishlatilmaydi", "ru": "🐷 Бонус будет копиться и не тратиться",
-                "en": "🐷 Bonus will be saved, not spent", "ky": "🐷 Бонус чогулат, колдонулбайт"},
+    "set_off": {"uz": "🏦 Bonus yig'iladi, buyurtmada ishlatilmaydi", "ru": "🏦 Бонус будет копиться и не тратиться",
+                "en": "🏦 Bonus will be saved, not spent", "ky": "🏦 Бонус чогулат, колдонулбайт"},
     "line": {"uz": "\n\n💰 <b>Bonusni ishlatish:</b> {st}\n<i>Yoqsangiz — har buyurtmada bonus narxdan ayiriladi. O'chirsangiz — yig'ilib boradi.</i>",
              "ru": "\n\n💰 <b>Трата бонуса:</b> {st}\n<i>Включено — бонус вычитается из каждого заказа. Выключено — копится.</i>",
              "en": "\n\n💰 <b>Spending bonus:</b> {st}\n<i>On — bonus is deducted from every order. Off — it keeps adding up.</i>",
              "ky": "\n\n💰 <b>Бонусту колдонуу:</b> {st}\n<i>Күйгүзүлсө — ар бир буйрутмадан кемитилет. Өчүрүлсө — чогулат.</i>"},
     "st_on": {"uz": "YOQILGAN ✅", "ru": "ВКЛ ✅", "en": "ON ✅", "ky": "КҮЙГҮЗҮЛГӨН ✅"},
-    "st_off": {"uz": "o'chiq (yig'ilmoqda 🐷)", "ru": "выкл (копится 🐷)", "en": "off (saving 🐷)", "ky": "өчүк (чогулууда 🐷)"},
+    "st_off": {"uz": "o'chiq (yig'ilmoqda 🏦)", "ru": "выкл (копится 🏦)", "en": "off (saving 🏦)", "ky": "өчүк (чогулууда 🏦)"},
 }
 
 
