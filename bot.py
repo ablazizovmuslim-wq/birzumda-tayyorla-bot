@@ -119,6 +119,7 @@ from texts import (BRIEF_REQUIRED, BRIEF_REQ_TX, FX, TPL, TPL_TX, tpl_label, tpl
                    BTN, CAT_TR, CHANNEL_LINE, COMMANDS, CURRENCY, DESCRIPTION, SHORT_DESC, DEFAULT_LANG, FROM, LANGS, NEGOTIABLE, TURTLE_ADDON_TX, TX,  # noqa: E402
                    DEADLINES as DL_TR, STATUS as ST_TR)
 import autogen as AG  # noqa: E402
+import namuna as NM  # noqa: E402
 import plain_design as PD  # noqa: E402
 
 # Matnlardagi {e[kalit]} uchun premium emoji (ID bo'lmasa oddiy emoji)
@@ -3830,7 +3831,7 @@ async def review_text(m: Message, state: FSMContext):
     with db() as con:
         con.execute("UPDATE reviews SET text=? WHERE order_id=?", (m.text.strip()[:700], oid))
     rv = get_review(oid)
-    if rv and rv["stars"] >= 4 and channel_url():
+    if rv and rv["stars"] >= 4 and (channel_url() or NAMUNA_CHAT):
         await m.answer(fx(lang, "rv_consent"), reply_markup=ikb([[(fx(lang, "rv_yes"), f"rv:c:{oid}:1", "success"),
                                                                  (fx(lang, "rv_no"), f"rv:c:{oid}:0", None)]]))
     else:
@@ -3864,8 +3865,8 @@ async def review_finish(m: Message, bot: Bot, oid: int, lang: str):
     if rv["stars"] <= 3:
         head = "⚠️ <b>Past baho!</b> Mijoz bilan bog'laning.\n" + head
     kb = None
-    if rv["stars"] >= 4 and rv["text"] and rv["consent"] and channel_url():
-        kb = ikb([[("📢 Kanalga joylash", f"adm:rvpub:{oid}", "success")]])
+    if rv["stars"] >= 4 and rv["text"] and rv["consent"] and (channel_url() or NAMUNA_CHAT):
+        kb = ikb([[("📢 Otzivlarga joylash", f"adm:rvpub:{oid}", "success")]])
     elif rv["stars"] >= 4 and rv["text"] and not rv["consent"]:
         body += "\n<i>(mijoz kanalga joylashga rozi emas)</i>"
     await notify_admins(bot, head + body, kb)
@@ -3893,7 +3894,10 @@ async def publish_review(c: CallbackQuery, bot: Bot, oid: int):
     text = (f"{'⭐' * rv['stars']}\n\n«{html.escape(rv['text'])}»\n\n— <b>{html.escape(name)}</b>, "
             f"{html.escape(service_label(o).replace("Do'kon: ", ''))}\n\n#otziv · 💜 Birzumda Tayyorla")
     try:
-        await bot.send_message(channel_chat(), text, reply_markup=order_button())
+        if NAMUNA_CHAT:
+            await bot.send_message(NAMUNA_CHAT, text, message_thread_id=NAMUNA_REVIEWS, reply_markup=order_button())
+        if channel_url():
+            await bot.send_message(channel_chat(), text, reply_markup=order_button())
     except Exception as e:
         await c.message.answer(f"❌ Kanalga yuborilmadi: {html.escape(str(e))[:200]}\n"
                                "Botni kanalga <b>admin</b> qilib qo'shing (xabar yuborish huquqi bilan).")
@@ -4553,6 +4557,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             await bot.send_message(o["user_id"], tr(ul, "done", oid=oid, contact=CONTACT), reply_markup=fix_kb(oid, ul))
             if not is_admin(o["user_id"]) and not fix:
                 await ask_review(bot, get_order(oid))
+                await ask_namuna(bot, get_order(oid))
                 if "[🎁 birinchi bepul]" in (o["details"] or ""):
                     try:
                         await bot.send_message(o["user_id"], FF_TX["up"].get(ul) or FF_TX["up"]["uz"])
@@ -6244,6 +6249,176 @@ def panel_text() -> str:
             + (f"\n{e['send']} Oxirgi xabar: {html.escape(last)}" if last else ""))
 
 
+# ------------------------------------------------------------------ 📢 Namunalar guruhi (mavzular bo'yicha)
+NAMUNA_CHAT = int(os.getenv("NAMUNA_CHAT", "-1005785223768") or 0)
+NAMUNA_REVIEWS = int(os.getenv("NAMUNA_REVIEWS", "17"))
+NAMUNA_TOPIC = {"s": {"taqdimot": 3, "mustaqil": 9, "kurs": 10, "referat": 11, "maqola": 12, "amaliy": 14, "portfolio": 15},
+                "t": {"dars": 3, "tadbir": 3, "portfolio": 15, "maqola": 12, "oum": 16, "ishlanma": 16, "test": 16,
+                      "dissertatsiya": 16, "disreja": 16}}
+try:
+    NAMUNA_TOPIC.update(json.loads(os.getenv("NAMUNA_TOPICS") or "{}"))
+except Exception:
+    pass
+NAM_ICON = {3: "📊", 9: "✍️", 10: "📚", 11: "📄", 12: "📰", 14: "🔬", 15: "💼", 16: "🎓"}
+NAM_FLAG = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча"}
+NAM_TX = {
+    "ask": {"uz": "📢 Ishingiz yoqdimi? Uning <b>ismsiz</b> namunasini (faqat dizayn va 2–3 sahifa, titul va shaxsiy "
+                  "ma'lumotlarsiz) namunalar guruhimizda ko'rsatsak maylimi?",
+            "ru": "📢 Понравилась работа? Можно показать её <b>анонимный</b> пример (только дизайн и 2–3 страницы, без титула "
+                  "и личных данных) в нашей группе примеров?",
+            "en": "📢 Like your work? May we show an <b>anonymous</b> sample (design and 2–3 pages only, no title page or "
+                  "personal data) in our samples group?",
+            "ky": "📢 Ишиңиз жактыбы? Анын <b>атысыз</b> үлгүсүн (титулсуз, жеке маалыматсыз) топто көрсөтсөк болобу?"},
+    "yes": {"uz": "✅ Ha, mayli", "ru": "✅ Да, можно", "en": "✅ Yes", "ky": "✅ Ооба"},
+    "no": {"uz": "❌ Yo'q", "ru": "❌ Нет", "en": "❌ No", "ky": "❌ Жок"},
+    "thx": {"uz": "Rahmat! 💜", "ru": "Спасибо! 💜", "en": "Thank you! 💜", "ky": "Рахмат! 💜"},
+}
+
+
+def nam_topic(o) -> int:
+    return NAMUNA_TOPIC.get(o["audience"] or "", {}).get(o["service"] or "", 0)
+
+
+async def ask_namuna(bot: Bot, o):
+    """Mijozdan ismsiz namuna sifatida ko'rsatishga rozilik so'raymiz."""
+    if not NAMUNA_CHAT or not nam_topic(o) or is_admin(o["user_id"]) or get_setting(f"nam_ok_{o['id']}"):
+        return
+    lg = L(o["user_id"])
+    t = lambda k: NAM_TX[k].get(lg) or NAM_TX[k]["uz"]
+    try:
+        await bot.send_message(o["user_id"], t("ask"), reply_markup=ikb([[(t("yes"), f"namc:{o['id']}:1", "success"),
+                                                                          (t("no"), f"namc:{o['id']}:0", None)]]))
+    except Exception:
+        pass
+
+
+@router.callback_query(F.data.startswith("namc:"))
+async def namuna_consent(c: CallbackQuery):
+    _, oid, yes = c.data.split(":")
+    o = get_order(int(oid))
+    if not o or o["user_id"] != c.from_user.id:
+        await c.answer()
+        return
+    set_setting(f"nam_ok_{oid}", yes)
+    lg = L(c.from_user.id)
+    await c.answer(NAM_TX["thx"].get(lg) or NAM_TX["thx"]["uz"])
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+
+
+def nam_files(oid: int) -> list:
+    out = []
+    try:
+        out += [x[0] for x in json.loads(get_setting(f"res_files_{oid}") or "[]")]
+    except Exception:
+        pass
+    if get_setting(f"ai_file_{oid}"):
+        out.insert(0, get_setting(f"ai_file_{oid}"))
+    return out
+
+
+def nam_candidates(limit: int = 300) -> list:
+    with db() as con:
+        rows = con.execute("SELECT * FROM orders WHERE status='done' ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    res = []
+    for o in rows:
+        if not nam_topic(o) or get_setting(f"nam_{o['id']}") or get_setting(f"nam_ok_{o['id']}") == "0":
+            continue
+        if nam_files(o["id"]):
+            res.append(o)
+    return res
+
+
+_NAM_CACHE: dict = {}
+
+
+async def nam_build(bot: Bot, o) -> list:
+    for fid in nam_files(o["id"]):
+        try:
+            f = await bot.get_file(fid)
+            buf = await bot.download_file(f.file_path)
+            imgs = await asyncio.to_thread(NM.previews, f.file_path or "", buf.read())
+            if imgs:
+                return imgs[:4]
+        except Exception as e:
+            logging.warning("namuna #%s: %s", o["id"], e)
+    return []
+
+
+def nam_caption(o) -> str:
+    tp = nam_topic(o)
+    name = svc_tr(o["audience"], o["service"], "uz")[0]
+    pkg = (o["package"] or "").capitalize()
+    try:
+        flag = NAM_FLAG.get(AG.work_lang(o, L(o["user_id"])), "")
+    except Exception:
+        flag = ""
+    topic = html.escape((o["topic"] or "")[:160], quote=False)
+    return (f"{NAM_ICON.get(tp, '⭐')} <b>{topic}</b>\n\n📦 {html.escape(name)}" + (f" · {pkg}" if pkg else "") +
+            (f"\n{flag}" if flag else "") + f"\n\n👉 Buyurtma | Заказ: @{BOT_USERNAME}")
+
+
+async def nam_next(bot: Bot, chat_id: int, skip_tries: int = 0):
+    cands = nam_candidates()
+    if not cands:
+        await bot.send_message(chat_id, "📢 Joylanmagan tayyor ish qolmadi ✅")
+        return
+    o = cands[0]
+    imgs = await nam_build(bot, o)
+    if not imgs:
+        set_setting(f"nam_{o['id']}", "nofile")
+        if skip_tries < 15:
+            return await nam_next(bot, chat_id, skip_tries + 1)
+        await bot.send_message(chat_id, "Ko'rinish yasab bo'lmadi, keyinroq urinib ko'ring.")
+        return
+    _NAM_CACHE[o["id"]] = imgs
+    media = [InputMediaPhoto(media=BufferedInputFile(b_, f"n{i}.jpg")) for i, b_ in enumerate(imgs)]
+    await bot.send_media_group(chat_id, media)
+    ok = get_setting(f"nam_ok_{o['id']}")
+    note = "✅ mijoz rozi" if ok == "1" else "❔ mijozdan so'ralmagan (eski buyurtma) — ismsiz, faqat ichki sahifalar"
+    await bot.send_message(chat_id, f"📢 <b>Namuna #{o['id']}</b> · qoldi: {len(cands)}\n{note}\n\n<b>Guruhda shunday chiqadi:</b>\n\n"
+                           + nam_caption(o),
+                           reply_markup=ikb([[("✅ Joylash", f"nam:y:{o['id']}", "success"),
+                                              ("❌ O'tkazish", f"nam:n:{o['id']}", "danger")],
+                                             [("⏹ To'xtatish", "nam:stop", None)]]))
+
+
+@admin_router.callback_query(F.data.startswith("nam:"))
+async def nam_cb(c: CallbackQuery, bot: Bot):
+    parts = c.data.split(":")
+    try:
+        await c.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    if parts[1] == "stop":
+        await c.answer("To'xtatildi")
+        return
+    oid = int(parts[2])
+    o = get_order(oid)
+    if parts[1] == "n" or not o:
+        set_setting(f"nam_{oid}", "skip")
+        await c.answer("O'tkazildi")
+        return await nam_next(bot, c.message.chat.id)
+    await c.answer("⏳")
+    imgs = _NAM_CACHE.pop(oid, None) or await nam_build(bot, o)
+    if not imgs:
+        await c.message.answer("❌ Ko'rinish topilmadi")
+        return await nam_next(bot, c.message.chat.id)
+    media = [InputMediaPhoto(media=BufferedInputFile(b_, f"n{i}.jpg"), caption=nam_caption(o) if i == 0 else None,
+                             parse_mode="HTML") for i, b_ in enumerate(imgs)]
+    try:
+        await bot.send_media_group(NAMUNA_CHAT, media, message_thread_id=nam_topic(o))
+    except Exception as e:
+        await c.message.answer(f"❌ Guruhga yuborilmadi: {html.escape(str(e))[:200]}\n"
+                               "Botni guruhga <b>admin</b> qilib qo'shing.")
+        return
+    set_setting(f"nam_{oid}", "ok")
+    await c.message.answer(f"✅ #{oid} joylandi")
+    await nam_next(bot, c.message.chat.id)
+
+
 def panel_kb():
     # 🟢 asosiylar — yashil · 🔵 qolganlari — ko'k · 🔴 xavfli — qizil
     return ikb([
@@ -6254,7 +6429,7 @@ def panel_kb():
         [("⭐ Sharhlar", "ap:reviews", "primary", "rating"), ("🎟 Promokodlar", "ap:promos", "primary", "promo")],
         [("🛍 Do'kon", "ap:shop", "primary", "shop"), ("🎬 Reklama", "ap:ad", "primary", "ad")],
         [("🚫 Bloklaganlar", "ap:blok", "danger", "block"), ("📋 Barcha buyruqlar", "ap:help", "primary", "list")],
-        [("😀 Premium emoji", "ap:emoji", "primary", "star")],
+        [("😀 Premium emoji", "ap:emoji", "primary", "star"), ("📢 Namunalar", "ap:nam", "success", "send")],
         [("🔄 Yangilash", "ap:home", "danger", "refresh")],
     ])
 
@@ -6271,6 +6446,12 @@ async def admin_panel_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
     act = c.data[3:]
     await c.answer()
     am = _AsMsg(c)
+    if act == "nam":
+        n = len(nam_candidates())
+        await c.message.answer(f"📢 <b>Namunalar guruhi</b>\nJoylanmagan tayyor ishlar: <b>{n}</b> ta.\n"
+                               "Har birini ko'rib, ✅ yoki ❌ bosasiz.")
+        await nam_next(bot, c.message.chat.id)
+        return
     if act == "home":
         try:
             await c.message.edit_text(panel_text(), reply_markup=panel_kb())
@@ -6526,6 +6707,7 @@ async def admin_done(m: Message, state: FSMContext, bot: Bot):
     o = get_order(oid)
     await bot.send_message(o["user_id"], tr(L(o["user_id"]), "done", oid=oid, contact=CONTACT), reply_markup=fix_kb(oid, L(o["user_id"])))
     await ask_review(bot, o)
+    await ask_namuna(bot, o)
     await m.answer(f"#{oid} — topshirildi ✅ Mijozdan baho so'raldi.")
 
 
@@ -6536,6 +6718,12 @@ async def admin_file(m: Message, state: FSMContext, bot: Bot):
     cap = tr(L(o["user_id"]), "file_cap", oid=oid)
     if m.document:
         await bot.send_document(o["user_id"], m.document.file_id, caption=cap)
+        try:  # 📢 namunalar uchun eslab qolamiz
+            lst = json.loads(get_setting(f"res_files_{oid}") or "[]")
+            lst.append([m.document.file_id, m.document.file_name or ""])
+            set_setting(f"res_files_{oid}", json.dumps(lst[-5:], ensure_ascii=False))
+        except Exception:
+            pass
     elif m.video:
         await bot.send_video(o["user_id"], m.video.file_id, caption=cap)
     else:
