@@ -128,6 +128,7 @@ from texts import (BRIEF_REQUIRED, BRIEF_REQ_TX, FX, TPL, TPL_TX, tpl_label, tpl
                    DEADLINES as DL_TR, STATUS as ST_TR)
 import autogen as AG  # noqa: E402
 import namuna as NM  # noqa: E402
+import convert as CV  # noqa: E402
 import plain_design as PD  # noqa: E402
 
 # Matnlardagi {e[kalit]} uchun premium emoji (ID bo'lmasa oddiy emoji)
@@ -4490,6 +4491,91 @@ def fail_reason(msg: str) -> str:
     return "Kutilmagan xato. «🔁 Qayta yaratish»ni bosing; yana takrorlansa, shu xabarni dasturchiga yuboring."
 
 
+FMT_TX = {
+    "pdf": {"uz": "📕 PDF", "ru": "📕 PDF", "en": "📕 PDF", "ky": "📕 PDF"},
+    "pptx": {"uz": "📊 PowerPoint", "ru": "📊 PowerPoint", "en": "📊 PowerPoint", "ky": "📊 PowerPoint"},
+    "docx": {"uz": "📘 Word", "ru": "📘 Word", "en": "📘 Word", "ky": "📘 Word"},
+    "all": {"uz": "📦 Hammasi", "ru": "📦 Все форматы", "en": "📦 All formats", "ky": "📦 Баары"},
+    "wait": {"uz": "⏳ Tayyorlanmoqda...", "ru": "⏳ Готовлю...", "en": "⏳ Preparing...", "ky": "⏳ Даярдалууда..."},
+    "fail": {"uz": "😔 Bu formatga hozir o'girib bo'lmadi. Keyinroq urinib ko'ring.",
+             "ru": "😔 Сейчас не получилось перевести в этот формат. Попробуйте позже.",
+             "en": "😔 Couldn't convert to this format right now. Please try later.",
+             "ky": "😔 Азыр бул форматка которуу мүмкүн болбоду. Кийинчерээк аракет кылыңыз."},
+}
+
+
+def fmt_kb(name: str, lang: str, extra=None):
+    """Tayyor fayl ostidagi «boshqa formatda yuklab olish» tugmalari."""
+    n = (name or "").lower()
+    t = lambda k: FMT_TX[k].get(lang) or FMT_TX[k]["uz"]
+    if n.endswith(".pptx"):
+        rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("pptx"), "fmt:pptx", "primary"), (t("docx"), "fmt:docx", "primary")],
+                [(t("all"), "fmt:all", "success")]]
+    elif n.endswith(".docx"):
+        rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("docx"), "fmt:docx", "primary")], [(t("all"), "fmt:all", "success")]]
+    else:
+        return extra
+    kb = ikb(rows)
+    if extra:
+        kb.inline_keyboard += extra.inline_keyboard
+    return kb
+
+
+@router.callback_query(F.data.startswith("fmt:"))
+async def fmt_convert(c: CallbackQuery, bot: Bot):
+    kind = c.data.split(":")[1]
+    doc = c.message.document if c.message else None
+    lang = L(c.from_user.id)
+    t = lambda k: FMT_TX[k].get(lang) or FMT_TX[k]["uz"]
+    if not doc:
+        await c.answer()
+        return
+    await c.answer(t("wait"))
+    name = doc.file_name or "ish.pptx"
+    base = os.path.splitext(name)[0]
+    key = f"fmt_{doc.file_unique_id}_"
+    note = await c.message.answer(t("wait"))
+    try:
+        f = await bot.get_file(doc.file_id)
+        data = (await bot.download_file(f.file_path)).read()
+        is_pptx = name.lower().endswith(".pptx")
+        orig = "pptx" if is_pptx else "docx"
+        want = (["pptx", "pdf", "docx"] if is_pptx else ["docx", "pdf"]) if kind == "all" else [kind]
+        pdf = None
+        for k in want:
+            if k == orig:  # asl fayl — o'zini qayta yuboramiz
+                await bot.send_document(c.from_user.id, doc.file_id)
+                continue
+            cached = get_setting(key + k)
+            if cached:
+                await bot.send_document(c.from_user.id, cached)
+                continue
+            if k == "pdf":
+                pdf = pdf or await CV.to_pdf(data, name)
+                out, fn = pdf, base + ".pdf"
+            else:
+                if name.lower().endswith(".pptx"):
+                    if pdf is None and CV.soffice():
+                        try:
+                            pdf = await CV.to_pdf(data, name)
+                        except Exception:
+                            pdf = None
+                    out, fn = await CV.pptx_to_docx(data, pdf), base + ".docx"
+                else:
+                    continue
+            msg = await bot.send_document(c.from_user.id, BufferedInputFile(out, filename=fn))
+            if msg and msg.document:
+                set_setting(key + k, msg.document.file_id)
+    except Exception as e:
+        logging.warning("fmt %s: %s", kind, e)
+        await c.message.answer(t("fail"))
+    finally:
+        try:
+            await note.delete()
+        except Exception:
+            pass
+
+
 def _json_clean(x):
     """JSON'ga saqlash uchun: "_" bilan boshlanuvchi ichki kalitlar (rasm baytlari) va bytes olib tashlanadi."""
     if isinstance(x, dict):
@@ -4612,7 +4698,7 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
         if to_client:
             msg = await bot.send_document(o["user_id"], file, caption=tr(ul, "file_cap", oid=oid)
                                           + (f"\n\n{cap}" if is_admin(o["user_id"]) else ""),
-                                          reply_markup=kb if is_admin(o["user_id"]) else None)
+                                          reply_markup=fmt_kb(name, ul, kb if is_admin(o["user_id"]) else None))
             if msg and msg.document:
                 sent_fid = sent_fid or msg.document.file_id
             set_status(oid, "done")
@@ -6781,7 +6867,8 @@ async def admin_file(m: Message, state: FSMContext, bot: Bot):
     o = get_order(oid)
     cap = tr(L(o["user_id"]), "file_cap", oid=oid)
     if m.document:
-        await bot.send_document(o["user_id"], m.document.file_id, caption=cap)
+        await bot.send_document(o["user_id"], m.document.file_id, caption=cap,
+                                reply_markup=fmt_kb(m.document.file_name or "", L(o["user_id"])))
         try:  # 📢 namunalar uchun eslab qolamiz
             lst = json.loads(get_setting(f"res_files_{oid}") or "[]")
             lst.append([m.document.file_id, m.document.file_name or ""])
