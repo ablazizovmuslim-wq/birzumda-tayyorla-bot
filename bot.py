@@ -4461,6 +4461,35 @@ async def prev_variant(bot: Bot, oid: int):
     return None
 
 
+FAIL_WHY = [  # (xato matnidagi belgi, odam tilida tushuntirish)
+    ("BALANS", "Claude API hisobidagi pul tugagan. console.anthropic.com da balansni to'ldiring."),
+    ("not JSON serializable", "Bot ish ma'lumotlarini saqlay olmadi (ichida rasm bor edi). Bu dasturdagi xato — tuzatilgan; "
+                              "«🔁 Qayta yaratish»ni bosing."),
+    ("TimeoutError", "AI juda uzoq javob berdi (15 daqiqadan ko'p). Odatda vaqtinchalik — qayta urinib ko'ring."),
+    ("timeout", "Internet yoki AI serveri javob bermadi. Bir necha daqiqadan keyin qayta urinib ko'ring."),
+    ("overloaded", "AI serveri hozir band (ortiqcha yuklangan). 5–10 daqiqadan keyin qayta urinib ko'ring."),
+    ("529", "AI serveri hozir band (ortiqcha yuklangan). 5–10 daqiqadan keyin qayta urinib ko'ring."),
+    ("rate_limit", "AI'ga juda ko'p so'rov ketdi (limit). Bir oz kutib, qayta urinib ko'ring."),
+    ("429", "AI'ga juda ko'p so'rov ketdi (limit). Bir oz kutib, qayta urinib ko'ring."),
+    ("JSONDecodeError", "AI javobi buzuq formatda keldi (odatda juda uzun ish). Qayta urinib ko'ring."),
+    ("Expecting", "AI javobi buzuq formatda keldi (odatda juda uzun ish). Qayta urinib ko'ring."),
+    ("file is too big", "Mijoz yuborgan fayl juda katta (Telegram botlar 20 MB gacha yuklay oladi). Mijozdan kichikroq fayl so'rang."),
+    ("PackageNotFoundError", "Mijoz yuborgan Word/PowerPoint fayl buzilgan yoki eski formatda (.doc/.ppt). .docx/.pptx so'rang."),
+    ("BadZipFile", "Mijoz yuborgan Word/PowerPoint fayl buzilgan yoki eski formatda (.doc/.ppt). .docx/.pptx so'rang."),
+    ("Forbidden", "Mijoz botni bloklagan — natijani unga yuborib bo'lmadi."),
+    ("blocked", "Mijoz botni bloklagan — natijani unga yuborib bo'lmadi."),
+    ("MemoryError", "Serverda xotira yetmadi (juda katta ish). Qayta urinib ko'ring yoki qo'lda yuboring."),
+]
+
+
+def fail_reason(msg: str) -> str:
+    low = (msg or "").lower()
+    for key, why in FAIL_WHY:
+        if key.lower() in low:
+            return why
+    return "Kutilmagan xato. «🔁 Qayta yaratish»ni bosing; yana takrorlansa, shu xabarni dasturchiga yuboring."
+
+
 def _json_clean(x):
     """JSON'ga saqlash uchun: "_" bilan boshlanuvchi ichki kalitlar (rasm baytlari) va bytes olib tashlanadi."""
     if isinstance(x, dict):
@@ -4622,7 +4651,9 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             except Exception:
                 pass
         head = "💳 <b>API balansi tugagan!</b>" if msg.startswith("BALANS") else "⚠️ <b>Avtomatik bajarilmadi</b> (2 marta urinildi)"
+        why = fail_reason(msg)
         await notify_admins(bot, f"{head} — #{oid}\n<code>{html.escape(msg)}</code>\n\n"
+                                 + (f"💡 <b>Sababi:</b> {why}\n\n" if why else "")
                                  + (f"Mijozga muddat yozildi. Qayta urinish: «🔁 Qayta yaratish» yoki qo'lda: /yubor_{oid}" if to_client else ""),
                             ikb([[("🔁 Qayta yaratish", f"adm:regen:{oid}", "success")]]))
     await check_low_balance(bot)
