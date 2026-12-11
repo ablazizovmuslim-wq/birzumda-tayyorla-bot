@@ -453,6 +453,32 @@ def bonus_balance(uid: int) -> int:
     return (u["bonus"] or 0) if u else 0
 
 
+BAUTO_TX = {
+    "on": {"uz": "🟢 Bonus har buyurtmada ishlatiladi", "ru": "🟢 Бонус тратится в каждом заказе",
+           "en": "🟢 Bonus is spent on every order", "ky": "🟢 Бонус ар бир буйрутмада колдонулат"},
+    "off": {"uz": "🐷 Bonus yig'ilmoqda — ishlatish uchun bosing", "ru": "🐷 Бонус копится — нажмите, чтобы тратить",
+            "en": "🐷 Bonus is being saved — tap to spend it", "ky": "🐷 Бонус чогулууда — колдонуу үчүн басыңыз"},
+    "set_on": {"uz": "✅ Endi bonus har buyurtmada avtomatik ishlatiladi", "ru": "✅ Теперь бонус будет тратиться автоматически",
+               "en": "✅ Bonus will now be spent automatically", "ky": "✅ Эми бонус автоматтык түрдө колдонулат"},
+    "set_off": {"uz": "🐷 Bonus yig'iladi, buyurtmada ishlatilmaydi", "ru": "🐷 Бонус будет копиться и не тратиться",
+                "en": "🐷 Bonus will be saved, not spent", "ky": "🐷 Бонус чогулат, колдонулбайт"},
+    "line": {"uz": "\n\n💰 <b>Bonusni ishlatish:</b> {st}\n<i>Yoqsangiz — har buyurtmada bonus narxdan ayiriladi. O'chirsangiz — yig'ilib boradi.</i>",
+             "ru": "\n\n💰 <b>Трата бонуса:</b> {st}\n<i>Включено — бонус вычитается из каждого заказа. Выключено — копится.</i>",
+             "en": "\n\n💰 <b>Spending bonus:</b> {st}\n<i>On — bonus is deducted from every order. Off — it keeps adding up.</i>",
+             "ky": "\n\n💰 <b>Бонусту колдонуу:</b> {st}\n<i>Күйгүзүлсө — ар бир буйрутмадан кемитилет. Өчүрүлсө — чогулат.</i>"},
+    "st_on": {"uz": "YOQILGAN ✅", "ru": "ВКЛ ✅", "en": "ON ✅", "ky": "КҮЙГҮЗҮЛГӨН ✅"},
+    "st_off": {"uz": "o'chiq (yig'ilmoqda 🐷)", "ru": "выкл (копится 🐷)", "en": "off (saving 🐷)", "ky": "өчүк (чогулууда 🐷)"},
+}
+
+
+def bonus_auto(uid: int) -> bool:
+    return get_setting(f"bauto_{uid}") == "1"
+
+
+def _bx(k, lang):
+    return BAUTO_TX[k].get(lang) or BAUTO_TX[k]["uz"]
+
+
 def add_bonus(uid: int, amount: int):
     with db() as con:
         con.execute("UPDATE users SET bonus=MAX(0, COALESCE(bonus,0)+?) WHERE user_id=?", (amount, uid))
@@ -2251,7 +2277,7 @@ async def show_confirm(m: Message, state: FSMContext):
     if promo and not p:  # muddati tugagan bo'lsa
         promo = ""
     qty = data.get("qty", 1) if price else 1
-    calc = calc_price(uid, price, p["percent"] if p else 0, data.get("use_bonus", True), qty)
+    calc = calc_price(uid, price, p["percent"] if p else 0, data.get("use_bonus", bonus_auto(uid)), qty)
     sub = active_sub(uid) if price and qty == 1 else None
     sub_line, sub_use = "", False
     if sub:
@@ -2327,7 +2353,7 @@ async def show_confirm(m: Message, state: FSMContext):
         txt += "\n" + tr(lang, "admin_price")
     elif can_turtle and tk != "add":
         txt += "\n\n" + ttr(lang, "hint", sum=money(TURTLE_ADDON, lang))
-    kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", True),
+    kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", bonus_auto(uid)),
                     lang, ("on" if tk == "add" else "") if can_turtle else None, qty,
                     preview=qty == 1 and AG.AUTO_SERVICES.get(data["aud"], {}).get(data["svc"]) == "slides" and data.get("pkg") != "oddiy")
     if price and IG_PCT and not sub_use and not free and not ig_ok(uid):
@@ -2470,7 +2496,7 @@ async def promo_got(m: Message, state: FSMContext):
 @router.callback_query(Order.confirm, F.data == "bonus:toggle")
 async def bonus_toggle(c: CallbackQuery, state: FSMContext):
     data = await state.get_data()
-    await state.update_data(use_bonus=not data.get("use_bonus", True))
+    await state.update_data(use_bonus=not data.get("use_bonus", bonus_auto(c.from_user.id)))
     await c.answer()
     await show_confirm(c.message, state)
 
@@ -2946,11 +2972,8 @@ async def bonus_menu(m: Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=b(lang, "share"), url=share, style="success")],
         [ibtn(b(lang, "order"), "go_order", "primary", "order")]])
-    if bonus_balance(uid):  # 💰 bonusni ishlatish — buyurtmaga olib boradi, bonus avtomatik qo'llanadi
-        btn = (InlineKeyboardButton(text=b(lang, "bonus_go", sum=money(bonus_balance(uid), lang)), style="success",
-                                    web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))
-               if WEBAPP_URL else ibtn(b(lang, "bonus_go", sum=money(bonus_balance(uid), lang)), "go_order", "success", "money"))
-        kb.inline_keyboard.insert(0, [btn])
+    kb.inline_keyboard.insert(0, [bauto_btn(uid, lang)])  # 💰 bonus: ishlatish / yig'ish
+    txt += _bx("line", lang).format(st=_bx("st_on" if bonus_auto(uid) else "st_off", lang))
     n = paid_count(uid)
     left = 4 - (n % 5)
     loy = fx(lang, "loy_menu", lvl=fx(lang, "lvl")[loyalty_level(n)], n=n,
@@ -2963,6 +2986,28 @@ async def bonus_menu(m: Message):
             txt += "\n\n" + IG_TX["info"][lang].format(pct=IG_PCT)
             kb.inline_keyboard[:0] = ig_rows(lang)
     await m.answer(txt, reply_markup=kb, link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
+def bauto_btn(uid: int, lang: str):
+    on = bonus_auto(uid)
+    return ibtn(_bx("on" if on else "off", lang), "bauto:t", None if on else "success", "money")
+
+
+@router.callback_query(F.data == "bauto:t")
+async def bauto_toggle(c: CallbackQuery):
+    uid, lang = c.from_user.id, L(c.from_user.id)
+    on = not bonus_auto(uid)
+    set_setting(f"bauto_{uid}", "1" if on else "0")
+    kb = c.message.reply_markup
+    try:
+        rows = [r for r in kb.inline_keyboard if not (r and r[0].callback_data == "bauto:t")]
+        txt = c.message.html_text
+        old, new = (_bx("st_off", lang), _bx("st_on", lang)) if on else (_bx("st_on", lang), _bx("st_off", lang))
+        await c.message.edit_text(txt.replace(old, new), reply_markup=InlineKeyboardMarkup(inline_keyboard=[[bauto_btn(uid, lang)]] + rows),
+                                  link_preview_options=LinkPreviewOptions(is_disabled=True))
+    except Exception:
+        pass
+    await c.answer(_bx("set_on" if on else "set_off", lang), show_alert=True)
 
 
 # ------------------------------------------------------------------ admin: promokod, aksiya, bonus
