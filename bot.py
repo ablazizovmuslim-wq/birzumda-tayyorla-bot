@@ -4589,6 +4589,12 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
     o = get_order(oid)
     if not o:
         return
+    if to_client and not fix and o["status"] in ("new", "quote", "rejected"):
+        # 🛑 to'lanmagan / narxi kelishilmagan buyurtma mijozga avtomatik yuborilmaydi
+        logging.warning("run_auto #%s: status=%s — mijozga yuborilmadi", oid, o["status"])
+        await notify_admins(bot, f"🛑 #{oid} — {STATUS.get(o['status'], o['status'])}: avtomatik tayyorlash to'xtatildi "
+                                 "(narx kelishilmagan yoki to'lanmagan).")
+        return
     ul = L(o["user_id"])
     kind = AG.kind_for(o) or "paper"
     acc = AG.cost_tracker()
