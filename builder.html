@@ -88,7 +88,7 @@ const T = {
   dim:"Rasm ustidagi qoraytirish",zoom:"Rasm masshtabi",posx:"Rasm joyi (chap ↔ o'ng)",phHint:"Rasm «Matn + rasm» yoki «To'liq rasm» maketida ko'rinadi.",
   lays:["Titul","Sarlavha + matn","Matn + rasm","Rasm + matn","2 ustun","Bo'lim","To'liq rasm","3 ustun","Iqtibos","Rasm tepada","Katta raqam","Chap sarlavha"],tb3:"Uchinchi ustun",
   ph_t:"Sarlavhani yozing…",ph_b:"Matnni yozing…",sending:"⏳ Slaydlar tayyorlanmoqda…",sent:"🎉 Tayyor! PPTX fayl botga yuborildi",
-  err:"Xatolik: ",openTg:"Botdagi «🛠 Konstruktor» tugmasi orqali oching",del:"Slayd o'chirildi",aiw:"⏳ AI yozmoqda…",aiNeed:"Avval sarlavha yozing",
+  err:"Xatolik: ",openTg:"Telegram ichida, bot orqali oching",del:"Slayd o'chirildi",aiw:"⏳ AI yozmoqda…",aiNeed:"Avval sarlavha yozing",
   fonts:["Arial","Calibri","Times New Roman","Georgia","Verdana","Trebuchet MS"],al:["Chap","O'rta","O'ng"],last:"Kamida 1 slayd bo'lishi kerak",
   themes:["Toza","Chap polosa","Burchak","To'lqin","Ramka","Doiralar","Gradient","Qirra","Nuqtalar","Lenta","Qorong'i","Qog'oz","Diagonal","Uchburchaklar","Kvadratlar","Halqalar","Yulduzli","Akvarel","Chiziqlar","Radial","Neon","Muqova","Tog'lar","Pastel"],
   frames:["Yo'q","Ingichka","Qo'sh chiziq","Yumaloq","Burchaklar","Punktir","Soyali karta","Naqshli","Tepa-past lenta","Kitob","Rasm ramka","Qalin"],fr:"Ramka",fcol:"Ramka rangi"},
@@ -99,7 +99,7 @@ const T = {
   dim:"Затемнение фото",zoom:"Масштаб фото",posx:"Положение фото (лево ↔ право)",phHint:"Фото видно в макетах «Текст + фото» и «Фото на весь слайд».",
   lays:["Титул","Заголовок + текст","Текст + фото","Фото + текст","2 колонки","Раздел","Фото на весь","3 колонки","Цитата","Фото сверху","Большое число","Заголовок слева"],tb3:"Третья колонка",
   ph_t:"Напишите заголовок…",ph_b:"Напишите текст…",sending:"⏳ Готовлю слайды…",sent:"🎉 Готово! PPTX отправлен в бот",
-  err:"Ошибка: ",openTg:"Откройте через кнопку «🛠 Конструктор» в боте",del:"Слайд удалён",aiw:"⏳ ИИ пишет…",aiNeed:"Сначала напишите заголовок",
+  err:"Ошибка: ",openTg:"Откройте внутри Telegram, через бота",del:"Слайд удалён",aiw:"⏳ ИИ пишет…",aiNeed:"Сначала напишите заголовок",
   fonts:["Arial","Calibri","Times New Roman","Georgia","Verdana","Trebuchet MS"],al:["Слева","По центру","Справа"],last:"Нужен хотя бы 1 слайд",
   themes:["Чистая","Полоса слева","Уголки","Волна","Рамка","Круги","Градиент","Грани","Точки","Лента","Тёмная","Бумага","Диагональ","Треугольники","Квадраты","Кольца","Звёзды","Акварель","Линии","Радиальный","Неон","Обложка","Горы","Пастель"],
   frames:["Нет","Тонкая","Двойная","Скруглённая","Уголки","Пунктир","Карточка с тенью","Узорная","Ленты","Книга","Фоторамка","Жирная"],fr:"Рамка",fcol:"Цвет рамки"},
@@ -110,7 +110,7 @@ const T = {
   dim:"Photo darkening",zoom:"Photo zoom",posx:"Photo position (left ↔ right)",phHint:"The photo shows in «Text + photo» and «Full photo» layouts.",
   lays:["Title","Title + text","Text + photo","Photo + text","2 columns","Section","Full photo","3 columns","Quote","Photo on top","Big number","Side title"],tb3:"Third column",
   ph_t:"Type a title…",ph_b:"Type your text…",sending:"⏳ Building slides…",sent:"🎉 Done! The PPTX was sent to the bot",
-  err:"Error: ",openTg:"Open it via «🛠 Builder» in the bot",del:"Slide deleted",aiw:"⏳ AI is writing…",aiNeed:"Write a title first",
+  err:"Error: ",openTg:"Open it inside Telegram, via the bot",del:"Slide deleted",aiw:"⏳ AI is writing…",aiNeed:"Write a title first",
   fonts:["Arial","Calibri","Times New Roman","Georgia","Verdana","Trebuchet MS"],al:["Left","Center","Right"],last:"Keep at least 1 slide",
   themes:["Clean","Side band","Corners","Wave","Frame","Circles","Gradient","Facets","Dots","Ribbon","Dark","Paper","Diagonal","Triangles","Squares","Rings","Stars","Watercolor","Lines","Radial","Neon","Cover","Mountains","Pastel"],
   frames:["None","Thin","Double","Rounded","Corners","Dashed","Shadow card","Ornate","Top-bottom bars","Book","Photo frame","Bold"],fr:"Frame",fcol:"Frame color"}};
@@ -395,10 +395,9 @@ function hap() { try { tg && tg.HapticFeedback.impactOccurred("light"); } catch 
 
 async function aiFill() {
   const s = cur(); if (!s.title.trim()) return toast(t("aiNeed"));
-  if (!tg || !tg.initData) return toast(t("openTg"));
   toast(t("aiw"), 20000);
   try { const r = await fetch(API + "/api/builder/ai", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({initData: tg.initData, title: s.title, deck: S.slides[0].title, lang})});
+      body: JSON.stringify({initData: (tg && tg.initData) || "", title: s.title, deck: S.slides[0].title, lang})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
     s.body = d.text; build(); render(); toast("✨");
   } catch (e) { toast(t("err") + e.message); }
@@ -406,7 +405,8 @@ async function aiFill() {
 document.getElementById("bDel").onclick = () => { if (S.slides.length < 2) return toast(t("last"));
   S.slides.splice(S.cur, 1); S.cur = Math.max(0, S.cur - 1); toast(t("del")); build(); render(); };
 document.getElementById("bDone").onclick = async () => {
-  if (!tg || !tg.initData) return toast(t("openTg"));
+  const hasInit = !!(tg && tg.initData), canSend = !!(tg && tg.sendData && tg.platform && tg.platform !== "unknown");
+  if (!hasInit && !canSend) return toast(t("openTg"));
   toast(t("sending"), 60000);
   const c = document.createElement("canvas"); c.width = 1280; c.height = 720; const g = c.getContext("2d");
   const slides = [];
@@ -418,8 +418,10 @@ document.getElementById("bDone").onclick = async () => {
         color:b.color, bold:b.bold, align:b.align, bul:b.bul}))});
   }
   try { const r = await fetch(API + "/api/builder", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({initData: tg.initData, lang, name: S.slides[0].title || "Taqdimot", slides})});
+      body: JSON.stringify({initData: hasInit ? tg.initData : "", lang, name: S.slides[0].title || "Taqdimot", slides})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+    if (d.tok) { try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+      tg.sendData(JSON.stringify({cmd: "bld", tok: d.tok, lang})); return; }  // bot chatida fayl keladi
     toast(t("sent"), 4000); try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
     setTimeout(() => tg.close(), 2200);
   } catch (e) { toast(t("err") + e.message, 5000); }

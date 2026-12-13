@@ -22,6 +22,7 @@ import os
 import re
 import sqlite3
 import sys
+import secrets
 import time
 from datetime import datetime, timedelta
 from urllib.parse import quote
@@ -2540,6 +2541,20 @@ async def webapp_data(m: Message, state: FSMContext):
     cmd = d.get("cmd")
     if cmd == "samples":
         await send_samples(m, lang)
+        return
+    if cmd == "bld":  # 🛠 konstruktor (pastki tugmadan) — tayyor slaydlar
+        st = _BLD_STAGE.pop(str(d.get("tok") or ""), None)
+        if not st:
+            await m.answer({"ru": "😔 Время истекло, нажмите «Готово» в конструкторе ещё раз.",
+                            "en": "😔 Expired — press «Done» in the builder again."}.get(lang,
+                           "😔 Vaqt o'tib ketdi, konstruktorda «Tayyor» tugmasini qayta bosing."))
+            return
+        err = await builder_deliver(m.bot, uid, st[1], st[2], lang)
+        if err == "limit":
+            await m.answer({"ru": "Дневной лимит конструктора исчерпан, завтра снова 🙏",
+                            "en": "Today's builder limit is used up, try tomorrow 🙏"}.get(lang, "Bugungi konstruktor limiti tugadi, ertaga yana 🙏"))
+        elif err:
+            await m.answer(tr(lang, "wa_bad"))
         return
     if cmd == "sub" and d.get("plan") in SUB_PLANS:
         await start_sub_purchase(m, state, m.bot, d["plan"])
@@ -7714,32 +7729,52 @@ def builder_pptx(slides: list) -> bytes:
     return out.getvalue()
 
 
+_BLD_STAGE: dict = {}  # tok -> (vaqt, slides, name) — pastki tugmadan ochilgan konstruktor uchun
+
+
+async def builder_deliver(bot: Bot, uid: int, slides: list, name: str, lang: str):
+    """Konstruktor slaydlaridan PPTX yasab foydalanuvchiga yuboradi. Natija: None yoki xato kodi."""
+    key = f"bld_{uid}_{local_now():%Y-%m-%d}"
+    n = int(get_setting(key) or 0)
+    if n >= BUILDER_DAY and not is_admin(uid):
+        return "limit"
+    try:
+        data = await asyncio.to_thread(builder_pptx, slides)
+        name = re.sub(r"[^\w\- ]+", "", str(name or "Taqdimot"))[:50].strip() or "Taqdimot"
+        await bot.send_document(uid, BufferedInputFile(data, f"{name}.pptx"),
+                                caption=BUILDER_TX["cap"].get(lang, BUILDER_TX["cap"]["uz"]).format(n=len(slides[:40])),
+                                reply_markup=fmt_kb(f"{name}.pptx", lang))
+    except Exception as e:
+        logging.warning("konstruktor: %s", e)
+        return "build"
+    set_setting(key, str(n + 1))
+    return None
+
+
 async def builder_api(request, bot: Bot):
     try:
         body = await request.json()
     except Exception:
         return web.json_response({"error": "bad_json"}, status=400)
-    u = webapp_user(body.get("initData"))
-    if not u:
-        return web.json_response({"error": "auth"}, status=403)
-    uid = int(u["id"])
-    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else L(uid)
     slides = body.get("slides") or []
     if not isinstance(slides, list) or not slides:
         return web.json_response({"error": "empty"}, status=400)
-    key = f"bld_{uid}_{local_now():%Y-%m-%d}"
-    n = int(get_setting(key) or 0)
-    if n >= BUILDER_DAY and not is_admin(uid):
-        return web.json_response({"error": "limit"}, status=429)
-    try:
-        data = await asyncio.to_thread(builder_pptx, slides)
-        name = re.sub(r"[^\w\- ]+", "", str(body.get("name") or "Taqdimot"))[:50].strip() or "Taqdimot"
-        await bot.send_document(uid, BufferedInputFile(data, f"{name}.pptx"),
-                                caption=BUILDER_TX["cap"][lang].format(n=len(slides[:40])))
-    except Exception as e:
-        logging.warning("konstruktor: %s", e)
-        return web.json_response({"error": "build"}, status=500)
-    set_setting(key, str(n + 1))
+    u = webapp_user(body.get("initData"))
+    if not u:
+        # pastki klaviaturadagi tugmadan ochilgan — initData yo'q: vaqtincha saqlaymiz, fayl sendData orqali bot chatida beriladi
+        now = time.time()
+        for k in [k for k, v in _BLD_STAGE.items() if now - v[0] > 1800]:
+            _BLD_STAGE.pop(k, None)
+        if len(_BLD_STAGE) > 200:
+            return web.json_response({"error": "busy"}, status=503)
+        tok = secrets.token_urlsafe(12)
+        _BLD_STAGE[tok] = (now, slides[:40], str(body.get("name") or "Taqdimot"))
+        return web.json_response({"tok": tok})
+    uid = int(u["id"])
+    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else L(uid)
+    err = await builder_deliver(bot, uid, slides, body.get("name"), lang)
+    if err:
+        return web.json_response({"error": err}, status=429 if err == "limit" else 500)
     return web.json_response({"ok": True})
 
 
@@ -7763,14 +7798,18 @@ async def builder_ai(request):
     except Exception:
         return web.json_response({"error": "bad_json"}, status=400)
     u = webapp_user(body.get("initData"))
-    if not u:
-        return web.json_response({"error": "auth"}, status=403)
-    uid = int(u["id"])
     lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else "uz"
-    key = f"tool_{uid}_{local_now():%Y-%m-%d}"
+    if u:
+        uid = int(u["id"])
+        key = f"tool_{uid}_{local_now():%Y-%m-%d}"
+        lim = TOOL_FREE * 2 * (4 if active_sub(uid) else 1)
+    else:  # pastki tugmadan ochilgan — IP bo'yicha limit
+        uid = 0
+        ip = (request.headers.get("X-Forwarded-For") or request.remote or "?").split(",")[0].strip()
+        key = f"toolip_{ip}_{local_now():%Y-%m-%d}"
+        lim = TOOL_FREE * 2
     used = int(get_setting(key) or 0)
-    lim = TOOL_FREE * 2 * (4 if active_sub(uid) else 1)
-    if used >= lim and not is_admin(uid):
+    if used >= lim and not (uid and is_admin(uid)):
         return web.json_response({"error": "limit"}, status=429)
     title = str(body.get("title") or "")[:200]
     deck = str(body.get("deck") or "")[:200]
