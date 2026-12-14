@@ -989,10 +989,10 @@ async def send_welcome(m: Message, user, lang: str):
     else:
         await m.answer(text, reply_markup=MAIN_KBS[lang])
     if NAMUNA_URL:  # ⭐ namunalar va otzivlar guruhi — har /start da ko'rinadi
-        tx = {"uz": "⭐ Mijozlarimiz uchun qilingan <b>haqiqiy ishlar</b> va <b>otzivlar</b> — guruhimizda 👇",
-              "ru": "⭐ <b>Реальные работы</b> наших клиентов и <b>отзывы</b> — в нашей группе 👇",
-              "en": "⭐ <b>Real works</b> we made for clients and <b>reviews</b> — in our group 👇",
-              "ky": "⭐ Кардарларыбыз үчүн жасалган <b>чыныгы иштер</b> жана <b>пикирлер</b> — тобубузда 👇"}
+        tx = {"uz": "⭐ Mijozlarimiz uchun qilingan <b>haqiqiy ishlar</b> va <b>otzivlar</b> — kanalimizda 👇",
+              "ru": "⭐ <b>Реальные работы</b> наших клиентов и <b>отзывы</b> — в нашем канале 👇",
+              "en": "⭐ <b>Real works</b> we made for clients and <b>reviews</b> — in our channel 👇",
+              "ky": "⭐ Кардарларыбыз үчүн жасалган <b>чыныгы иштер</b> жана <b>пикирлер</b> — каналыбызда 👇"}
         try:
             await m.answer(tx.get(lang) or tx["uz"], reply_markup=InlineKeyboardMarkup(inline_keyboard=[[namuna_btn(lang)]]))
         except Exception:
@@ -2789,11 +2789,11 @@ def payment_text(oid: int, price: int, lang: str = DEFAULT_LANG) -> str:
 
 
 TRUST_TX = {
-    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — @Tayyorla_namuna guruhimizda 👇",
+    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — @Tayyorla_namuna kanalimizda 👇",
            "⭐ Bajarilgan ishlar va otzivlar"),
-    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашей группе @Tayyorla_namuna 👇",
+    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашем канале @Tayyorla_namuna 👇",
            "⭐ Готовые работы и отзывы"),
-    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our group @Tayyorla_namuna 👇",
+    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our channel @Tayyorla_namuna 👇",
            "⭐ Finished works & reviews"),
 }
 
@@ -4073,7 +4073,8 @@ async def publish_review(c: CallbackQuery, bot: Bot, oid: int):
             f"{html.escape(service_label(o).replace("Do'kon: ", ''))}\n\n#otziv · 💜 Birzumda Tayyorla")
     try:
         if NAMUNA_CHAT:
-            await bot.send_message(NAMUNA_CHAT, text, message_thread_id=NAMUNA_REVIEWS, reply_markup=order_button())
+            await bot.send_message(NAMUNA_CHAT, text, message_thread_id=await nam_thread(bot, NAMUNA_REVIEWS),
+                                   reply_markup=order_button())
         if channel_url():
             await bot.send_message(channel_chat(), text, reply_markup=order_button())
     except Exception as e:
@@ -6581,15 +6582,38 @@ try:
 except Exception:
     pass
 NAM_ICON = {3: "📊", 9: "✍️", 10: "📚", 11: "📄", 12: "📰", 14: "🔬", 15: "💼", 16: "🎓"}
+NAM_TAG = {3: "#slayd", 9: "#mustaqil_ish", 10: "#kurs_ishi", 11: "#referat", 12: "#maqola", 14: "#amaliy_ish",
+           15: "#portfolio", 16: "#ustozlar_uchun"}
+_NAM_KIND: dict = {}  # chat → "channel" / "forum" / "group"
+
+
+async def nam_kind(bot: Bot) -> str:
+    """Namunalar joyi kanalmi yoki mavzuli guruhmi (bir marta aniqlanadi)."""
+    k = _NAM_KIND.get(NAMUNA_CHAT)
+    if k:
+        return k
+    try:
+        ch = await bot.get_chat(NAMUNA_CHAT)
+        k = "channel" if ch.type == "channel" else ("forum" if getattr(ch, "is_forum", False) else "group")
+    except Exception as e:
+        logging.warning("namuna chat: %s", e)
+        return "channel"
+    _NAM_KIND[NAMUNA_CHAT] = k
+    return k
+
+
+async def nam_thread(bot: Bot, topic: int):
+    """Forum guruhda — mavzu ID, kanal/oddiy guruhda — None."""
+    return topic if topic and await nam_kind(bot) == "forum" else None
 NAM_FLAG = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча"}
 NAM_TX = {
     "ask": {"uz": "📢 Ishingiz yoqdimi? Uning <b>ismsiz</b> namunasini (faqat dizayn va 2–3 sahifa, titul va shaxsiy "
-                  "ma'lumotlarsiz) namunalar guruhimizda ko'rsatsak maylimi?",
+                  "ma'lumotlarsiz) namunalar kanalimizda ko'rsatsak maylimi?",
             "ru": "📢 Понравилась работа? Можно показать её <b>анонимный</b> пример (только дизайн и 2–3 страницы, без титула "
-                  "и личных данных) в нашей группе примеров?",
+                  "и личных данных) в нашем канале примеров?",
             "en": "📢 Like your work? May we show an <b>anonymous</b> sample (design and 2–3 pages only, no title page or "
-                  "personal data) in our samples group?",
-            "ky": "📢 Ишиңиз жактыбы? Анын <b>атысыз</b> үлгүсүн (титулсуз, жеке маалыматсыз) топто көрсөтсөк болобу?"},
+                  "personal data) in our samples channel?",
+            "ky": "📢 Ишиңиз жактыбы? Анын <b>атысыз</b> үлгүсүн (титулсуз, жеке маалыматсыз) каналда көрсөтсөк болобу?"},
     "yes": {"uz": "✅ Ha, mayli", "ru": "✅ Да, можно", "en": "✅ Yes", "ky": "✅ Ооба"},
     "no": {"uz": "❌ Yo'q", "ru": "❌ Нет", "en": "❌ No", "ky": "❌ Жок"},
     "thx": {"uz": "Rahmat! 💜", "ru": "Спасибо! 💜", "en": "Thank you! 💜", "ky": "Рахмат! 💜"},
@@ -6678,7 +6702,8 @@ def nam_caption(o) -> str:
         flag = ""
     topic = html.escape((o["topic"] or "")[:160], quote=False)
     return (f"{NAM_ICON.get(tp, '⭐')} <b>{topic}</b>\n\n📦 {html.escape(name)}" + (f" · {pkg}" if pkg else "") +
-            (f"\n{flag}" if flag else "") + f"\n\n👉 Buyurtma | Заказ: @{BOT_USERNAME}")
+            (f"\n{flag}" if flag else "") + f"\n\n👉 Buyurtma | Заказ: @{BOT_USERNAME}"
+            + (f"\n\n{NAM_TAG[tp]}" if tp in NAM_TAG else ""))
 
 
 async def nam_next(bot: Bot, chat_id: int, skip_tries: int = 0):
@@ -6699,7 +6724,7 @@ async def nam_next(bot: Bot, chat_id: int, skip_tries: int = 0):
     await bot.send_media_group(chat_id, media)
     ok = get_setting(f"nam_ok_{o['id']}")
     note = "✅ mijoz rozi" if ok == "1" else "❔ mijozdan so'ralmagan (eski buyurtma) — ismsiz, faqat ichki sahifalar"
-    await bot.send_message(chat_id, f"📢 <b>Namuna #{o['id']}</b> · qoldi: {len(cands)}\n{note}\n\n<b>Guruhda shunday chiqadi:</b>\n\n"
+    await bot.send_message(chat_id, f"📢 <b>Namuna #{o['id']}</b> · qoldi: {len(cands)}\n{note}\n\n<b>Kanalda shunday chiqadi:</b>\n\n"
                            + nam_caption(o),
                            reply_markup=ikb([[("✅ Joylash", f"nam:y:{o['id']}", "success"),
                                               ("❌ O'tkazish", f"nam:n:{o['id']}", "danger")],
@@ -6730,10 +6755,10 @@ async def nam_cb(c: CallbackQuery, bot: Bot):
     media = [InputMediaPhoto(media=BufferedInputFile(b_, f"n{i}.jpg"), caption=nam_caption(o) if i == 0 else None,
                              parse_mode="HTML") for i, b_ in enumerate(imgs)]
     try:
-        await bot.send_media_group(NAMUNA_CHAT, media, message_thread_id=nam_topic(o))
+        await bot.send_media_group(NAMUNA_CHAT, media, message_thread_id=await nam_thread(bot, nam_topic(o)))
     except Exception as e:
         await c.message.answer(f"❌ Guruhga yuborilmadi: {html.escape(str(e))[:200]}\n"
-                               "Botni guruhga <b>admin</b> qilib qo'shing.")
+                               "Botni kanal/guruhga <b>admin</b> qilib qo'shing (xabar yuborish huquqi bilan).")
         return
     set_setting(f"nam_{oid}", "ok")
     await c.message.answer(f"✅ #{oid} joylandi")
@@ -6769,7 +6794,7 @@ async def admin_panel_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
     am = _AsMsg(c)
     if act == "nam":
         n = len(nam_candidates())
-        await c.message.answer(f"📢 <b>Namunalar guruhi</b>\nJoylanmagan tayyor ishlar: <b>{n}</b> ta.\n"
+        await c.message.answer(f"📢 <b>Namunalar kanali</b>\nJoylanmagan tayyor ishlar: <b>{n}</b> ta.\n"
                                "Har birini ko'rib, ✅ yoki ❌ bosasiz.")
         await nam_next(bot, c.message.chat.id)
         return
