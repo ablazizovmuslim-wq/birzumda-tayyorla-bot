@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bepul hujjatlar — Birzumda</title>
+<style>
+  :root { --p:#5B21B6; --pl:#EDE9FE; --bg:#0F0A1F; --card:#1A1330; --txt:#F5F3FF; --mut:#A89CC8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:24px 16px 8px; text-align:center; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  p.sub { color:var(--mut); margin:0; font-size:14px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding:14px 16px; }
+  .tab, .fmt-f button { background:transparent; color:var(--txt); border:1px solid var(--p); border-radius:999px; padding:8px 14px; cursor:pointer; font-size:14px; }
+  .tab.on, .fmt-f button.on { background:var(--p); }
+  input[type=search] { width:min(520px,92vw); display:block; margin:0 auto; padding:12px 14px; border-radius:12px; border:1px solid #33285a; background:var(--card); color:var(--txt); font-size:15px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; padding:16px; max-width:1100px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid #2a2050; border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .cat { font-size:12px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
+  .card h3 { margin:0; font-size:16px; }
+  .card p { margin:0; color:var(--mut); font-size:13px; line-height:1.4; }
+  .dl { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; }
+  .dl a { background:var(--p); color:#fff; text-decoration:none; border-radius:10px; padding:7px 10px; font-size:13px; font-weight:600; }
+  .dl a.pdf { background:#B91C1C; } .dl a.docx { background:#1D4ED8; } .dl a.xlsx { background:#15803D; } .dl a.pptx { background:#C2410C; }
+  .empty { text-align:center; color:var(--mut); padding:40px 16px; }
+  footer { text-align:center; color:var(--mut); font-size:12px; padding:24px 16px 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Bepul hujjatlar</h1>
+  <p class="sub">Shablonlarni yuklab oling — PDF, WORD, EXCEL yoki PPTX formatida</p>
+</header>
+<div class="bar" id="tabs"></div>
+<div class="bar"><input type="search" id="q" placeholder="Hujjat qidirish…"></div>
+<div class="bar fmt-f" id="fmts"></div>
+<main class="grid" id="grid"></main>
+<footer>@Birzumda_Tayyorla_bot</footer>
+<script>
+(function () {
+  const FMT = { pdf: "PDF", docx: "WORD", xlsx: "EXCEL", pptx: "PPTX" };
+  const state = { aud: "s", fmt: "", q: "", data: null };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function renderTabs() {
+    const tabs = document.getElementById("tabs");
+    tabs.innerHTML = Object.entries(state.data.aud).map(([k, v]) =>
+      `<button class="tab ${state.aud === k ? "on" : ""}" data-aud="${k}">${esc(v)}</button>`).join("");
+    const fm = document.getElementById("fmts");
+    fm.innerHTML = [["", "Hammasi"], ...Object.entries(FMT)].map(([k, v]) =>
+      `<button class="${state.fmt === k ? "on" : ""}" data-fmt="${k}">${v}</button>`).join("");
+  }
+
+  function renderGrid() {
+    const q = state.q.trim().toLowerCase();
+    const items = state.data.items.filter(d =>
+      d.aud === state.aud &&
+      (!state.fmt || d.formats.includes(state.fmt)) &&
+      (!q || (d.title + " " + d.desc + " " + d.cat).toLowerCase().includes(q)));
+    const grid = document.getElementById("grid");
+    if (!items.length) { grid.innerHTML = `<div class="empty">Hujjat topilmadi.</div>`; return; }
+    grid.innerHTML = items.map(d => {
+      const links = Object.entries(d.files)
+        .filter(([f]) => !state.fmt || f === state.fmt)
+        .map(([f, url]) => `<a class="${f}" href="${url}" download>⬇ ${FMT[f]}</a>`).join("");
+      return `<article class="card"><div class="cat">${esc(d.cat)}</div>
+        <h3>${esc(d.title)}</h3><p>${esc(d.desc)}</p><div class="dl">${links}</div></article>`;
+    }).join("");
+  }
+
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-aud],[data-fmt]");
+    if (!t) return;
+    if (t.dataset.aud) state.aud = t.dataset.aud;
+    if (t.hasAttribute("data-fmt")) state.fmt = t.dataset.fmt;
+    renderTabs(); renderGrid();
+  });
+  document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; renderGrid(); });
+
+  fetch("/api/hujjatlar").then(r => r.json()).then(j => {
+    state.data = j; renderTabs(); renderGrid();
+  }).catch(() => {
+    document.getElementById("grid").innerHTML = `<div class="empty">Ro'yxatni yuklab bo'lmadi. Keyinroq urinib ko'ring.</div>`;
+  });
+})();
+</script>
+</body>
+</html>

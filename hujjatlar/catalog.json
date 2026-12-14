@@ -1,0 +1,143 @@
+[
+ {
+  "id": "bmi_shablon",
+  "aud": "s",
+  "cat": "BMI",
+  "title": "BMI (bitiruv malakaviy ish) shabloni",
+  "desc": "Titul, mundarija, kirish, boblar, xulosa, adabiyotlar",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "bmi_himoya",
+  "aud": "s",
+  "cat": "BMI",
+  "title": "BMI himoya taqdimoti",
+  "desc": "Mavzu, maqsad, natijalar, xulosa slaydlari",
+  "formats": [
+   "pptx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "referat",
+  "aud": "s",
+  "cat": "Yozma ishlar",
+  "title": "Referat shabloni",
+  "desc": "Titul, reja, kirish, asosiy qism, xulosa, adabiyotlar",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "kurs_ishi",
+  "aud": "s",
+  "cat": "Yozma ishlar",
+  "title": "Kurs ishi shabloni",
+  "desc": "Kirish, 2 bob, xulosa, adabiyotlar, ilovalar",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "mustaqil_ish",
+  "aud": "s",
+  "cat": "Yozma ishlar",
+  "title": "Mustaqil ish shabloni",
+  "desc": "Titul, reja, matn, adabiyotlar ro'yxati",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "tarjimai_hol",
+  "aud": "s",
+  "cat": "Ariza va hujjatlar",
+  "title": "Tarjimai hol (CV) shabloni",
+  "desc": "Shaxsiy ma'lumot, ta'lim, ko'nikmalar, tajriba",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "ariza",
+  "aud": "s",
+  "cat": "Ariza va hujjatlar",
+  "title": "Ariza namunasi",
+  "desc": "Rasmiy ariza uchun umumiy shakl",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "test_bank",
+  "aud": "t",
+  "cat": "Test yaratish",
+  "title": "Test savollari banki (Excel)",
+  "desc": "Savol, 4 ta variant, to'g'ri javob, ball, qiyinlik",
+  "formats": [
+   "xlsx"
+  ]
+ },
+ {
+  "id": "test_varaq",
+  "aud": "t",
+  "cat": "Test yaratish",
+  "title": "Test varaqasi shabloni",
+  "desc": "Talabalar uchun test varaqasi va javob varaqasi",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "baholash",
+  "aud": "t",
+  "cat": "Test yaratish",
+  "title": "Baholash jadvali (Excel)",
+  "desc": "Talabalar ballari, avtomatik jami va o'rtacha",
+  "formats": [
+   "xlsx"
+  ]
+ },
+ {
+  "id": "dars_ishlanmasi",
+  "aud": "t",
+  "cat": "Dars materiallari",
+  "title": "Dars ishlanmasi (konspekt)",
+  "desc": "Maqsad, bosqichlar, metodlar, uyga vazifa",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "dars_taqdimoti",
+  "aud": "t",
+  "cat": "Dars materiallari",
+  "title": "Dars taqdimoti (slayd)",
+  "desc": "Mavzu, maqsad, mazmun, mustahkamlash, xulosa",
+  "formats": [
+   "pptx",
+   "pdf"
+  ]
+ },
+ {
+  "id": "nazorat",
+  "aud": "t",
+  "cat": "Dars materiallari",
+  "title": "Nazorat savollari",
+  "desc": "Mavzu bo'yicha og'zaki va yozma savollar namunasi",
+  "formats": [
+   "docx",
+   "pdf"
+  ]
+ }
+]

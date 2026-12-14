@@ -18,6 +18,7 @@ import html
 import io
 import json
 import logging
+import hujjatlar
 import os
 import re
 import sqlite3
@@ -727,6 +728,7 @@ def main_kb(lang: str = DEFAULT_LANG):
     rows += [
         [kbtn(b(lang, "sub"), "danger", "fire"), kbtn(b(lang, "bonus"), "danger", "heart")],
         [kbtn(b(lang, "contact"), "success", "contact"), kbtn(b(lang, "lang"), "success", "globe")],
+        [kbtn("📚 Bepul hujjatlar", "success")],
     ]
     return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=rows)
 
@@ -7960,6 +7962,7 @@ def make_web_app(bot: Bot | None = None):
     app.router.add_get("/privacy", privacy)
     app.router.add_get("/api/catalog", catalog)
     app.router.add_get("/health", health)
+    hujjatlar.register_web(app)
     allowed = {p.name: p for p in sample_files()}
 
     async def sample(request):
@@ -8419,6 +8422,7 @@ async def main():
         return await handler(event, data)
 
     dp.include_router(admin_router)
+    dp.include_router(hujjatlar.router)
     dp.include_router(router)
     try:
         _KY_MAP.update(json.loads(get_setting(KY_KEY) or "{}"))
