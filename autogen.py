@@ -171,10 +171,10 @@ SLIDES_SCHEMA = _o({
 OUTLINE_SCHEMA = _o({
     "cover": _o({k: _S for k in ("ministry", "university", "faculty", "author", "group", "teacher", "subject", "city")}),
     "work_type": _S, "title": _S,
-    "sections": _arr(_o({"heading": _S, "subs": _arr(_S), "share": _N})),
+    "sections": _arr(_o({"heading": _S, "subs": _arr(_S), "share": _N, "img_query": _S, "img_cap": _S})),
     "references": _arr(_S),
 })
-BLOCKS_SCHEMA = _o({"blocks": _arr({"anyOf": [_o({"h": _S}), _o({"p": _S}),
+BLOCKS_SCHEMA = _o({"blocks": _arr({"anyOf": [_o({"h": _S}), _o({"p": _S}), _o({"cap": _S, "table": _arr(_arr(_S))}),
                                                _o({"q": _S, "a": _arr(_S), "c": _S})]})})
 CHEQUE_SCHEMA = _o({
     "is_receipt": _B, "success": _null(_B), "amount": _null(_I), "recipient_card_last4": _null(_S),
@@ -1710,10 +1710,11 @@ JSON:
             "group": "guruh yoki bo'sh", "teacher": "tekshirdi / ilmiy rahbar yoki bo'sh", "subject": "fan nomi yoki bo'sh", "city": "shahar yoki bo'sh"}},
  "work_type": "MUSTAQIL ISH / REFERAT / KURS ISHI / MAQOLA / DARS ISHLANMASI / TEST (ish tilida, katta harflarda)",
  "title": "mavzu (to'g'rilangan, chiroyli)",
- "sections": [{{"heading": "KIRISH", "subs": [], "share": 0.1}}, {{"heading": "I BOB. …", "subs": ["1.1. …", "1.2. …"], "share": 0.35}}, …, {{"heading": "XULOSA", "subs": [], "share": 0.08}}],
+ "sections": [{{"heading": "KIRISH", "subs": [], "share": 0.1, "img_query": "", "img_cap": ""}}, {{"heading": "I BOB. …", "subs": ["1.1. …", "1.2. …"], "share": 0.35, "img_query": "…", "img_cap": "…"}}, …, {{"heading": "XULOSA", "subs": [], "share": 0.08, "img_query": "", "img_cap": ""}}],
  "references": ["8–12 ta adabiyot (haqiqiy)"]
 }}
-"share" — bo'limning umumiy hajmdagi ulushi (yig'indisi ≈ 1). Titul ma'lumotlarini faqat mijoz yozganidan ol, bo'lmasa bo'sh qoldir.
+"share" — bo'limning umumiy hajmdagi ulushi (yig'indisi ≈ 1).
+"img_query" — asosiy bo'limlar (boblar) uchun mavzuni ko'rsatadigan real foto: Wikimedia Commons qidiruvi INGLIZCHA, 2–5 so'z, aniq obyekt/joy/jarayon nomi bilan (umumiy 'education', 'people' — taqiq); kirish, xulosa va mos foto topilishi dargumon bo'limlar uchun bo'sh. "img_cap" — shu rasm ostidagi izoh ish tilida (≤ 80 belgi). Titul ma'lumotlarini faqat mijoz yozganidan ol, bo'lmasa bo'sh qoldir.
 {"Test uchun sections: bitta bo'lim 'TEST SAVOLLARI', share 1, references bo'sh bo'lishi mumkin." if kind == "test" else ""}"""
 
 
@@ -1728,7 +1729,17 @@ JSON: {{"blocks": [{{"q": "savol", "a": ["A variant", "B", "C", "D"], "c": "A"}}
 Hozir faqat shu bo'limni yoz: "{sec['heading']}"{(' — paragraflari: ' + '; '.join(sec['subs'])) if sec.get('subs') else ''}.
 Til: {LANG_NAMES[lang]}. Hajm: taxminan {words} so'z (shundan kam bo'lmasin).
 JSON: {{"blocks": [{{"h": "paragraf sarlavhasi (faqat subs bo'lsa, aynan shu nom bilan)"}}, {{"p": "abzats matni (80–160 so'z)"}}, …]}}
-Bo'lim sarlavhasini o'zini yozma (men qo'shaman). Abzatslar mantiqan bog'langan, misollar bilan bo'lsin."""
+Bo'lim sarlavhasini o'zini yozma (men qo'shaman). Abzatslar mantiqan bog'langan, misollar bilan bo'lsin.{_table_rule(sec, kind)}"""
+
+
+def _table_rule(sec, kind) -> str:
+    """Asosiy boblarda (kirish/xulosadan tashqari) 1–2 ta jadval — o'qituvchilar ko'rgazmalilikni talab qiladi."""
+    h = (sec.get("heading") or "").lower()
+    if kind != "paper" or any(x in h for x in ("kirish", "xulosa", "введение", "заключ", "introduction", "conclusion", "адабият", "adabiyot")):
+        return ""
+    return ("\nShu bo'limga 1–2 ta JADVAL qo'sh — matn ichida, mos joyda: {\"cap\": \"1-jadval. Nomi\", \"table\": [[\"Ustun 1\", \"Ustun 2\", …], [\"…\", \"…\"], …]} "
+            "(sarlavha qatori + 3–7 qator; taqqoslash, tasnif, bosqichlar, xususiyatlar yoki statistika; raqamlar faqat ishonchli manbadan). "
+            "Jadvaldan oldingi yoki keyingi abzatsda unga havola qil («1-jadvalda ko'rsatilganidek…»). Jadval raqamini bob bo'yicha davom ettir.")
 
 
 def _set_cell_shading(par, color):
@@ -1877,8 +1888,50 @@ class Paper:
                 continue
             if b.get("h"):
                 self.para(b["h"], True, 14, WD_ALIGN_PARAGRAPH.CENTER, False, before=6, after=6)
+            elif b.get("table"):
+                self.table(b.get("cap", ""), b["table"])
+            elif b.get("img"):
+                self.image(b["img"], b.get("cap", ""))
             elif b.get("p"):
                 self.para(b["p"].strip())
+
+    def table(self, cap, rows):
+        rows = [[str(c) for c in r] for r in rows if isinstance(r, list) and r][:12]
+        if len(rows) < 2:
+            return
+        n = max(len(r) for r in rows)
+        rows = [r + [""] * (n - len(r)) for r in rows]
+        if cap:
+            self.para(cap, True, 12, WD_ALIGN_PARAGRAPH.RIGHT, False, before=6, after=2)
+        t = self.d.add_table(rows=len(rows), cols=n)
+        t.style = "Table Grid"
+        hc = (self.th[2] if self.th else "1F4E9A")
+        for i, r in enumerate(rows):
+            for j, v in enumerate(r):
+                c = t.cell(i, j); c.text = ""
+                pp = c.paragraphs[0]; pp.paragraph_format.first_line_indent = None
+                pp.paragraph_format.line_spacing = 1.0
+                run = pp.add_run(v); run.font.size = DPt(12); run.bold = i == 0
+                if i == 0:
+                    run.font.color.rgb = DRGB(255, 255, 255)
+                    shd = OxmlElement("w:shd"); shd.set(dqn("w:val"), "clear"); shd.set(dqn("w:color"), "auto"); shd.set(dqn("w:fill"), hc)
+                    c._tc.get_or_add_tcPr().append(shd)
+        self.para("", after=4)
+
+    def image(self, im, cap):
+        try:
+            data = im["bytes"] if isinstance(im, dict) else im
+            pic = Image.open(io.BytesIO(data)).convert("RGB")
+            pic.thumbnail((1400, 1400))
+            buf = io.BytesIO(); pic.save(buf, "JPEG", quality=85); buf.seek(0)
+            p = self.d.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.first_line_indent = None
+            w = 14 if pic.width >= pic.height else 9
+            p.add_run().add_picture(buf, width=Cm(w))
+            if cap:
+                self.para(cap, False, 12, WD_ALIGN_PARAGRAPH.CENTER, False, italic=True, after=6)
+        except Exception as e:
+            logging.info("paper image: %s", e)
 
     def tests(self, blocks):
         self.para({"uz": "TEST SAVOLLARI", "ru": "ТЕСТОВЫЕ ВОПРОСЫ", "en": "TEST QUESTIONS", "ky": "ТЕСТ СУРООЛОРУ"}[self.lang], True, 14,
@@ -2204,7 +2257,26 @@ async def _paper_out(bot, o, ctx, lang, kind, images, blocks, texts, step, fix, 
         await step("write", done_n[0], len(secs))
         return res
 
-    bodies = await asyncio.gather(*(guarded(s) for s in secs))
+    async def pic(sec):
+        q = (sec.get("img_query") or "").strip()
+        if kind != "paper" or not q:
+            return None
+        try:
+            return await wiki_image(q)
+        except Exception:
+            return None
+    got = await asyncio.gather(asyncio.gather(*(guarded(s) for s in secs)), asyncio.gather(*(pic(s) for s in secs)))
+    bodies, pics = got
+    n_img = 0
+    for sec, body, im in zip(secs, bodies, pics):
+        if im is None:
+            continue
+        n_img += 1
+        cap = f"{n_img}-rasm. " + (sec.get("img_cap") or "").strip()
+        at = next((i + 1 for i, b in enumerate(body) if isinstance(b, dict) and b.get("p")), len(body))
+        body.insert(at, {"img": im, "cap": cap})
+    if n_img and outline.get("references") is not None:
+        outline.setdefault("references", []).append("Rasmlar: Wikimedia Commons ochiq litsenziyali fotolari (commons.wikimedia.org)")
     await step("build")
     paper = Paper(lang, theme_no(o, "cover"))
     paper.cover(outline.get("cover"), outline.get("work_type") or svc_name.upper(), outline.get("title") or o["topic"])
@@ -2218,7 +2290,10 @@ async def _paper_out(bot, o, ctx, lang, kind, images, blocks, texts, step, fix, 
             paper.references([str(r) for r in outline["references"]])
     words = sum(len(str(b.get("p", ""))) // 7 for body in bodies for b in body if isinstance(b, dict))
     return (f"{safe_name(outline.get('title') or o['topic'])}.docx", paper.bytes(),
-            f"{len(secs)} bo'lim, ~{max(words // WORDS_PER_PAGE, 1) + 3} bet" + (f", muqova №{paper.tn}" if paper.tn else ""))
+            f"{len(secs)} bo'lim, ~{max(words // WORDS_PER_PAGE, 1) + 3} bet"
+            + (f", {n_img} rasm" if n_img else "")
+            + (f", {sum(1 for body in bodies for b in body if isinstance(b, dict) and b.get('table'))} jadval" if kind == "paper" else "")
+            + (f", muqova №{paper.tn}" if paper.tn else ""))
 
 
 # ------------------------------------------------------------------ 🧾 chek o'qish
