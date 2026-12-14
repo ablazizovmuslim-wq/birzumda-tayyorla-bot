@@ -6739,6 +6739,24 @@ def user_kb(uid: int):
     return ikb([[("✉️ Xabar yozish", f"au:msg:{uid}", "success"), ("🔄 Yangilash", f"au:card:{uid}", None)]])
 
 
+@admin_router.message(Command("kim", "mijoz", "who"))
+async def kim_cmd(m: Message, command: CommandObject):
+    """Admin: /kim 8498976493 — ID bo'yicha mijoz kartasi."""
+    if not is_admin(m.from_user.id):
+        return
+    arg = (command.args or "").strip().lstrip("@")
+    if arg.isdigit():
+        uid = int(arg)
+    else:
+        with db() as con:
+            r = con.execute("SELECT user_id FROM users WHERE lower(username)=lower(?)", (arg,)).fetchone() if arg else None
+        uid = r["user_id"] if r else None
+    if not uid or not get_user(uid):
+        await m.answer("Ishlatish: <code>/kim 8498976493</code> yoki <code>/kim username</code> — bunday mijoz topilmadi.")
+        return
+    await m.answer(user_card(uid), reply_markup=user_kb(uid))
+
+
 @admin_router.callback_query(F.data.startswith("au:"))
 async def admin_user_cb(c: CallbackQuery, state: FSMContext):
     _, act, uid = c.data.split(":")
