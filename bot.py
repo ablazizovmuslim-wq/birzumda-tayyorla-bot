@@ -442,7 +442,10 @@ def create_order(data: dict, user) -> int:
              data.get("bonus_used", 0), data.get("welcome", 0), json.dumps(data.get("brief", []), ensure_ascii=False),
              turtle_kind(data.get("aud"), data.get("svc"), data.get("pkg"), data.get("turtle")) or "",
              data.get("qty", 1), data.get("shop_id")))
-        return cur.lastrowid
+        oid = cur.lastrowid
+    if data.get("gchat"):  # 👥 guruhdan kelgan — jarayon va fayl guruhda ham ko'rinadi
+        set_setting(f"ogrp_{oid}", json.dumps({"chat": data["gchat"], "mid": data.get("gmid")}))
+    return oid
 
 
 # ------------------------------------------------------------------ referal, bonus, promokod
@@ -1095,7 +1098,7 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
     if referred:
         await m.answer(tr(lang, "ref_welcome", sum=money(REF_WELCOME, lang)))
     if gq:
-        await start_svc_flow(m, state, gq["aud"], gq["svc"], lang, gq.get("topic", ""))
+        await start_svc_flow(m, state, gq["aud"], gq["svc"], lang, gq.get("topic", ""), gq.get("chat"), gq.get("mid"))
         return
     await send_welcome(m, m.from_user, lang)
 
@@ -1359,7 +1362,8 @@ async def choose_svc(c: CallbackQuery, state: FSMContext):
 
 
 
-async def start_svc_flow(m: Message, state: FSMContext, aud: str, svc: str, lang: str, topic: str = ""):
+async def start_svc_flow(m: Message, state: FSMContext, aud: str, svc: str, lang: str, topic: str = "",
+                         gchat: int | None = None, gmid: int | None = None):
     """Xizmatni tanlangan holda buyurtma oqimini boshlash (guruh / havola orqali)."""
     s = CATALOG.get(aud, {}).get("services", {}).get(svc)
     if not s:
@@ -1367,7 +1371,7 @@ async def start_svc_flow(m: Message, state: FSMContext, aud: str, svc: str, lang
         return
     await state.clear()
     name, desc = svc_tr(aud, svc, lang)
-    await state.update_data(aud=aud, svc=svc, pkg="", uid=m.from_user.id, gtopic=topic[:120])
+    await state.update_data(aud=aud, svc=svc, pkg="", uid=m.from_user.id, gtopic=topic[:120], gchat=gchat, gmid=gmid)
     if "packages" in s:
         txt = [tr(lang, "choose_pkg", name=name)]
         for pk, (_, price, _) in s["packages"].items():
@@ -1395,13 +1399,17 @@ GRP_TX = {
     "usage": "✍️ Mavzuni ham yozing, masalan:\n<code>/slayd Amir Temur davlati</code>\n<code>/mustaqil Ekologik muammolar</code>",
     "limit": "⏳ Bugun guruhda {n} ta so'rov berdingiz. Davomini shaxsiy chatda: @{bot}",
     "card": "📝 <b>{svc}</b>\n📌 Mavzu: <b>{topic}</b>\n👤 {who}\n💰 {price}\n\n"
-            "Tugmani bosing — tayyor ish <b>shaxsiy chatingizga</b> keladi 👇",
+            "Tugmani bosing 👇 Jarayon va tayyor fayl shu guruhda ham ko'rinadi.\n"
+            "💳 To'lov cheki — <b>faqat botga</b> (shaxsiy chatda), guruhga emas!",
     "btn_order": "📝 Buyurtma berish",
     "btn_sub": "💎 Obuna bilan boshlash",
     "not_you": "Bu tugma {name} uchun 🙂 O'zingiz ham /slayd mavzu deb yozing!",
     "no_sub": "Obunangiz tugagan yoki bugungi limit tugadi — «Buyurtma berish»ni bosing 🙂",
     "start_bot": "Avval botga kiring — «Buyurtma berish» tugmasini bosing 🙂",
-    "started": "⏳ <b>#{oid}</b> — «{topic}» tayyorlanmoqda!\n📩 Tayyor fayl {name}ga shaxsiy chatda keladi.",
+    "started": "⏳ <b>#{oid}</b> — «{topic}» tayyorlanmoqda!\n📩 Tayyor fayl shu yerda va {name}ning shaxsiy chatida bo'ladi.",
+    "ready": "✅ <b>#{oid}</b> — {name}, ishingiz tayyor! 🎉\n📌 {topic}\n\n🤖 Sizga ham kerakmi? <code>/slayd mavzu</code> deb yozing",
+    "fail": "⚠️ <b>#{oid}</b> — avtomatik bo'lmadi, mutaxassis qo'lda tayyorlaydi. Fayl {name}ning shaxsiy chatiga keladi.",
+    "cheque": "🧾 Chekni guruhga emas, <b>botning o'ziga</b> yuboring — shunda to'lov tez tasdiqlanadi va boshqalarga ko'rinmaydi 👇",
 }
 
 
@@ -1476,8 +1484,28 @@ async def grp_message(m: Message, bot: Bot):
         rows.append([(GRP_TX["btn_sub"], f"grp:sub:{tok}", "success")])
     kb = ikb(rows) if rows else InlineKeyboardMarkup(inline_keyboard=[])
     kb.inline_keyboard.append([InlineKeyboardButton(text=GRP_TX["btn_order"], url=f"https://t.me/{BOT_USERNAME}?start=g{tok}", style="primary")])
-    await m.reply(GRP_TX["card"].format(svc=name, topic=html.escape(topic[:150]), who=html.escape(m.from_user.first_name or ""),
-                                        price=price_from(price, "uz") if price else "kelishiladi"), reply_markup=kb)
+    card = await m.reply(GRP_TX["card"].format(svc=name, topic=html.escape(topic[:150]), who=html.escape(m.from_user.first_name or ""),
+                                               price=price_from(price, "uz") if price else "kelishiladi"), reply_markup=kb)
+    set_setting(f"gq_{tok}", json.dumps({"uid": uid, "aud": "s", "svc": svc, "topic": topic[:150], "chat": m.chat.id,
+                                         "mid": card.message_id}, ensure_ascii=False))
+
+
+@group_router.message(F.chat.type.in_({"group", "supergroup"}), F.photo | F.document)
+async def grp_cheque(m: Message, bot: Bot):
+    """Guruhda botga javob qilib chek/rasm tashlansa — botning o'ziga yuborishni so'raymiz."""
+    r = m.reply_to_message
+    cap = (m.caption or "").lower()
+    if not ((r and r.from_user and r.from_user.id == bot.id) or f"@{BOT_USERNAME}".lower() in cap):
+        return
+    await m.reply(GRP_TX["cheque"], reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🧾 Chekni botga yuborish", url=f"https://t.me/{BOT_USERNAME}")]]))
+
+
+def grp_of(oid: int):
+    try:
+        return json.loads(get_setting(f"ogrp_{oid}") or "null")
+    except Exception:
+        return None
 
 
 @group_router.callback_query(F.data.startswith("grp:sub:"))
@@ -1497,7 +1525,8 @@ async def grp_sub(c: CallbackQuery, bot: Bot):
     set_setting(f"gq_done_{tok}", "1")
     s = CATALOG["s"]["services"][g["svc"]]
     data = {"aud": "s", "svc": g["svc"], "pkg": "start" if "packages" in s else "", "price": 0, "topic": g["topic"],
-            "details": "[👥 guruhdan]", "deadline": "normal", "files": [], "qty": 1, "brief": []}
+            "details": "[👥 guruhdan]", "deadline": "normal", "files": [], "qty": 1, "brief": [],
+            "gchat": g["chat"], "gmid": c.message.message_id}
     oid = create_order(data, c.from_user)
     sub_take(sub)
     with db() as con:
@@ -4985,6 +5014,22 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             targets.append((o["user_id"], msg.message_id, ul))
         except Exception as e:
             logging.warning("Holat xabari: %s", e)
+    grp = grp_of(oid) if to_client and not fix else None
+    if grp:  # 👥 guruhdagi karta jonli holatga aylanadi
+        try:
+            if grp.get("mid"):
+                await bot.edit_message_text(live_text("uz", oid, kind, "read"), chat_id=grp["chat"], message_id=grp["mid"])
+                targets.append((grp["chat"], grp["mid"], "uz"))
+            else:
+                raise ValueError
+        except Exception:
+            try:
+                msg = await bot.send_message(grp["chat"], live_text("uz", oid, kind, "read"))
+                grp["mid"] = msg.message_id
+                targets.append((grp["chat"], msg.message_id, "uz"))
+            except Exception as e:
+                logging.info("Guruh holati #%s: %s", oid, e)
+                grp = None
     for aid in ([] if fix else ADMIN_IDS):  # tuzatish — adminni bezovta qilmaymiz
         if to_client and aid == o["user_id"]:
             continue  # admin o'zi buyurtma bergan — bitta xabar yetadi
@@ -5085,6 +5130,14 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
             if msg and msg.document:
                 sent_fid = sent_fid or msg.document.file_id
             set_status(oid, "done")
+            if grp:  # 👥 tayyor fayl guruhga ham
+                try:
+                    await bot.send_document(grp["chat"], sent_fid or BufferedInputFile(data, filename=name),
+                                            caption=GRP_TX["ready"].format(oid=oid, name=html.escape((o["full_name"] or "").split()[0] if o["full_name"] else ""),
+                                                                           topic=html.escape(o["topic"] or "")),
+                                            reply_to_message_id=grp.get("mid"), allow_sending_without_reply=True)
+                except Exception as e:
+                    logging.info("Guruhga fayl #%s: %s", oid, e)
             await bot.send_message(o["user_id"], tr(ul, "done", oid=oid, contact=CONTACT), reply_markup=fix_kb(oid, ul))
             if not is_admin(o["user_id"]) and not fix:
                 await ask_review(bot, get_order(oid))
@@ -5108,6 +5161,12 @@ async def run_auto(bot: Bot, oid: int, to_client: bool = True, fix: str = ""):
         due = due_time(get_order(oid))
         due_s = fmt_local(due) if due else "—"
         for chat_id, mid, lang in targets:
+            if grp and chat_id == grp["chat"]:
+                try:
+                    await bot.edit_message_text(GRP_TX["fail"].format(oid=oid, name=html.escape((o["full_name"] or "").split()[0] if o["full_name"] else "")),
+                                                chat_id=chat_id, message_id=mid)
+                except Exception:
+                    pass
             if chat_id == o["user_id"] and to_client:
                 try:
                     await bot.edit_message_text((LIVE_TX["manual"].get(lang) or LIVE_TX["manual"]["uz"]).format(due=due_s),
