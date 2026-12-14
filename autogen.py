@@ -2039,7 +2039,9 @@ BMIPLAN_SCHEMA = _o({
 })
 
 
-def bmiplan_prompt(ctx: str, lang: str) -> str:
+def bmiplan_prompt(ctx: str, lang: str, pages: int = 15) -> str:
+    big = pages >= 22
+    nch, nrev = (4 if pages >= 30 else 3), min(14, 6 + pages // 5)
     return f"""{ctx}
 
 Vazifa: bitiruv malakaviy ishi (BMI) uchun ILMIY RAHBAR / TALABA foydalanadigan REJA va ADABIYOTLAR SHARHI hujjatini tuz.
@@ -2047,14 +2049,14 @@ Bu BMI matnining o'zi EMAS — talaba ishni o'zi yozishi uchun yo'l xaritasi. Bo
 Til: {LANG_NAMES[lang]}. Faqat JSON:
 - cover: titul ma'lumotlari (buyurtmada bo'lsa; bo'lmasa bo'sh; ministry — "O'ZBEKISTON RESPUBLIKASI OLIY TA'LIM, FAN VA INNOVATSIYALAR VAZIRLIGI" kabi ish tilida)
 - title: BMI mavzusi
-- relevance: mavzuning dolzarbligi — 2 qisqa xatboshi (5–7 gap), qaysi muammo nima uchun muhim
+- relevance: mavzuning dolzarbligi — {'4 xatboshi (14–18 gap)' if big else '2 qisqa xatboshi (5–7 gap)'}, qaysi muammo nima uchun muhim
 - aim: ishning maqsadi (1–2 gap); tasks: 4–6 ta vazifa
 - object, subject: tadqiqot obyekti va predmeti (1–2 gapdan)
-- novelty: ilmiy yangiligi qanday bo'lishi mumkin (2–3 gap, taklif sifatida)
+- novelty: ilmiy yangiligi qanday bo'lishi mumkin ({'5–6' if big else '2–3'} gap, taklif sifatida)
 - methods: 4–6 ta tadqiqot usuli
-- practical: amaliy ahamiyati (2–3 gap)
-- chapters: 3 bob (har biri 2–3 paragraf) — heading: "I BOB. …"; paras[].h: "1.1. …"; paras[].guide: shu paragrafda NIMALAR yoritilishi, qanday ma'lumot/tahlil/jadval kerakligi, qaysi manbalarga tayanish — 3–5 gap, yo'riqnoma ko'rinishida ("Bu paragrafda … yoritiladi", "… jadval tuzish tavsiya etiladi")
-- review: 6–8 ta manba sharhi — source: muallif va asar; summary: unda mavzuga oid nima bor, BMIda qanday foydalanish mumkin (2–3 gap)
+- practical: amaliy ahamiyati ({'5–6' if big else '2–3'} gap)
+- chapters: {nch} bob (har biri 3 paragraf) — heading: "I BOB. …"; paras[].h: "1.1. …"; paras[].guide: shu paragrafda NIMALAR yoritilishi, qanday ma'lumot/tahlil/jadval kerakligi, qaysi manbalarga tayanish — {'8–11' if big else '3–5'} gap, yo'riqnoma ko'rinishida ("Bu paragrafda … yoritiladi", "… jadval tuzish tavsiya etiladi")
+- review: {nrev} ta manba sharhi — source: muallif va asar; summary: unda mavzuga oid nima bor, BMIda qanday foydalanish mumkin ({'5–7' if big else '2–3'} gap)
 - references: 12–18 ta adabiyot (O'zbekiston qonun/farmonlari, darsliklar, monografiyalar, maqolalar; standart bibliografik ko'rinishda)
 📚 Manbalar FAQAT haqiqatan mavjud, ishonchingiz komil bo'lganlari bo'lsin; shubhali bo'lsa — kamroq, lekin haqiqiy."""
 
@@ -2063,8 +2065,28 @@ async def _bmiplan_out(o, ctx, lang, images, blocks, texts, step, fix):
     if fix:
         ctx += ("\n\nMIJOZNING TUZATISH TALABI (eng muhim — albatta bajar): " + fix)
     await step("plan")
-    d = parse_json(await claude(PAPER_SYSTEM, content_blocks(bmiplan_prompt(ctx, lang), images, blocks, texts),
-                                max_tokens=12000, schema=BMIPLAN_SCHEMA))
+    pages = page_count(o, "paper")
+    d = parse_json(await claude(PAPER_SYSTEM, content_blocks(bmiplan_prompt(ctx, lang, pages), images, blocks, texts),
+                                max_tokens=16000, schema=BMIPLAN_SCHEMA))
+    # 📏 so'ralgan hajmga yetkazish: yetmagan qismi — «Uslubiy tavsiyalar» bo'limi (yozish, rasmiylashtirish, kalendar reja, himoya)
+    got = len(json.dumps(d, ensure_ascii=False)) // 7
+    need = pages * WORDS_PER_PAGE - 500 - got
+    extra = []
+    if need > 350:
+        await step("write", 1, 2)
+        tip = (f"Yuqoridagi BMI rejasi uchun qo'shimcha bo'lim yoz: «BMIni yozish va himoya qilish bo'yicha uslubiy tavsiyalar» — ~{need} so'z. "
+               "Kichik sarlavhalar (h) va xatboshilar (p): ishni yozish bosqichlari va kalendar reja (haftalar bo'yicha), har bir bobni yozish "
+               "texnikasi, manbalar bilan ishlash va iqtibos keltirish qoidalari, tajriba-sinov/tahlil o'tkazish yo'riqnomasi (mavzuga mos), "
+               "rasmiylashtirish talablari (shrift, interval, hoshiyalar, jadval va rasmlar, adabiyotlar ro'yxati standarti), antiplagiat, "
+               "ilmiy rahbar bilan ishlash, himoya nutqi tuzilmasi va komissiya beradigan 10–15 ta ehtimoliy savol va ularga javob yo'nalishi. "
+               "Bu yo'riqnoma — BMI matnining o'zi emas.")
+        try:
+            raw = await claude(PAPER_SYSTEM, content_blocks(ctx + "\n\n" + json.dumps({"title": d.get("title"), "chapters": d.get("chapters")},
+                                                                                         ensure_ascii=False)[:6000] + "\n\n" + tip, [], [], []),
+                               max_tokens=min(16000, int(need * 3.2) + 1500), schema=BLOCKS_SCHEMA)
+            extra = parse_json(raw).get("blocks", [])
+        except Exception as e:
+            logging.warning("bmi tavsiyalar: %s", e)
     await step("build")
     L_ = {"uz": dict(wt="BMI REJASI VA ADABIYOTLAR SHARHI", plan="REJA", intro="KIRISH QISMI TUZILMASI", rel="Mavzuning dolzarbligi",
                      aim="Ishning maqsadi", tasks="Ishning vazifalari", obj="Tadqiqot obyekti", subj="Tadqiqot predmeti",
@@ -2103,10 +2125,14 @@ async def _bmiplan_out(o, ctx, lang, images, blocks, texts, step, fix):
     rev = d.get("review") or []
     if rev:
         paper.section(t["rev"], [x for r in rev for x in ({"h": r.get("source", "")}, {"p": r.get("summary", "")})])
+    if extra:
+        paper.section({"ru": "МЕТОДИЧЕСКИЕ РЕКОМЕНДАЦИИ ПО НАПИСАНИЮ И ЗАЩИТЕ", "en": "GUIDELINES FOR WRITING AND DEFENSE"}.get(
+            lang, "BMIni YOZISH VA HIMOYA QILISH BO'YICHA USLUBIY TAVSIYALAR"), extra)
     if d.get("references"):
         paper.references([str(r) for r in d["references"]])
     return (f"{safe_name('BMI rejasi - ' + (d.get('title') or o['topic']))}.docx", paper.bytes(),
-            f"BMI rejasi: {len(chs)} bob, {len(rev)} ta manba sharhi, {len(d.get('references') or [])} ta adabiyot")
+            f"BMI rejasi: {len(chs)} bob, {len(rev)} ta manba sharhi, {len(d.get('references') or [])} ta adabiyot"
+            + (", uslubiy tavsiyalar" if extra else "") + f" (~{pages} bet)")
 
 
 async def _deck_out(o, d, images, lang, tier, tn, subj, art, cls):
