@@ -721,14 +721,10 @@ def main_kb(lang: str = DEFAULT_LANG):
     # Mini ilova — buyurtma shu yerdan; Mini ilova bo'lmasa — oddiy «Buyurtma berish» tugmasi
     if WEBAPP_URL:
         rows = [[kbtn(b(lang, "app"), "primary", "app", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?lang={lang}"))]]
-        rows.append([kbtn(b(lang, "builder"), "success", "tools", web_app=WebAppInfo(url=f"{WEBAPP_URL}/builder.html?lang={lang}")),
-                     kbtn(b(lang, "orders"), "success", "orders")])
     else:
-        rows = [[kbtn(b(lang, "order"), "primary", "order")], [kbtn(b(lang, "orders"), "success", "orders")]]
+        rows = [[kbtn(b(lang, "order"), "primary", "order")]]
     rows += [
-        [kbtn(b(lang, "sub"), "danger", "fire"), kbtn(b(lang, "bonus"), "danger", "heart")],
-        [kbtn(b(lang, "contact"), "success", "contact"), kbtn(b(lang, "lang"), "success", "globe")],
-        [kbtn("📚 Bepul hujjatlar", "success")],
+        [kbtn(b(lang, "bonus"), "danger", "heart")],
     ]
     return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=rows)
 

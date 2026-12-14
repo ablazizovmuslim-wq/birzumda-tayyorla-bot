@@ -1,38 +1,44 @@
-"""📚 Bepul hujjatlar: talabalar va ustozlar uchun shablonlar (PDF, DOCX, XLSX, PPTX).
+"""📚 Pullik hujjatlar va slaydlar: talabalar va ustozlar uchun shablonlar.
 
-Bot: «📚 Bepul hujjatlar» tugmasi yoki /hujjatlar → kategoriya → hujjat → format → fayl.
-Sayt: /hujjatlar sahifasi, /api/hujjatlar (ro'yxat), /hujjat/<fayl> (yuklab olish).
+Bot: «📚 Hujjatlar» → kategoriya → hujjat (narx) → «🛒 Buyurtma berish» (mavjud buyurtma oqimi).
+Sayt: /hujjatlar — ro'yxat va narxlar. Fayllar ochiq havolada berilmaydi (faqat to'lovdan keyin).
 Fayllar tools/make_hujjatlar.py bilan hujjatlar/ papkasida yaratiladi.
 """
 import json
-import os
 from pathlib import Path
 
 from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiohttp import web
 
 BASE = Path(__file__).parent
 DOCS_DIR = BASE / "hujjatlar"
-CATALOG = json.loads((DOCS_DIR / "catalog.json").read_text(encoding="utf-8")) if (DOCS_DIR / "catalog.json").exists() else []
+_CAT_FILE = DOCS_DIR / "catalog.json"
+CATALOG = json.loads(_CAT_FILE.read_text(encoding="utf-8")) if _CAT_FILE.exists() else []
 BY_ID = {d["id"]: d for d in CATALOG}
 
-FMT_LABEL = {"pdf": "📕 PDF", "docx": "📘 WORD", "xlsx": "📗 EXCEL", "pptx": "📙 PPTX"}
-FMT_MIME = {
-    "pdf": "application/pdf",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+# Narxlar (so'm). Hammasi pullik — o'zgartirish uchun shu lug'atni tahrirlang.
+PRICES = {
+    "bmi_shablon": 30000, "bmi_himoya": 25000, "referat": 10000, "kurs_ishi": 20000,
+    "mustaqil_ish": 15000, "tarjimai_hol": 5000, "ariza": 5000,
+    "test_bank": 15000, "test_varaq": 10000, "baholash": 10000,
+    "dars_ishlanmasi": 45000, "dars_taqdimoti": 20000, "nazorat": 15000,
 }
+FMT_LABEL = {"pdf": "PDF", "docx": "WORD", "xlsx": "EXCEL", "pptx": "PPTX"}
 AUD = {"s": "🎓 Talabalar uchun", "t": "👩‍🏫 Ustozlar uchun"}
-MENU_TEXTS = {"📚 Bepul hujjatlar", "📚 Бесплатные документы", "📚 Free documents"}
+MENU_TEXTS = {"📚 Hujjatlar", "📚 Документы", "📚 Documents"}
+BOT_LINK = "https://t.me/Birzumda_Tayyorla_bot"
 
 router = Router()
 
 
-def _path(doc_id: str, fmt: str) -> Path:
-    return DOCS_DIR / f"{doc_id}.{fmt}"
+def price_of(doc_id: str) -> int:
+    return PRICES.get(doc_id, 0)
+
+
+def fmt_sum(n: int) -> str:
+    return f"{n:,}".replace(",", " ") + " so'm"
 
 
 def _cats(aud: str):
@@ -60,35 +66,36 @@ def cat_kb(aud: str):
 
 def doc_kb(aud: str, idx: int):
     cat = _cats(aud)[idx]
-    rows = [[(d["title"], f"hj:d:{d['id']}", "primary")] for d in CATALOG if d["aud"] == aud and d["cat"] == cat]
+    rows = [[(f"{d['title']} — {fmt_sum(price_of(d['id']))}", f"hj:d:{d['id']}", "primary")]
+            for d in CATALOG if d["aud"] == aud and d["cat"] == cat]
     rows.append([("⬅️ Orqaga", f"hj:a:{aud}", "danger")])
     return _kb(rows)
 
 
-def fmt_kb(doc_id: str):
+def buy_kb(doc_id: str):
     d = BY_ID[doc_id]
-    rows = [[(FMT_LABEL[f], f"hj:f:{doc_id}:{f}", "success")] for f in d["formats"]]
-    rows.append([("⬅️ Orqaga", f"hj:a:{d['aud']}", "danger")])
-    return _kb(rows)
+    return _kb([[("🛒 Buyurtma berish", "go_order", "success")],
+                [("⬅️ Orqaga", f"hj:a:{d['aud']}", "danger")]])
 
 
 def _doc_text(doc_id: str) -> str:
     d = BY_ID[doc_id]
     fmts = ", ".join(FMT_LABEL[f] for f in d["formats"])
     return (f"<b>{d['title']}</b>\n\n{d['desc']}\n\n"
-            f"Mavjud formatlar: {fmts}\n\n"
-            "Formatni tanlang — fayl darhol yuboriladi. Shablondagi [qavsli] joylarni o'zingizga moslang.")
+            f"Formatlar: {fmts}\n"
+            f"Narxi: <b>{fmt_sum(price_of(doc_id))}</b>\n\n"
+            "To'lovdan keyin fayl shu bot orqali yetkaziladi. Buyurtma berish uchun tugmani bosing.")
 
 
 @router.message(F.text.in_(MENU_TEXTS))
 @router.message(Command("hujjatlar"))
 async def docs_menu(m: Message):
-    await m.answer("📚 <b>Bepul hujjatlar</b>\n\nSiz kimsiz? Tanlang:", reply_markup=aud_kb())
+    await m.answer("📚 <b>Hujjatlar</b> (pullik)\n\nSiz kimsiz? Tanlang:", reply_markup=aud_kb())
 
 
 @router.callback_query(F.data == "hj:home")
 async def home_cb(c: CallbackQuery):
-    await c.message.answer("📚 <b>Bepul hujjatlar</b>\n\nSiz kimsiz? Tanlang:", reply_markup=aud_kb())
+    await c.message.answer("📚 <b>Hujjatlar</b> (pullik)\n\nSiz kimsiz? Tanlang:", reply_markup=aud_kb())
     await c.answer()
 
 
@@ -112,22 +119,11 @@ async def doc_cb(c: CallbackQuery):
     doc_id = c.data.split(":", 2)[2]
     if doc_id not in BY_ID:
         return await c.answer("Topilmadi", show_alert=True)
-    await c.message.answer(_doc_text(doc_id), reply_markup=fmt_kb(doc_id))
+    await c.message.answer(_doc_text(doc_id), reply_markup=buy_kb(doc_id))
     await c.answer()
 
 
-@router.callback_query(F.data.startswith("hj:f:"))
-async def fmt_cb(c: CallbackQuery):
-    _, _, doc_id, fmt = c.data.split(":")
-    p = _path(doc_id, fmt)
-    if doc_id not in BY_ID or fmt not in BY_ID[doc_id]["formats"] or not p.exists():
-        return await c.answer("Fayl topilmadi", show_alert=True)
-    await c.answer("Yuborilmoqda…")
-    await c.message.answer_document(FSInputFile(p, filename=f"{doc_id}.{fmt}"),
-                                    caption=f"📚 {BY_ID[doc_id]['title']} — {FMT_LABEL[fmt]}")
-
-
-# ------------------------------------------------------------------ sayt (Mini ilova / brauzer)
+# ------------------------------------------------------------------ sayt: faqat ro'yxat va narxlar (fayl yo'q)
 def register_web(app: web.Application):
     page = BASE / "hujjatlar.html"
 
@@ -135,23 +131,10 @@ def register_web(app: web.Application):
         return web.FileResponse(page)
 
     async def api(_):
-        out = []
-        for d in CATALOG:
-            files = {f: f"/hujjat/{d['id']}.{f}" for f in d["formats"] if _path(d["id"], f).exists()}
-            out.append({**d, "files": files})
-        return web.json_response({"aud": AUD, "items": out})
-
-    async def download(request):
-        name = request.match_info["name"]
-        stem, _, fmt = name.rpartition(".")
-        if stem not in BY_ID or fmt not in BY_ID[stem]["formats"]:
-            raise web.HTTPNotFound()
-        p = _path(stem, fmt)
-        if not p.exists():
-            raise web.HTTPNotFound()
-        return web.FileResponse(p, headers={"Content-Disposition": f'attachment; filename="{stem}.{fmt}"'})
+        items = [{"id": d["id"], "aud": d["aud"], "cat": d["cat"], "title": d["title"], "desc": d["desc"],
+                  "formats": d["formats"], "price": price_of(d["id"])} for d in CATALOG]
+        return web.json_response({"aud": AUD, "bot": BOT_LINK, "items": items})
 
     app.router.add_get("/hujjatlar", index)
     app.router.add_get("/hujjatlar.html", index)
     app.router.add_get("/api/hujjatlar", api)
-    app.router.add_get("/hujjat/{name}", download)
