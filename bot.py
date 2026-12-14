@@ -187,6 +187,12 @@ CATALOG = {
             }},
             "mustaqil": {"name": "Mustaqil ish", "price": 15000, "desc": "Word formatda, chiroyli muqova bilan"},
             "kurs": {"name": "Kurs ishi", "price": 20000, "desc": "Reja, boblar, xulosa, adabiyotlar ro'yxati"},
+            "bmi": {"name": "BMI himoyasi taqdimoti", "packages": {
+                "start": ("Start", 25000, "12–15 slayd, maqsad-vazifalar, natijalar va xulosalar"),
+                "pro": ("Professional", 35000, "15–20 slayd, diagramma va jadvallar, himoya nutqi matni"),
+                "premium": ("Premium", 50000, "20–25 slayd, Premium 3D dizayn, nutq matni, komissiya savollariga tayyorgarlik")}},
+            "bmireja": {"name": "BMI rejasi va adabiyotlar sharhi", "price": 30000,
+                        "desc": "Word (.docx): reja, kirish tuzilmasi, boblar bo'yicha yo'riqnoma, adabiyotlar sharhi va ro'yxati"},
             "maqola": {"name": "Maqola / tezis", "price": 15000, "desc": "Ilmiy maqola yoki konferensiya tezisi"},
             "amaliy": {"name": "Amaliy / laboratoriya ishi", "price": 10000, "desc": "Topshiriq sharti asosida, hisobot bilan"},
             "referat": {"name": "Referat", "price": 10000, "desc": "Reja, matn, adabiyotlar, chiroyli muqova"},
@@ -6567,7 +6573,7 @@ def panel_text() -> str:
 # ------------------------------------------------------------------ 📢 Namunalar guruhi (mavzular bo'yicha)
 NAMUNA_CHAT = os.getenv("NAMUNA_CHAT", "@Tayyorla_namuna")  # @username yoki -100... ID
 NAMUNA_REVIEWS = int(os.getenv("NAMUNA_REVIEWS", "17"))
-NAMUNA_TOPIC = {"s": {"taqdimot": 3, "mustaqil": 9, "kurs": 10, "referat": 11, "maqola": 12, "amaliy": 14, "portfolio": 15},
+NAMUNA_TOPIC = {"s": {"taqdimot": 3, "mustaqil": 9, "kurs": 10, "referat": 11, "maqola": 12, "amaliy": 14, "portfolio": 15, "bmi": 3, "bmireja": 10},
                 "t": {"dars": 3, "tadbir": 3, "portfolio": 15, "maqola": 12, "oum": 16, "ishlanma": 16, "test": 16,
                       "dissertatsiya": 16, "disreja": 16, "bmi": 16, "bmireja": 16}}
 try:

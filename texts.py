@@ -76,6 +76,11 @@ CAT_TR = {
                 "premium": ("Premium", "20–30 слайдов, Morph, неон, текст речи, 12 часов")}},
             "mustaqil": {"name": "Самостоятельная работа", "desc": "В Word, с красивой обложкой"},
             "kurs": {"name": "Курсовая работа", "desc": "План, главы, заключение, список литературы"},
+            "bmi": {"name": "Презентация к защите ВКР (BMI)", "packages": {
+                "start": ("Start", "12–15 слайдов, научный стиль, цели и задачи, результаты и выводы"),
+                "pro": ("Professional", "15–20 слайдов, диаграммы и таблицы, текст выступления"),
+                "premium": ("Premium", "20–25 слайдов, Premium 3D дизайн, текст речи, подготовка к вопросам комиссии")}},
+            "bmireja": {"name": "План ВКР (BMI) и обзор литературы", "desc": "Word (.docx): план, структура введения, рекомендации по главам, обзор и список литературы"},
             "maqola": {"name": "Статья / тезисы", "desc": "Научная статья или тезисы конференции"},
             "amaliy": {"name": "Практическая / лабораторная", "desc": "По условию задания, с отчётом"},
             "referat": {"name": "Реферат", "desc": "План, текст, литература, красивая обложка"},
@@ -118,6 +123,11 @@ CAT_TR = {
                 "premium": ("Premium", "20–30 slides, Morph, neon design, speech text, 12 hours")}},
             "mustaqil": {"name": "Independent work", "desc": "In Word, with a nice cover page"},
             "kurs": {"name": "Term paper", "desc": "Outline, chapters, conclusion, references"},
+            "bmi": {"name": "Graduation thesis (BMI) defense presentation", "packages": {
+                "start": ("Start", "12–15 slides, academic style, aims, results and conclusions"),
+                "pro": ("Professional", "15–20 slides, charts and tables, defense speech text"),
+                "premium": ("Premium", "20–25 slides, Premium 3D design, speech text, committee Q&A prep")}},
+            "bmireja": {"name": "Graduation thesis (BMI) outline and literature review", "desc": "Outline, chapters, introduction (relevance, aim, tasks), source review"},
             "maqola": {"name": "Article / abstract", "desc": "Research article or conference abstract"},
             "amaliy": {"name": "Practical / lab work", "desc": "Based on your task, with a report"},
             "referat": {"name": "Essay (referat)", "desc": "Outline, text, references, nice cover"},
