@@ -18,6 +18,7 @@ import aiohttp
 from PIL import Image
 
 import art_design as AD
+import media as MD
 import classic_design as CD
 import plain_design as PD
 import subject_design as SD
@@ -164,7 +165,7 @@ SLIDES_SCHEMA = _o({
         "image": _I, "img_query": _S, "notes": _S,
         "chart": _o({"type": {"type": "string", "enum": ["bar", "pie", "line", "none"]}, "title": _S, "unit": _S,
                      "labels": _arr(_S), "values": _arr(_N)})})),
-    "cover_query": _S,
+    "cover_query": _S, "video_query": _S, "video_title": _S,
     "conclusion": _arr(_S), "thanks": _S, "sources": _arr(_S),
 })
 OUTLINE_SCHEMA = _o({
@@ -532,6 +533,8 @@ JSON tuzilishi:
      "img_query": "photo/callout uchun Wikimedia Commons qidiruvi — INGLIZCHA, 2–5 so'z, AYNAN shu slayd mavzusidagi aniq obyekt; mamlakat/shahar/shaxs/bino nomi bo'lsa — albatta qo'shing (masalan: Singapore school students; Hazrati Imam complex Tashkent; human heart anatomy). 'education', 'students', 'people' kabi umumiy so'zlarning o'zi TAQIQ. Boshqa layoutlarda bo'sh",
      "notes": "{'nutq matni — 60–110 so‘z, slaydni gapirib berish uchun' if notes else 'bo‘sh'}"}}
  ],
+ "video_query": "mavzuni jonli ko'rsatadigan QISQA video uchun Wikimedia Commons qidiruvi — INGLIZCHA, 2–4 so'z, aniq jarayon/joy/hodisa (masalan: Singapore city timelapse; volcano eruption; heart beating ultrasound; Registan Samarkand). Mos video bo'lishi dargumon bo'lsa — bo'sh",
+ "video_title": "video slayd sarlavhasi ish tilida (≤ 50 belgi), masalan: «Singapur maktablari — video lavha»; video_query bo'sh bo'lsa — bo'sh",
  "cover_query": "titul uchun AYNAN mavzuni ko'rsatadigan real foto — INGLIZCHA Wikimedia qidiruvi (2–5 so'z), mavzudagi asosiy joy/mamlakat/obyekt nomi bilan (masalan: Japanese school classroom; Amir Temur statue Tashkent). Umumiy so'zlar ('education', 'students') TAQIQ; aniq rasm bo'lmasa — bo'sh",
  "conclusion": ["xulosa, 3–4 ta band, har biri to'liq gap, 90–170 belgi"],
  "thanks": "E'tiboringiz uchun rahmat! (ish tilida)",
@@ -1974,6 +1977,13 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
     if rules:
         note = (note + "\n" + rules).strip()
     ctx = order_context(o, svc_name, note)
+    try:  # 📖 Vikipediya — faktlar uchun tayanch
+        facts = await MD.wiki_facts(o["topic"], lang)
+    except Exception:
+        facts = ""
+    if facts:
+        ctx += ("\n\n📖 VIKIPEDIYADAN MA'LUMOT (faktlar, sanalar, raqamlar, nomlarni shunga tayanib to'g'ri yoz; "
+                "so'zma-so'z ko'chirma, o'z so'zing bilan bayon qil; mavzuga aloqasiz qismlarini e'tiborsiz qoldir):\n" + facts)
 
     await step("read")
     if kind == "slides":
@@ -2009,10 +2019,29 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
         tn, subj, tier = deck_design(o)
         art = art_style(o)
         cls = classic_style(o)
+        vtask = (asyncio.create_task(MD.commons_video(d.get("video_query") or ""))
+                 if tier in ("pro", "premium") and (d.get("video_query") or "").strip() else None)
         try:
             await attach_web_images(d, tier, art or ({"fam": "epic"} if cls is not None else None))
         except Exception as e:
             logging.warning("web rasmlar: %s", e)
+        res = await _deck_out(o, d, images, lang, tier, tn, subj, art, cls)
+        if vtask:
+            try:
+                vid = await asyncio.wait_for(vtask, 150)
+                if vid:
+                    after = 2 + max(1, len(d.get("slides") or []) // 2)  # titul + reja + yarmi
+                    data = await asyncio.to_thread(MD.add_video_slide, res[1], d.get("video_title") or d.get("title"), vid, after, lang)
+                    res = (res[0], data, res[2] + ", 🎬 video slayd")
+            except Exception as e:
+                logging.warning("video slayd: %s", e)
+        return res
+
+    return await _paper_out(bot, o, ctx, lang, kind, images, blocks, texts, step, fix, svc_name)
+
+
+async def _deck_out(o, d, images, lang, tier, tn, subj, art, cls):
+    if True:
         if tier == "oddiy":
             col = plain_color(o)
             deck = PD.RibbonDeck(lang, col)
@@ -2032,6 +2061,8 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
         design = f"🎯 {SD.NAMES[subj]} dizayni ({tier})" if subj else f"shablon №{deck.tn}"
         return f"{safe_name(d.get('title') or o['topic'])}.pptx", data, f"{deck.n} ta slayd, {design}, animatsiyali"
 
+
+async def _paper_out(bot, o, ctx, lang, kind, images, blocks, texts, step, fix, svc_name):
     pages = page_count(o, kind)
     if fix:
         ctx += ("\n\nMIJOZNING TUZATISH TALABI (avvalgi variantga; eng muhim — albatta bajar): " + fix)
