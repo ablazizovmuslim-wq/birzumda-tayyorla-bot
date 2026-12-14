@@ -3682,7 +3682,11 @@ async def aksiya_cmd(m: Message, command: CommandObject):
 async def addbonus_cmd(m: Message, command: CommandObject, bot: Bot):
     if not is_admin(m.from_user.id):
         return
-    parts = (command.args or "").split()
+    parts = [x for x in (command.args or "").replace(",", "").split() if x.lower() not in ("id", "so'm", "som", "сум")]
+    if len(parts) == 2:  # «2.000» / «20 000» kabi yozuvlar ham qabul qilinadi
+        parts[1] = parts[1].replace(".", "").replace(" ", "")
+    if len(parts) == 3 and parts[2].isdigit() and parts[1].lstrip("-").isdigit():  # «20 000»
+        parts = [parts[0], parts[1] + parts[2]]
     if len(parts) != 2 or not parts[0].isdigit() or not parts[1].lstrip("-").isdigit() or not get_user(int(parts[0])):
         await m.answer("Bonus qo'shish/ayirish: <code>/addbonus USER_ID SUMMA</code>\n"
                        "Masalan: <code>/addbonus 123456789 10000</code> yoki <code>-5000</code>")
