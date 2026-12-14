@@ -22,6 +22,7 @@ import os
 import re
 import sqlite3
 import sys
+import random
 import secrets
 import time
 from datetime import datetime, timedelta
@@ -7029,7 +7030,55 @@ async def admin_user_cb(c: CallbackQuery, state: FSMContext):
     elif act == "msg":
         await state.set_state(AdminPanel.msg)
         await state.update_data(to_uid=uid)
-        await c.message.answer("✉️ Mijozga yuboriladigan xabarni yozing (matn, rasm, fayl...). Bekor qilish: /cancel")
+        await c.message.answer("✉️ Mijozga yuboriladigan xabarni yozing (matn, rasm, fayl...) yoki tayyor javobni tanlang. Bekor qilish: /cancel",
+                               reply_markup=ikb([[(QR_TX[k]["btn"], f"qr:{k}:{uid}", None) for k in row] for row in QR_ROWS]))
+
+
+QR_TX = {
+    "thx": {"btn": "🤍 Rahmat",
+            "uz": "Assalomu alaykum! Ishonchingiz uchun chin dildan rahmat 🤍 Biz uchun eng katta mukofot — sizning mamnunligingiz. O'qishlaringizga omad! 😊",
+            "ru": "Здравствуйте! Огромное спасибо за доверие 🤍 Ваша радость — лучшая награда для нас. Удачи в учёбе! 😊",
+            "en": "Hello! Thank you so much for your trust 🤍 Your satisfaction is our best reward. Good luck! 😊"},
+    "sorry": {"btn": "🙏 Uzr",
+              "uz": "Assalomu alaykum! Noqulaylik uchun chin dildan uzr so'raymiz 🙏 Hammasini tez orada to'g'rilab, sizga yuboramiz. Sabringiz uchun rahmat 🤍",
+              "ru": "Здравствуйте! Приносим искренние извинения за неудобства 🙏 Скоро всё исправим и отправим. Спасибо за терпение 🤍",
+              "en": "Hello! We sincerely apologize for the inconvenience 🙏 We'll fix everything and send it soon. Thanks for your patience 🤍"},
+    "work": {"btn": "⏳ Tayyorlanmoqda",
+             "uz": "Assalomu alaykum! Ishingiz ustida ishlayapmiz ⏳ Sifatli bo'lishi uchun ozgina vaqt kerak — tayyor bo'lishi bilan shu chatga yuboramiz 🤍",
+             "ru": "Здравствуйте! Мы работаем над вашим заказом ⏳ Нужно немного времени, чтобы всё было качественно — пришлём сюда, как только будет готово 🤍",
+             "en": "Hello! We're working on your order ⏳ It takes a little time to do it well — we'll send it here as soon as it's ready 🤍"},
+    "gift": {"btn": "🎁 Sovg'a",
+             "uz": "Assalomu alaykum! Siz bizning qadrli mijozimizsiz 🤍 Minnatdorchilik belgisi sifatida sizga kichik sovg'a tayyorladik 🎁 Omad!",
+             "ru": "Здравствуйте! Вы наш ценный клиент 🤍 В знак благодарности мы приготовили для вас небольшой подарок 🎁 Удачи!",
+             "en": "Hello! You're a valued client 🤍 As a thank-you, we've prepared a small gift for you 🎁 Good luck!"},
+    "back": {"btn": "👋 Sog'indik",
+             "uz": "Assalomu alaykum! Sizni sog'indik 🤍 Yangi topshiriqlar bo'lsa, bemalol yozing — tez va sifatli tayyorlab beramiz 😊",
+             "ru": "Здравствуйте! Мы соскучились 🤍 Если появятся новые задания — пишите, сделаем быстро и качественно 😊",
+             "en": "Hello! We've missed you 🤍 If you have new tasks, just write — we'll do them fast and well 😊"},
+    "exam": {"btn": "🍀 Omad",
+             "uz": "Assalomu alaykum! Imtihon va himoyalaringizga omad tilaymiz 🍀 Ishonamizki, eng yuqori bahoni olasiz! 🎓🤍",
+             "ru": "Здравствуйте! Желаем удачи на экзаменах и защите 🍀 Уверены, вы получите высший балл! 🎓🤍",
+             "en": "Hello! Good luck with your exams and defense 🍀 We're sure you'll get top marks! 🎓🤍"},
+}
+QR_ROWS = [("thx", "sorry", "work"), ("gift", "back", "exam")]
+
+
+@admin_router.callback_query(F.data.startswith("qr:"))
+async def quick_reply(c: CallbackQuery, state: FSMContext, bot: Bot):
+    if not is_admin(c.from_user.id):
+        return await c.answer()
+    _, k, uid = c.data.split(":")
+    uid = int(uid)
+    tx = QR_TX.get(k)
+    if not tx:
+        return await c.answer()
+    await state.clear()
+    try:
+        await bot.send_message(uid, tx.get(L(uid), tx["uz"]))
+        await c.answer("✅ Yuborildi")
+        await c.message.answer(f"✅ «{tx['btn']}» yuborildi:\n\n{html.escape(tx.get(L(uid), tx['uz']))}", reply_markup=user_kb(uid))
+    except Exception as e:
+        await c.message.answer(f"❌ Yuborilmadi: {html.escape(str(e))[:150]}")
 
 
 @admin_router.message(AdminPanel.msg, ~F.text.startswith("/"))
@@ -7694,9 +7743,40 @@ async def myid(m: Message):
     await m.answer(tr(L(m.from_user.id), "myid", id=m.from_user.id))
 
 
+THANKS_RE = re.compile(r"(rahmat|raxmat|rahmet|rakhmat|tashakkur|minnatdor|спасиб|спс\b|благодар|thank|thx|zo'?r|zor\b|ajoyib|super|"
+                       r"молодц|класс|отличн|супер|yoqdi|yoqibdi|ko'?nglimdek|konglimdek|baraka|barakalla|omad|zo['’]r|alo\b|a'lo|"
+                       r"hudo h|xudo x|inshaallo|insha allo)", re.I)
+WARM_TX = {
+    "uz": ["Sizga ham katta rahmat! 🤍 Ishonchingiz biz uchun eng katta mukofot. Omad tilaymiz, o'qishlaringiz doim a'lo bo'lsin! 😊",
+           "Bunday iliq so'zlar uchun rahmat! 🥰 Sizga yoqqanidan juda xursandmiz. Keyingi ishlaringizda ham doim yoningizdamiz 💪",
+           "Rahmat sizga! 🤍 Biz uchun eng muhimi — sizning mamnunligingiz. Inshaalloh, hammasi bundan ham yaxshi bo'ladi ✨",
+           "Xursand qildingiz! 😊 Rahmat! Savol yoki taklifingiz bo'lsa, bemalol yozing — doim shu yerdamiz 🤍",
+           "Katta rahmat! 🌸 Ishingiz yaxshi baholanishini tilaymiz. O'qishingiz tugaguncha birga bo'lamiz, inshaalloh 🎓",
+           "Sizdek mijozlar uchun ishlash yoqimli! 🤍 Rahmat va omad! 😊",
+           "Rahmat, juda xursandmiz! ✨ Do'stlaringizga ham tavsiya qilsangiz, ularga ham yordam beramiz 🤝",
+           "Sizga ham rahmat! 🥰 Har bir ishingizni yuragimizdan tayyorlaymiz. Omad yor bo'lsin! 🍀"],
+    "ru": ["Вам тоже огромное спасибо! 🤍 Ваше доверие — лучшая награда для нас. Удачи в учёбе! 😊",
+           "Спасибо за тёплые слова! 🥰 Очень рады, что вам понравилось. Всегда готовы помочь 💪",
+           "Благодарим вас! 🤍 Будут вопросы или пожелания — пишите, мы рядом ✨",
+           "Очень приятно! 😊 Спасибо! Желаем отличных оценок 🎓",
+           "Спасибо вам! 🌸 Будем рады помочь и в следующий раз 🤝"],
+    "en": ["Thank you too! 🤍 Your trust means a lot to us. Good luck with your studies! 😊",
+           "Thanks for the kind words! 🥰 So glad you liked it. We're always here to help 💪",
+           "Thank you! ✨ Any questions or ideas — just write, we're here 🤍"],
+}
+
+
 @router.message(F.text)
-async def fallback(m: Message, state: FSMContext):
+async def fallback(m: Message, state: FSMContext, bot: Bot):
     if await state.get_state() is None:
+        t = (m.text or "").strip()
+        if len(t) <= 300 and "?" not in t and THANKS_RE.search(t) and not is_admin(m.from_user.id):  # 🤍 samimiy avto-javob
+            lang = L(m.from_user.id)
+            await m.answer(random.choice(WARM_TX.get(lang, WARM_TX["uz"])), reply_markup=mkb(m.from_user.id))
+            u = m.from_user
+            await notify_admins(bot, f"🤍 <b>Mijoz fikri</b> — {who_html(u.id, u.full_name, u.username)}\n«{html.escape(t[:300])}»\n"
+                                     "<i>Bot samimiy javob qaytardi.</i>")
+            return
         await m.answer(tr(L(m.from_user.id), "menu"), reply_markup=mkb(m.from_user.id))
 
 
