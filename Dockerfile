@@ -1,8 +1,8 @@
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 DEBIAN_FRONTEND=noninteractive
-# LibreOffice (PDF/Word) + pdftoppm + ffmpeg (video slayd) + shriftlar
+# LibreOffice (PDF/Word) + pdftoppm + shriftlar
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libreoffice-impress libreoffice-writer poppler-utils ffmpeg \
+      libreoffice-impress libreoffice-writer poppler-utils \
       fonts-liberation fonts-dejavu-core fonts-crosextra-carlito fonts-crosextra-caladea \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
