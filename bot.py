@@ -3803,10 +3803,10 @@ FF_TX = {
 
 
 def first_free_ok(uid: int, data: dict) -> bool:
-    """Hech qachon pul to'lamagan, bepulni olmagan odam: Start/Oddiy slayd, 1 dona."""
+    """Hech qachon pul to'lamagan, bepulni olmagan TALABA: Start/Oddiy slayd, 1 dona (ustozlarga — yo'q)."""
     if not FIRST_FREE or is_admin(uid) or get_setting(f"ff_{uid}"):
         return False
-    if data.get("svc") not in ("taqdimot", "dars") or (data.get("pkg") or "") not in ("oddiy", "start"):
+    if data.get("aud", "s") != "s" or data.get("svc") != "taqdimot" or (data.get("pkg") or "") not in ("oddiy", "start"):
         return False
     if data.get("qty", 1) != 1 or data.get("deadline") == "urgent":
         return False
@@ -7987,7 +7987,7 @@ async def ff_api(request):
     u = webapp_user(body.get("initData"))
     if not u:
         return web.json_response({"ff": False})
-    ok = first_free_ok(int(u["id"]), {"svc": "taqdimot", "pkg": "start", "qty": 1, "deadline": "normal"})
+    ok = first_free_ok(int(u["id"]), {"aud": "s", "svc": "taqdimot", "pkg": "start", "qty": 1, "deadline": "normal"})
     return web.json_response({"ff": ok})
 
 
