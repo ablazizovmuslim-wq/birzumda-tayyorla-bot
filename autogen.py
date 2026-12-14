@@ -56,7 +56,7 @@ def cost_tracker() -> list:
 # Avtomatik qilinadigan xizmatlar (qolganlari — qo'lda)
 AUTO_SERVICES = {
     "s": {"taqdimot": "slides", "mustaqil": "paper", "kurs": "paper", "maqola": "article", "amaliy": "paper", "referat": "paper"},
-    "t": {"dars": "slides", "tadbir": "slides", "dissertatsiya": "slides", "bmi": "slides", "maqola": "article", "test": "test", "ishlanma": "lesson"},
+    "t": {"dars": "slides", "tadbir": "slides", "dissertatsiya": "slides", "bmi": "slides", "bmireja": "bmiplan", "maqola": "article", "test": "test", "ishlanma": "lesson"},
 }
 
 # n: name, bg, a1, a2, text, muted, card, card_alpha, border, light, title_font
@@ -2023,7 +2023,90 @@ async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: 
             logging.warning("web rasmlar: %s", e)
         return await _deck_out(o, d, images, lang, tier, tn, subj, art, cls)
 
+    if kind == "bmiplan":
+        return await _bmiplan_out(o, ctx, lang, images, blocks, texts, step, fix)
     return await _paper_out(bot, o, ctx, lang, kind, images, blocks, texts, step, fix, svc_name)
+
+
+# ------------------------------------------------------------------ 🎓 BMI rejasi va adabiyotlar sharhi (Word)
+BMIPLAN_SCHEMA = _o({
+    "cover": _o({k: _S for k in ("ministry", "university", "faculty", "author", "group", "teacher", "subject", "city")}),
+    "title": _S, "relevance": _S, "aim": _S, "tasks": _arr(_S), "object": _S, "subject": _S, "novelty": _S,
+    "methods": _arr(_S), "practical": _S,
+    "chapters": _arr(_o({"heading": _S, "paras": _arr(_o({"h": _S, "guide": _S}))})),
+    "review": _arr(_o({"source": _S, "summary": _S})),
+    "references": _arr(_S),
+})
+
+
+def bmiplan_prompt(ctx: str, lang: str) -> str:
+    return f"""{ctx}
+
+Vazifa: bitiruv malakaviy ishi (BMI) uchun ILMIY RAHBAR / TALABA foydalanadigan REJA va ADABIYOTLAR SHARHI hujjatini tuz.
+Bu BMI matnining o'zi EMAS — talaba ishni o'zi yozishi uchun yo'l xaritasi. Boblarning tayyor matnini YOZMA.
+Til: {LANG_NAMES[lang]}. Faqat JSON:
+- cover: titul ma'lumotlari (buyurtmada bo'lsa; bo'lmasa bo'sh; ministry — "O'ZBEKISTON RESPUBLIKASI OLIY TA'LIM, FAN VA INNOVATSIYALAR VAZIRLIGI" kabi ish tilida)
+- title: BMI mavzusi
+- relevance: mavzuning dolzarbligi — 2 qisqa xatboshi (5–7 gap), qaysi muammo nima uchun muhim
+- aim: ishning maqsadi (1–2 gap); tasks: 4–6 ta vazifa
+- object, subject: tadqiqot obyekti va predmeti (1–2 gapdan)
+- novelty: ilmiy yangiligi qanday bo'lishi mumkin (2–3 gap, taklif sifatida)
+- methods: 4–6 ta tadqiqot usuli
+- practical: amaliy ahamiyati (2–3 gap)
+- chapters: 3 bob (har biri 2–3 paragraf) — heading: "I BOB. …"; paras[].h: "1.1. …"; paras[].guide: shu paragrafda NIMALAR yoritilishi, qanday ma'lumot/tahlil/jadval kerakligi, qaysi manbalarga tayanish — 3–5 gap, yo'riqnoma ko'rinishida ("Bu paragrafda … yoritiladi", "… jadval tuzish tavsiya etiladi")
+- review: 6–8 ta manba sharhi — source: muallif va asar; summary: unda mavzuga oid nima bor, BMIda qanday foydalanish mumkin (2–3 gap)
+- references: 12–18 ta adabiyot (O'zbekiston qonun/farmonlari, darsliklar, monografiyalar, maqolalar; standart bibliografik ko'rinishda)
+📚 Manbalar FAQAT haqiqatan mavjud, ishonchingiz komil bo'lganlari bo'lsin; shubhali bo'lsa — kamroq, lekin haqiqiy."""
+
+
+async def _bmiplan_out(o, ctx, lang, images, blocks, texts, step, fix):
+    if fix:
+        ctx += ("\n\nMIJOZNING TUZATISH TALABI (eng muhim — albatta bajar): " + fix)
+    await step("plan")
+    d = parse_json(await claude(PAPER_SYSTEM, content_blocks(bmiplan_prompt(ctx, lang), images, blocks, texts),
+                                max_tokens=12000, schema=BMIPLAN_SCHEMA))
+    await step("build")
+    L_ = {"uz": dict(wt="BMI REJASI VA ADABIYOTLAR SHARHI", plan="REJA", intro="KIRISH QISMI TUZILMASI", rel="Mavzuning dolzarbligi",
+                     aim="Ishning maqsadi", tasks="Ishning vazifalari", obj="Tadqiqot obyekti", subj="Tadqiqot predmeti",
+                     nov="Ilmiy yangiligi", met="Tadqiqot usullari", prac="Amaliy ahamiyati", guide="BOBLAR BO'YICHA YO'RIQNOMA",
+                     rev="ADABIYOTLAR SHARHI", kirish="KIRISH", xul="XULOSA VA TAKLIFLAR", adab="FOYDALANILGAN ADABIYOTLAR"),
+          "ru": dict(wt="ПЛАН ВКР И ОБЗОР ЛИТЕРАТУРЫ", plan="ПЛАН", intro="СТРУКТУРА ВВЕДЕНИЯ", rel="Актуальность темы",
+                     aim="Цель работы", tasks="Задачи работы", obj="Объект исследования", subj="Предмет исследования",
+                     nov="Научная новизна", met="Методы исследования", prac="Практическая значимость", guide="РЕКОМЕНДАЦИИ ПО ГЛАВАМ",
+                     rev="ОБЗОР ЛИТЕРАТУРЫ", kirish="ВВЕДЕНИЕ", xul="ЗАКЛЮЧЕНИЕ И ПРЕДЛОЖЕНИЯ", adab="СПИСОК ЛИТЕРАТУРЫ")}
+    t = L_.get(lang, L_["uz"]) if lang != "en" else dict(L_["uz"], wt="THESIS OUTLINE AND LITERATURE REVIEW", plan="OUTLINE",
+                                                          intro="INTRODUCTION STRUCTURE", guide="CHAPTER GUIDE", rev="LITERATURE REVIEW",
+                                                          kirish="INTRODUCTION", xul="CONCLUSION", adab="REFERENCES")
+    chs = [c for c in d.get("chapters") or [] if isinstance(c, dict) and c.get("heading")]
+    if not chs:
+        raise AutoError("Reja tuzilmadi")
+    paper = Paper(lang, theme_no(o, "cover"))
+    paper.cover(d.get("cover"), t["wt"], d.get("title") or o["topic"])
+    plan = [{"p": t["kirish"]}]
+    for c in chs:
+        plan.append({"p": c["heading"]})
+        plan += [{"p": "      " + p["h"]} for p in c.get("paras") or [] if p.get("h")]
+    plan += [{"p": t["xul"]}, {"p": t["adab"]}]
+    paper.section(t["plan"], plan, first=True)
+    intro = [{"h": t["rel"]}, {"p": d.get("relevance") or ""}, {"h": t["aim"]}, {"p": d.get("aim") or ""},
+             {"h": t["tasks"]}] + [{"p": f"{i}. {x}"} for i, x in enumerate(d.get("tasks") or [], 1)] + \
+            [{"h": t["obj"]}, {"p": d.get("object") or ""}, {"h": t["subj"]}, {"p": d.get("subject") or ""},
+             {"h": t["nov"]}, {"p": d.get("novelty") or ""}, {"h": t["met"]}] + [{"p": f"— {x}"} for x in d.get("methods") or []] + \
+            [{"h": t["prac"]}, {"p": d.get("practical") or ""}]
+    paper.section(t["intro"], [b for b in intro if b.get("h") or (b.get("p") or "").strip()])
+    guide = []
+    for c in chs:
+        guide.append({"h": c["heading"]})
+        for p in c.get("paras") or []:
+            guide += [{"h": p.get("h", "")}, {"p": p.get("guide", "")}]
+    paper.section(t["guide"], [b for b in guide if (b.get("h") or b.get("p") or "").strip()])
+    rev = d.get("review") or []
+    if rev:
+        paper.section(t["rev"], [x for r in rev for x in ({"h": r.get("source", "")}, {"p": r.get("summary", "")})])
+    if d.get("references"):
+        paper.references([str(r) for r in d["references"]])
+    return (f"{safe_name('BMI rejasi - ' + (d.get('title') or o['topic']))}.docx", paper.bytes(),
+            f"BMI rejasi: {len(chs)} bob, {len(rev)} ta manba sharhi, {len(d.get('references') or [])} ta adabiyot")
 
 
 async def _deck_out(o, d, images, lang, tier, tn, subj, art, cls):

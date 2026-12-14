@@ -220,7 +220,7 @@ CATALOG = {
                 "pro": ("Professional", 80000, "15–20 slayd, diagramma va jadvallar, himoya nutqi matni"),
                 "premium": ("Premium", 120000, "20–25 slayd, Premium 3D dizayn, nutq matni, komissiya savollariga tayyorgarlik")}},
             "bmireja": {"name": "BMI rejasi va adabiyotlar sharhi", "price": 60000,
-                        "desc": "Mavzu bo'yicha reja, boblar tuzilmasi, kirish (dolzarblik, maqsad, vazifalar), manbalar sharhi"},
+                        "desc": "Word (.docx): reja, kirish tuzilmasi, boblar bo'yicha yo'riqnoma, adabiyotlar sharhi va ro'yxati"},
             "test": {"name": "Test va topshiriqlar", "price": 40000, "desc": "Fan bo'yicha test, savollar, keyslar"},
             "tadbir": {"name": "Tadbir taqdimoti", "price": 60000, "desc": "Konferensiya, tadbir, hisobot"},
             "boshqa": {"name": "Boshqa — o'zingiz yozing", "price": None, "desc": "Kerakli ishni yozing, narxni kelishamiz"},
