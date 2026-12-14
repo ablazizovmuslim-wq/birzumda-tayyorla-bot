@@ -3476,6 +3476,84 @@ async def namuna_cmd(m: Message, bot: Bot, command: CommandObject = None):
     await m.answer(f"👀 Namuna slayd yuborildi: {', '.join('#' + str(o['id']) for o in rows)}")
 
 
+USERS_PAGE = 20
+
+
+def users_page(page: int, q: str = ""):
+    """👥 Barcha foydalanuvchilar ro'yxati — sahifalab (20 tadan), ixtiyoriy qidiruv bilan."""
+    where, args = "", []
+    if q:
+        where = "WHERE u.full_name LIKE ? OR u.username LIKE ? OR CAST(u.user_id AS TEXT) LIKE ?"
+        args = [f"%{q}%"] * 3
+    with db() as con:
+        total = con.execute(f"SELECT COUNT(*) FROM users u {where}", args).fetchone()[0]
+        rows = con.execute("SELECT u.user_id, u.username, u.full_name, u.joined_at, u.blocked, "
+                           "(SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id) AS n, "
+                           "(SELECT COALESCE(SUM(price),0) FROM orders o WHERE o.user_id=u.user_id AND o.status IN ('work','done')) AS paid "
+                           f"FROM users u {where} ORDER BY u.joined_at DESC LIMIT ? OFFSET ?",
+                           args + [USERS_PAGE, page * USERS_PAGE]).fetchall()
+    pages = max(1, (total + USERS_PAGE - 1) // USERS_PAGE)
+    lines = []
+    for i, r in enumerate(rows, page * USERS_PAGE + 1):
+        nm = html.escape((r["full_name"] or "Mijoz")[:24])
+        un = f" @{html.escape(r['username'])}" if r["username"] else ""
+        tail = (f" · 📦{r['n']}" if r["n"] else "") + (f" · 💰{money(r['paid'])}" if r["paid"] else "") + (" · 🚫" if r["blocked"] else "")
+        lines.append(f'{i}. <a href="tg://user?id={r["user_id"]}">{nm}</a>{un} · <code>{r["user_id"]}</code>{tail}')
+    head = (f"🔎 «{html.escape(q)}» — {total} ta" if q else f"👥 <b>Barcha foydalanuvchilar</b> — {total} ta") + f" · {page + 1}/{pages} sahifa"
+    text = head + "\n\n" + ("\n".join(lines) or "Hech kim topilmadi.") + \
+        "\n\n<i>Kartani ochish: /kim ID · Qidirish: /users ism</i>"
+    qq = q[:20]
+    nav = []
+    if page > 0:
+        nav.append(("⬅️ Oldingi", f"us:{page - 1}:{qq}", "primary"))
+    if page + 1 < pages:
+        nav.append(("Keyingi ➡️", f"us:{page + 1}:{qq}", "primary"))
+    rows_kb = [nav] if nav else []
+    rows_kb.append([("📥 Hammasini fayl qilib olish (Excel)", "us:csv:", "success")])
+    return text, ikb(rows_kb)
+
+
+@router.message(Command("users", "foydalanuvchilar", "mijozlar"))
+async def users_cmd(m: Message, command: CommandObject = None):
+    if not is_admin(m.from_user.id):
+        return
+    q = ((command.args if command else "") or "").strip().lstrip("@")
+    text, kb = users_page(0, q)
+    await m.answer(text, reply_markup=kb, disable_web_page_preview=True)
+
+
+@router.callback_query(F.data.startswith("us:"))
+async def users_cb(c: CallbackQuery):
+    if not is_admin(c.from_user.id):
+        await c.answer()
+        return
+    _, pg, q = c.data.split(":", 2)
+    if pg == "csv":
+        await c.answer("⏳")
+        import csv
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["ID", "Ism", "Username", "Til", "Qo'shilgan", "Oxirgi faollik", "Buyurtmalar", "To'lagan (so'm)", "Bonus", "Bloklagan"])
+        with db() as con:
+            for r in con.execute("SELECT u.*, (SELECT COUNT(*) FROM orders o WHERE o.user_id=u.user_id) AS n, "
+                                 "(SELECT COALESCE(SUM(price),0) FROM orders o WHERE o.user_id=u.user_id AND o.status IN ('work','done')) AS paid "
+                                 "FROM users u ORDER BY u.joined_at DESC"):
+                k = r.keys()
+                w.writerow([r["user_id"], r["full_name"] or "", ("@" + r["username"]) if r["username"] else "",
+                            r["lang"] if "lang" in k else "", r["joined_at"] or "", r["last_seen"] if "last_seen" in k else "",
+                            r["n"], r["paid"], r["bonus"] if "bonus" in k else 0, "ha" if r["blocked"] else ""])
+        data = ("\ufeff" + buf.getvalue()).encode("utf-8")  # Excel o'zbekcha harflarni to'g'ri ochishi uchun
+        await c.message.answer_document(BufferedInputFile(data, f"foydalanuvchilar_{local_now():%Y-%m-%d}.csv"),
+                                        caption="👥 Barcha foydalanuvchilar — Excel'da ochiladi")
+        return
+    await c.answer()
+    text, kb = users_page(int(pg), q)
+    try:
+        await c.message.edit_text(text, reply_markup=kb, disable_web_page_preview=True)
+    except Exception:
+        pass
+
+
 @router.message(Command("yangi", "new"))
 async def new_users_cmd(m: Message, command: CommandObject = None):
     """/yangi — oxirgi 15 ta kirgan odam (ism, @username, vaqt, profilga havola); /yangi 30 — 30 ta."""
