@@ -947,6 +947,9 @@ class AdminSend(StatesGroup):
 
 router = Router()
 admin_router = Router()  # 🛠 Admin panel — faqat ADMIN_ID lar uchun
+group_router = Router()  # 👥 guruhlarda: /slayd mavzu → buyurtma kartasi
+router.message.filter(F.chat.type == "private")
+admin_router.message.filter(F.chat.type == "private")
 admin_router.message.filter(F.from_user.id.in_(ADMIN_IDS))
 admin_router.callback_query.filter(F.from_user.id.in_(ADMIN_IDS))
 
@@ -1068,6 +1071,13 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
         await quick_login_ask(m, arg[6:])
         return
     referred = False
+    gq = grp_get(arg[1:]) if arg.startswith("g") and len(arg) > 4 else None
+    if gq:  # 👥 guruhdan: guruhga botni qo'shgan odam — referal
+        owner = int(get_setting(f"grp_owner_{gq['chat']}") or 0)
+        if owner and owner != uid:
+            arg = f"ref_{owner}"
+        if not get_lang(uid):
+            set_lang(uid, "uz")
     if arg.startswith("ref_") and arg[4:].isdigit() and set_referrer(uid, int(arg[4:])):
         ref = int(arg[4:])
         referred = True
@@ -1084,6 +1094,9 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
     lang = L(uid)
     if referred:
         await m.answer(tr(lang, "ref_welcome", sum=money(REF_WELCOME, lang)))
+    if gq:
+        await start_svc_flow(m, state, gq["aud"], gq["svc"], lang, gq.get("topic", ""))
+        return
     await send_welcome(m, m.from_user, lang)
 
 
@@ -1346,6 +1359,181 @@ async def choose_svc(c: CallbackQuery, state: FSMContext):
 
 
 
+async def start_svc_flow(m: Message, state: FSMContext, aud: str, svc: str, lang: str, topic: str = ""):
+    """Xizmatni tanlangan holda buyurtma oqimini boshlash (guruh / havola orqali)."""
+    s = CATALOG.get(aud, {}).get("services", {}).get(svc)
+    if not s:
+        await send_welcome(m, m.from_user, lang)
+        return
+    await state.clear()
+    name, desc = svc_tr(aud, svc, lang)
+    await state.update_data(aud=aud, svc=svc, pkg="", uid=m.from_user.id, gtopic=topic[:120])
+    if "packages" in s:
+        txt = [tr(lang, "choose_pkg", name=name)]
+        for pk, (_, price, _) in s["packages"].items():
+            pname, pdesc = pkg_tr(aud, svc, pk, lang)
+            txt.append(f"• <b>{pname}</b> — {money(price, lang)}\n  <i>{pdesc}</i>")
+        await m.answer("\n".join(txt), reply_markup=packages_kb(aud, svc, lang))
+    else:
+        await state.update_data(base_price=s["price"])
+        await ask_topic(m, state, f"<b>{name}</b> — {price_from(s['price'], lang)}\n<i>{desc}</i>", lang)
+
+
+# ------------------------------------------------------------------ 👥 GURUHLARDA ISHLASH
+GRP_CMDS = {"slayd": "taqdimot", "taqdimot": "taqdimot", "prezentatsiya": "taqdimot", "mustaqil": "mustaqil", "referat": "referat",
+            "kurs": "kurs", "maqola": "maqola", "tayyorla": "taqdimot", "buyurtma": "taqdimot"}
+GRP_KW = [("mustaqil", "mustaqil"), ("самостоят", "mustaqil"), ("referat", "referat"), ("реферат", "referat"), ("kurs", "kurs"),
+          ("курсов", "kurs"), ("maqola", "maqola"), ("стать", "maqola"), ("slayd", "taqdimot"), ("taqdimot", "taqdimot"), ("презент", "taqdimot")]
+GRP_DAY = 5  # bir odam guruhda kuniga nechta so'rov bera oladi
+GRP_TX = {
+    "hello": "👋 <b>Assalomu alaykum!</b> Men — <b>Birzumda Tayyorla</b> boti 🤖\n\n"
+             "Endi slayd, mustaqil ish, referat va kurs ishini shu guruhning o'zida buyurtma qilish mumkin:\n\n"
+             "📊 <code>/slayd Mavzu nomi</code>\n✍️ <code>/mustaqil Mavzu nomi</code>\n📄 <code>/referat Mavzu nomi</code>\n📚 <code>/kurs Mavzu nomi</code>\n\n"
+             "💎 Obunangiz bo'lsa — bitta tugma bilan boshlanadi, tayyor fayl shaxsiy chatingizga keladi.\n"
+             "💳 To'lov va bonuslar — shaxsiy chatda, hech kimga ko'rinmaydi.\n\n"
+             "🎁 Har bir yangi talaba uchun 1-slayd — <b>bepul</b>!",
+    "usage": "✍️ Mavzuni ham yozing, masalan:\n<code>/slayd Amir Temur davlati</code>\n<code>/mustaqil Ekologik muammolar</code>",
+    "limit": "⏳ Bugun guruhda {n} ta so'rov berdingiz. Davomini shaxsiy chatda: @{bot}",
+    "card": "📝 <b>{svc}</b>\n📌 Mavzu: <b>{topic}</b>\n👤 {who}\n💰 {price}\n\n"
+            "Tugmani bosing — tayyor ish <b>shaxsiy chatingizga</b> keladi 👇",
+    "btn_order": "📝 Buyurtma berish",
+    "btn_sub": "💎 Obuna bilan boshlash",
+    "not_you": "Bu tugma {name} uchun 🙂 O'zingiz ham /slayd mavzu deb yozing!",
+    "no_sub": "Obunangiz tugagan yoki bugungi limit tugadi — «Buyurtma berish»ni bosing 🙂",
+    "start_bot": "Avval botga kiring — «Buyurtma berish» tugmasini bosing 🙂",
+    "started": "⏳ <b>#{oid}</b> — «{topic}» tayyorlanmoqda!\n📩 Tayyor fayl {name}ga shaxsiy chatda keladi.",
+}
+
+
+def grp_get(tok: str):
+    try:
+        return json.loads(get_setting(f"gq_{tok}") or "null")
+    except Exception:
+        return None
+
+
+async def grp_welcome(bot: Bot, chat_id: int):
+    try:
+        await bot.send_message(chat_id, GRP_TX["hello"])
+    except Exception as e:
+        logging.info("guruhga salom: %s", e)
+
+
+@group_router.my_chat_member(F.chat.type.in_({"group", "supergroup"}))
+async def grp_added(ev, bot: Bot):
+    """Bot guruhga qo'shilganda — qo'shgan odam guruh «egasi» (referal) bo'ladi va salom yoziladi."""
+    old, new = ev.old_chat_member.status, ev.new_chat_member.status
+    if new in ("member", "administrator") and old in ("left", "kicked"):
+        cid = ev.chat.id
+        if ev.from_user and not get_setting(f"grp_owner_{cid}"):
+            set_setting(f"grp_owner_{cid}", str(ev.from_user.id))
+        set_setting(f"grp_title_{cid}", ev.chat.title or "")
+        await grp_welcome(bot, cid)
+        who = ev.from_user
+        await notify_admins(bot, f"👥 <b>Bot guruhga qo'shildi</b>: {html.escape(ev.chat.title or str(cid))}\n"
+                                 + (f"Qo'shgan: {who_html(who.id, who.full_name, who.username)}" if who else ""))
+
+
+@group_router.message(F.chat.type.in_({"group", "supergroup"}), F.text)
+async def grp_message(m: Message, bot: Bot):
+    t = (m.text or "").strip()
+    low = t.lower()
+    me = f"@{BOT_USERNAME}".lower()
+    svc, topic = None, ""
+    if t.startswith("/"):
+        head, _, rest = t.partition(" ")
+        cmd = head[1:].split("@")[0].lower()
+        if "@" in head and head.split("@")[1].lower() != BOT_USERNAME.lower():
+            return  # boshqa botga yozilgan buyruq
+        if cmd in ("start", "help", "yordam"):
+            return await grp_welcome(bot, m.chat.id)
+        svc = GRP_CMDS.get(cmd)
+        topic = rest.strip()
+        if not svc:
+            return
+    elif me in low:
+        rest = re.sub(re.escape(me), "", t, flags=re.I).strip()
+        svc = next((v for k, v in GRP_KW if k in rest.lower()), "taqdimot")
+        topic = re.sub(r"(?i)\b(slayd|taqdimot|mustaqil ish|mustaqil|referat|kurs ishi|maqola|kerak|qilib bering|qilib ber)\b", "", rest).strip(" ,.-:")
+    else:
+        return  # oddiy suhbat — jim turamiz
+    if len(topic) < 3:
+        return await m.reply(GRP_TX["usage"])
+    uid = m.from_user.id
+    key = f"grq_{uid}_{local_now():%Y-%m-%d}"
+    n = int(get_setting(key) or 0)
+    if n >= GRP_DAY and not is_admin(uid):
+        return await m.reply(GRP_TX["limit"].format(n=n, bot=BOT_USERNAME))
+    set_setting(key, str(n + 1))
+    tok = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")
+    set_setting(f"gq_{tok}", json.dumps({"uid": uid, "aud": "s", "svc": svc, "topic": topic[:150], "chat": m.chat.id}, ensure_ascii=False))
+    s = CATALOG["s"]["services"][svc]
+    price = s["packages"]["start"][1] if "packages" in s else s.get("price")
+    name = svc_tr("s", svc, "uz")[0]
+    rows = []
+    sub = active_sub(uid) if get_user(uid) else None
+    if sub and sub_day(sub)[0] > 0 and sub_covers("s", svc, None, "start"):
+        rows.append([(GRP_TX["btn_sub"], f"grp:sub:{tok}", "success")])
+    kb = ikb(rows) if rows else InlineKeyboardMarkup(inline_keyboard=[])
+    kb.inline_keyboard.append([InlineKeyboardButton(text=GRP_TX["btn_order"], url=f"https://t.me/{BOT_USERNAME}?start=g{tok}", style="primary")])
+    await m.reply(GRP_TX["card"].format(svc=name, topic=html.escape(topic[:150]), who=html.escape(m.from_user.first_name or ""),
+                                        price=price_from(price, "uz") if price else "kelishiladi"), reply_markup=kb)
+
+
+@group_router.callback_query(F.data.startswith("grp:sub:"))
+async def grp_sub(c: CallbackQuery, bot: Bot):
+    tok = c.data.split(":", 2)[2]
+    g = grp_get(tok)
+    if not g:
+        return await c.answer("⏳", show_alert=False)
+    if c.from_user.id != g["uid"]:
+        return await c.answer(GRP_TX["not_you"].format(name="so'ragan odam"), show_alert=True)
+    uid = g["uid"]
+    if not get_user(uid):
+        return await c.answer(GRP_TX["start_bot"], show_alert=True)
+    sub = active_sub(uid)
+    if not sub or sub_day(sub)[0] <= 0 or get_setting(f"gq_done_{tok}"):
+        return await c.answer(GRP_TX["no_sub"], show_alert=True)
+    set_setting(f"gq_done_{tok}", "1")
+    s = CATALOG["s"]["services"][g["svc"]]
+    data = {"aud": "s", "svc": g["svc"], "pkg": "start" if "packages" in s else "", "price": 0, "topic": g["topic"],
+            "details": "[👥 guruhdan]", "deadline": "normal", "files": [], "qty": 1, "brief": []}
+    oid = create_order(data, c.from_user)
+    sub_take(sub)
+    with db() as con:
+        con.execute("UPDATE orders SET status='paid', details=details || ? WHERE id=?", (f" [💎 obuna #{sub['id']}]", oid))
+    o = get_order(oid)
+    await c.answer("✅")
+    try:
+        await c.message.edit_text(GRP_TX["started"].format(oid=oid, topic=html.escape(g["topic"]), name=html.escape(c.from_user.first_name or "")))
+    except Exception:
+        pass
+    await notify_admins(bot, "👥💎 <b>Guruhdan, obuna bilan</b>\n\n" + order_text(o, True))
+    await send_tz(bot, o)
+    await approve_order(bot, oid, None, f"💎 #{oid} — guruhdan, obuna hisobidan.")
+
+
+# ------------------------------------------------------------------ 🔎 inline rejim: istalgan chatda @bot mavzu
+@group_router.inline_query()
+async def inline_q(q, bot: Bot):
+    from aiogram.types import InlineQueryResultArticle, InputTextMessageContent
+    topic = (q.query or "").strip()[:120]
+    link = f"https://t.me/{BOT_USERNAME}?start=ref_{q.from_user.id}"
+    items = []
+    for svc, icon, nm in (("taqdimot", "📊", "Slayd (taqdimot)"), ("mustaqil", "✍️", "Mustaqil ish"), ("referat", "📄", "Referat"), ("kurs", "📚", "Kurs ishi")):
+        s = CATALOG["s"]["services"].get(svc)
+        if not s:
+            continue
+        price = s["packages"]["start"][1] if "packages" in s else s.get("price")
+        body = (f"{icon} <b>{nm}</b>" + (f"\n📌 Mavzu: <b>{html.escape(topic)}</b>" if topic else "")
+                + f"\n💰 {price_from(price, 'uz')}\n\n🤖 Bir necha daqiqada tayyorlab beradi — 1-slayd bepul 🎁")
+        items.append(InlineQueryResultArticle(
+            id=svc, title=f"{icon} {nm}" + (f": {topic}" if topic else ""), description=f"{price_from(price, 'uz')} · @{BOT_USERNAME}",
+            input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📝 Buyurtma berish", url=link)]])))
+    await q.answer(items, cache_time=60, is_personal=True)
+
+
 # ------------------------------------------------------------------ 👧👦 jins — ilova uslubi
 GENDER_TX = {
     "ask": {"uz": "✨ <b>Ilovani sizga moslaymiz!</b>\n\nKim uchun bezaymiz?", "ru": "✨ <b>Настроим приложение под вас!</b>\n\nДля кого оформить?",
@@ -1587,6 +1775,12 @@ def tsug_enabled() -> bool:
 async def ask_topic(m: Message, state: FSMContext, header: str, lang: str = DEFAULT_LANG):
     await state.set_state(Order.topic)
     await state.update_data(tsug=0)
+    gt = (await state.get_data()).get("gtopic")
+    if gt:  # 👥 guruhda yozilgan mavzu — bitta bosishda yuboriladi
+        await m.answer(tr(lang, "topic_ask", header=header) + f"\n\n👇 <b>{html.escape(gt)}</b>",
+                       reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=gt[:120])]], resize_keyboard=True,
+                                                        one_time_keyboard=True))
+        return
     kb = ikb([[(TSUG_TX["btn"].get(lang) or TSUG_TX["btn"]["uz"], "tsug", None)]]) if tsug_enabled() else None
     await m.answer(tr(lang, "topic_ask", header=header), reply_markup=kb)
 
@@ -8417,6 +8611,8 @@ async def main():
                 logging.warning("touch_user: %s", e)
         return await handler(event, data)
 
+    hujjatlar.router.message.filter(F.chat.type == "private")
+    dp.include_router(group_router)
     dp.include_router(admin_router)
     dp.include_router(hujjatlar.router)
     dp.include_router(router)
