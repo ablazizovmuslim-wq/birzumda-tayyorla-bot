@@ -763,6 +763,8 @@ async def attach_web_images(d: dict, tier: str, art: str | None = None):
             d["_cover_img"] = im
         else:
             d["slides"][k]["_web"] = im
+    if any(im is not None for im in res) and isinstance(d.get("sources"), list):
+        d["sources"].append("Rasmlar: Wikimedia Commons ochiq litsenziyali fotolari (commons.wikimedia.org)")
 
 
 class Deck:
@@ -1170,8 +1172,6 @@ class Deck:
                 self.text(s, X + Inches(0.55), y, tw, Inches(0.42), p.get("h", ""), 17, "8FB8FF" if self.light else self.a1, True)
                 self.text(s, X + Inches(0.55), y + Inches(0.4), tw - Inches(0.1), ih - Inches(0.45), p.get("t", ""),
                           self.fit(p.get("t", ""), tw, ih - Inches(0.45), 14, 10, 1.15), "D7DEEA", spacing=1.15)
-        self.text(s, px + pw - Inches(2.6), Y + H - Inches(0.35), Inches(2.5), Inches(0.3), "Foto: Wikimedia Commons", 8,
-                  "FFFFFF", align=PP_ALIGN.RIGHT)
         if d.get("notes"):
             s.notes_slide.notes_text_frame.text = d["notes"]
         if not cover:
@@ -1219,8 +1219,6 @@ class Deck:
             ln.line.color.rgb = _rgb("FFFFFF"); ln.line.width = Pt(1.5)
             dot = s.shapes.add_shape(MSO_SHAPE.OVAL, tx_ - Inches(0.06), ty + int((cy - ty) * 0.25) - Inches(0.06), Inches(0.12), Inches(0.12))
             dot.fill.solid(); dot.fill.fore_color.rgb = _rgb("FFFFFF"); dot.line.fill.background()
-        self.text(s, X + W - Inches(2.6), Y + H - Inches(0.35), Inches(2.4), Inches(0.3), "Rasm: Wikimedia Commons", 8, on,
-                  align=PP_ALIGN.RIGHT)
         if d.get("notes"):
             s.notes_slide.notes_text_frame.text = d["notes"]
         self.footer(s)
@@ -1365,7 +1363,7 @@ class ArtDeck(Deck):
                    self.fit(p.get("t", ""), self.P(w - 38), self.P(th), 18 if n <= 3 else 16, 10, 1.15), tc, spacing=1.15)
 
     def credit(self, s):
-        self.T(s, 1500, 1050, 400, 24, "Foto: Wikimedia Commons", 8, self.c["num"], align=PP_ALIGN.RIGHT)
+        return  # rasm manbasi slaydlarda yozilmaydi — «Foydalanilgan adabiyotlar» oxirida bitta qator
 
     # --- slaydlar
     def cover_slide(self, d, plan):

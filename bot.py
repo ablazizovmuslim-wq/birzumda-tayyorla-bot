@@ -3705,6 +3705,7 @@ async def addbonus_cmd(m: Message, command: CommandObject, bot: Bot):
 TIER_RANK = {"start": 0, "pro": 1, "premium": 2}
 TIER_NAME = {"start": "Start", "pro": "Professional", "premium": "Premium"}
 REF_GOALS = [(5, "start"), (10, "pro"), (15, "premium")]  # nechta do'st → qaysi bepul taqdimot
+REF_SUB_GOALS = [(10, "day"), (20, "week"), (30, "month"), (99, "year")]  # nechta do'st → qanday obuna sovg'a
 REF_GOAL_TX = {
     "won": {"uz": "🏆 <b>Tabriklaymiz! Siz {n} ta do'stingizni taklif qildingiz.</b>\n🎁 Sovg'a: <b>1 ta bepul {tier} taqdimot</b>!\n"
                   "Buyurtma berganingizda to'lov so'ralmaydi — ish avtomatik tayyorlanadi ⚡",
@@ -3743,6 +3744,28 @@ async def check_ref_goals(bot: Bot, ref: int):
                 logging.info("Referal sovg'a xabari yuborilmadi: %s", e)
             await notify_admins(bot, f"🏆 Referal sovg'a: {html.escape(u['full_name'] or str(ref))} (<code>{ref}</code>) — "
                                      f"{invited} ta do'st → bepul {TIER_NAME[tier]}")
+    for n, plan in REF_SUB_GOALS:  # 💎 obuna sovg'alari (har biri bir marta)
+        key = f"refsub_{ref}_{n}"
+        if invited < n or get_setting(key):
+            continue
+        set_setting(key, "1")
+        s_ = activate_sub({"user_id": ref, "package": plan, "id": -int(time.time() * 1000) - n})
+        lang = L(ref)
+        end = fmt_local(datetime.strptime(s_["ends"], "%Y-%m-%d %H:%M")) if s_ else ""
+        try:
+            await bot.send_message(ref, REF_SUB_TX.get(lang, REF_SUB_TX["uz"]).format(
+                n=n, name=SUB_TX["name"].get(lang, SUB_TX["name"]["uz"])[plan], end=end), message_effect_id=EFFECT_PARTY)
+        except Exception as e:
+            logging.info("Referal obuna xabari: %s", e)
+        await notify_admins(bot, f"💎 Referal obuna: {html.escape(u['full_name'] or str(ref))} (<code>{ref}</code>) — "
+                                 f"{invited} ta do'st → {SUB_TX['name']['uz'][plan]}")
+
+
+REF_SUB_TX = {
+    "uz": "🎉 <b>Ajoyib!</b> Siz {n} ta do'stingizni taklif qildingiz!\n💎 Sovg'a: <b>{name}</b> faollashtirildi — kuniga bir necha ish to'lovsiz.\n⏳ {end} gacha. Rahmat sizga 🤍",
+    "ru": "🎉 <b>Отлично!</b> Вы пригласили {n} друзей!\n💎 Подарок: <b>{name}</b> активирована — несколько работ в день бесплатно.\n⏳ До {end}. Спасибо вам 🤍",
+    "en": "🎉 <b>Awesome!</b> You invited {n} friends!\n💎 Gift: <b>{name}</b> is active — several works a day for free.\n⏳ Until {end}. Thank you 🤍",
+}
 
 
 def ref_goals_text(uid: int, lang: str) -> str:
@@ -3750,7 +3773,10 @@ def ref_goals_text(uid: int, lang: str) -> str:
     rows = "\n".join(REF_GOAL_TX["row"][lang].format(mark="✅" if invited >= n else "▫️", n=n, tier=TIER_NAME[t])
                      for n, t in REF_GOALS)
     nxt = next((n for n, _ in REF_GOALS if n > invited), None)
-    return REF_GOAL_TX["menu"][lang].format(rows=rows) + (
+    fr = {"ru": "{n} друзей", "en": "{n} friends", "ky": "{n} дос"}.get(lang, "{n} ta do'st")
+    subrows = "\n".join(f"{'✅' if invited >= n else '▫️'} {fr.format(n=n)} → 💎 {SUB_TX['name'].get(lang, SUB_TX['name']['uz'])[p]}"
+                         for n, p in REF_SUB_GOALS)
+    return REF_GOAL_TX["menu"][lang].format(rows=rows + "\n" + subrows) + (
         "\n" + REF_GOAL_TX["next"][lang].format(k=nxt - invited) if nxt else "")
 CR_TX = {
     "admin": {"uz": "👑 Admin — bepul, limitsiz", "ru": "👑 Админ — бесплатно, без лимита", "en": "👑 Admin — free, unlimited"},
