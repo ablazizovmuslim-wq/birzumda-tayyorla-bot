@@ -6563,6 +6563,9 @@ async def admin_help(m: Message):
         "<code>/addpremium ID [SONI]</code> · ko'rish: /credits\n"
         "👑 Siz (admin) buyurtma bersangiz — to'lovsiz va limitsiz, ish darhol boshlanadi\n"
         "📢 /broadcast — hammaga xabar\n"
+        "👥 /users — barcha foydalanuvchilar (qidirish: <code>/users ism</code>) · <code>/kim ID</code> — mijoz kartasi\n"
+        "💎 <code>/obunaber ID [kun|hafta|oy|yil]</code> — obuna sovg'a qilish\n"
+        "🚫 <code>/bepulyoq ID</code> — shu odamga birinchi bepul slayd berilmasin (<code>/bepulha ID</code> — qaytarish)\n"
         "👀 Buyurtmadagi «Namuna yuborish» — to'lovdan oldin suv belgili rasmlar")
 
 
