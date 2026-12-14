@@ -7,7 +7,7 @@ import io
 import re
 
 _AP = "ʻʼ'‘’`´"
-_EN = re.compile(r"\b(the|and|of|for|in|on|with|to|from|by|is|are|guidelines|press|university|journal|children|media|science)\b", re.I)
+_EN = re.compile(r"(?<![\w'ʻʼ‘’`-])(the|and|of|for|in|on|with|to|from|by|is|are|guidelines|press|university|journal|children|media|science)(?![\w'ʻʼ‘’`-])", re.I)
 
 
 def _case(src: str, low: str, up: str) -> str:
@@ -83,13 +83,16 @@ def docx_to_new(data: bytes) -> bytes:
     from docx import Document
     d = Document(io.BytesIO(data))
 
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
+
     def paras(ps):
         for p in ps:
             whole = p.text
             if len(_EN.findall(whole)) >= 2 or re.search(r"[А-Яа-яЁё]", whole):
                 continue
-            for r in p.runs:
-                r.text = _conv(r.text)
+            for t in p._p.iter(W):  # faqat matn elementlari — sahifa uzilishi, rasm va maydonlar saqlanadi
+                if t.text:
+                    t.text = _conv(t.text)
     paras(d.paragraphs)
     for t in d.tables:
         for row in t.rows:

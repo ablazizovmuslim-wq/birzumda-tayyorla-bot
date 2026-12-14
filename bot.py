@@ -5268,6 +5268,40 @@ async def sub_buy(c: CallbackQuery, state: FSMContext, bot: Bot):
     await start_sub_purchase(c.message, state, bot, plan, c.from_user)
 
 
+GIFT_SUB_TX = {
+    "uz": "🎁 <b>Sizga sovg'a!</b>\n💎 {name} faollashtirildi — kuniga {n} ta ish to'lovsiz.\n⏳ {end} gacha amal qiladi.",
+    "ru": "🎁 <b>Вам подарок!</b>\n💎 {name} активирована — до {n} работ в день бесплатно.\n⏳ Действует до {end}.",
+    "en": "🎁 <b>A gift for you!</b>\n💎 {name} is active — up to {n} works a day for free.\n⏳ Valid until {end}.",
+}
+
+
+@router.message(Command("obunaber", "givesub"))
+async def give_sub_cmd(m: Message, command: CommandObject, bot: Bot):
+    """Admin: /obunaber ID [day|week|month|year] — obunani sovg'a qilish (standart: hafta)."""
+    if not is_admin(m.from_user.id):
+        return
+    parts = (command.args or "").split()
+    user = find_user(parts[0]) if parts else None
+    plan = (parts[1].lower() if len(parts) > 1 else "week")
+    plan = {"kun": "day", "hafta": "week", "oy": "month", "yil": "year"}.get(plan, plan)
+    if not user or plan not in SUB_PLANS:
+        await m.answer("💎 Obuna sovg'a qilish: <code>/obunaber USER_ID</code> — 1 hafta\n"
+                       "Boshqa muddat: <code>/obunaber USER_ID kun|hafta|oy|yil</code>")
+        return
+    uid = user["user_id"]
+    s_ = activate_sub({"user_id": uid, "package": plan, "id": -int(time.time())})
+    end = fmt_local(datetime.strptime(s_["ends"], "%Y-%m-%d %H:%M")) if s_ else "—"
+    ul = L(uid)
+    sent = True
+    try:
+        await bot.send_message(uid, GIFT_SUB_TX.get(ul, GIFT_SUB_TX["uz"]).format(
+            name=SUB_TX["name"].get(ul, SUB_TX["name"]["uz"])[plan], n=sub_daily(s_) if s_ else SUB_DAILY, end=end))
+    except Exception:
+        sent = False
+    await m.answer(f"💎 {html.escape(user['full_name'] or str(uid))} (<code>{uid}</code>): <b>{SUB_TX['name']['uz'][plan]}</b> berildi, "
+                   f"{end} gacha.\n" + ("✅ Mijozga xabar yuborildi." if sent else "⚠️ Mijozga xabar yetmadi (botni bloklagan bo'lishi mumkin)."))
+
+
 @router.message(Command("obunalar"))
 async def subs_admin(m: Message):
     if not is_admin(m.from_user.id):
