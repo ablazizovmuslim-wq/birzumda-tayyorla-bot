@@ -215,6 +215,12 @@ CATALOG = {
                 "premium": ("Premium", 300000, "25–30 slayd, Premium 3D dizayn, nutq matni, savol-javobga tayyorgarlik")}},
             "disreja": {"name": "Dissertatsiya rejasi va adabiyotlar sharhi", "price": 150000,
                         "desc": "Mavzu bo'yicha reja, bob tuzilmasi, manbalar sharhi, OAK talablari bo'yicha formatlash"},
+            "bmi": {"name": "BMI himoyasi taqdimoti", "packages": {
+                "start": ("Start", 100000, "12–15 slayd, ilmiy uslub, maqsad-vazifalar, natijalar va xulosalar"),
+                "pro": ("Professional", 150000, "15–20 slayd, diagramma va jadvallar, himoya nutqi matni"),
+                "premium": ("Premium", 200000, "20–25 slayd, Premium 3D dizayn, nutq matni, komissiya savollariga tayyorgarlik")}},
+            "bmireja": {"name": "BMI rejasi va adabiyotlar sharhi", "price": 100000,
+                        "desc": "Mavzu bo'yicha reja, boblar tuzilmasi, kirish (dolzarblik, maqsad, vazifalar), manbalar sharhi"},
             "test": {"name": "Test va topshiriqlar", "price": 40000, "desc": "Fan bo'yicha test, savollar, keyslar"},
             "tadbir": {"name": "Tadbir taqdimoti", "price": 60000, "desc": "Konferensiya, tadbir, hisobot"},
             "boshqa": {"name": "Boshqa — o'zingiz yozing", "price": None, "desc": "Kerakli ishni yozing, narxni kelishamiz"},
@@ -774,7 +780,7 @@ def audience_kb(lang: str = DEFAULT_LANG, prefix="aud"):
 
 SVC_ICON = {"taqdimot": "image", "dars": "image", "mustaqil": "edit", "kurs": "channel",
             "portfolio": "star", "oum": "bot", "tadbir": "fire", "maqola": "globe", "amaliy": "orders",
-            "referat": "music", "ishlanma": "check", "test": "ok", "dissertatsiya": "star", "disreja": "book", "boshqa": "heart"}
+            "referat": "music", "ishlanma": "check", "test": "ok", "dissertatsiya": "star", "disreja": "book", "bmi": "star", "bmireja": "book", "boshqa": "heart"}
 
 
 def services_kb(aud, lang: str = DEFAULT_LANG):
@@ -6538,7 +6544,7 @@ NAMUNA_CHAT = os.getenv("NAMUNA_CHAT", "@Tayyorla_namuna")  # @username yoki -10
 NAMUNA_REVIEWS = int(os.getenv("NAMUNA_REVIEWS", "17"))
 NAMUNA_TOPIC = {"s": {"taqdimot": 3, "mustaqil": 9, "kurs": 10, "referat": 11, "maqola": 12, "amaliy": 14, "portfolio": 15},
                 "t": {"dars": 3, "tadbir": 3, "portfolio": 15, "maqola": 12, "oum": 16, "ishlanma": 16, "test": 16,
-                      "dissertatsiya": 16, "disreja": 16}}
+                      "dissertatsiya": 16, "disreja": 16, "bmi": 16, "bmireja": 16}}
 try:
     NAMUNA_TOPIC.update(json.loads(os.getenv("NAMUNA_TOPICS") or "{}"))
 except Exception:

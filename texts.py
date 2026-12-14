@@ -99,6 +99,11 @@ CAT_TR = {
                 "pro": ("Professional", "20–25 слайдов, диаграммы и таблицы, текст выступления"),
                 "premium": ("Premium", "25–30 слайдов, Premium 3D дизайн, текст речи, подготовка к вопросам")}},
             "disreja": {"name": "План диссертации и обзор литературы", "desc": "План, структура глав, обзор источников, оформление по ВАК"},
+            "bmi": {"name": "Презентация к защите ВКР (BMI)", "packages": {
+                "start": ("Start", "12–15 слайдов, научный стиль, цели и задачи, результаты и выводы"),
+                "pro": ("Professional", "15–20 слайдов, диаграммы и таблицы, текст выступления"),
+                "premium": ("Premium", "20–25 слайдов, Premium 3D дизайн, текст речи, подготовка к вопросам комиссии")}},
+            "bmireja": {"name": "План ВКР (BMI) и обзор литературы", "desc": "План, структура глав, введение (актуальность, цель, задачи), обзор источников"},
             "test": {"name": "Тесты и задания", "desc": "Тесты, вопросы, кейсы по предмету"},
             "tadbir": {"name": "Презентация мероприятия", "desc": "Конференция, мероприятие, отчёт"},
             "boshqa": {"name": "Другое — напишите сами", "desc": "Напишите, что нужно, цену согласуем"},
@@ -136,6 +141,11 @@ CAT_TR = {
                 "pro": ("Professional", "20–25 slides, charts and tables, defense speech text"),
                 "premium": ("Premium", "25–30 slides, Premium 3D design, speech text, Q&A prep")}},
             "disreja": {"name": "Dissertation outline and literature review", "desc": "Outline, chapter structure, source review, formatting"},
+            "bmi": {"name": "Graduation thesis (BMI) defense presentation", "packages": {
+                "start": ("Start", "12–15 slides, academic style, aims, results and conclusions"),
+                "pro": ("Professional", "15–20 slides, charts and tables, defense speech text"),
+                "premium": ("Premium", "20–25 slides, Premium 3D design, speech text, committee Q&A prep")}},
+            "bmireja": {"name": "Graduation thesis (BMI) outline and literature review", "desc": "Outline, chapters, introduction (relevance, aim, tasks), source review"},
             "test": {"name": "Tests and tasks", "desc": "Subject tests, questions, case studies"},
             "tadbir": {"name": "Event presentation", "desc": "Conference, event, report"},
             "boshqa": {"name": "Other — describe it", "desc": "Tell us what you need, we'll agree on the price"},
@@ -548,7 +558,7 @@ BRIEF_GROUPS = {
 }
 SVC_GROUP = {"taqdimot": "slides", "dars": "slides", "tadbir": "slides",
              "mustaqil": "paper", "kurs": "paper", "maqola": "paper", "amaliy": "paper", "referat": "paper",
-             "portfolio": "portfolio", "oum": "teach", "ishlanma": "teach", "test": "teach", "dissertatsiya": "teach", "disreja": "teach", "boshqa": "other"}
+             "portfolio": "portfolio", "oum": "teach", "ishlanma": "teach", "test": "teach", "dissertatsiya": "teach", "disreja": "teach", "bmi": "teach", "bmireja": "teach", "boshqa": "other"}
 
 # Savol matni va tezkor javob tugmalari (opts)
 BRIEF_Q = {
