@@ -3522,6 +3522,29 @@ async def users_cmd(m: Message, command: CommandObject = None):
     await m.answer(text, reply_markup=kb, disable_web_page_preview=True)
 
 
+TEL_TX = {
+    "ask": {"uz": "📞 Buyurtmangiz bo'yicha siz bilan bog'lanishimiz kerak. Iltimos, pastdagi tugma orqali telefon raqamingizni yuboring 👇",
+            "ru": "📞 Нам нужно связаться с вами по заказу. Пожалуйста, отправьте номер телефона кнопкой ниже 👇",
+            "en": "📞 We need to contact you about your order. Please share your phone number with the button below 👇"},
+    "btn": {"uz": "📞 Raqamimni yuborish", "ru": "📞 Отправить номер", "en": "📞 Share my number"},
+    "ok": {"uz": "✅ Rahmat! Tez orada bog'lanamiz.", "ru": "✅ Спасибо! Скоро свяжемся.", "en": "✅ Thanks! We'll contact you soon."},
+}
+
+
+@router.message(F.contact)
+async def got_contact(m: Message, bot: Bot):
+    ct = m.contact
+    if ct.user_id and ct.user_id != m.from_user.id:
+        return  # faqat o'z raqami
+    lang = L(m.from_user.id)
+    phone = ct.phone_number if ct.phone_number.startswith("+") else "+" + ct.phone_number
+    with db() as con:
+        con.execute("UPDATE orders SET phone=? WHERE id=(SELECT MAX(id) FROM orders WHERE user_id=?)", (phone, m.from_user.id))
+    await m.answer(TEL_TX["ok"].get(lang, TEL_TX["ok"]["uz"]), reply_markup=mkb(m.from_user.id))
+    u = m.from_user
+    await notify_admins(bot, f"📞 <b>Mijoz raqamini yubordi</b>\n{who_html(u.id, u.full_name, u.username)}\n☎️ <code>{html.escape(phone)}</code>")
+
+
 @router.callback_query(F.data.startswith("us:"))
 async def users_cb(c: CallbackQuery):
     if not is_admin(c.from_user.id):
@@ -6780,7 +6803,11 @@ def user_card(uid: int) -> str:
         return "Topilmadi."
     keys = u.keys()
     sub = active_sub(uid)
-    lines = [f"👤 <b>{html.escape(u['full_name'] or '—')}</b>" + (f" · @{html.escape(u['username'])}" if u["username"] else ""),
+    with db() as con:
+        ph = con.execute("SELECT phone FROM orders WHERE user_id=? AND phone!='' ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
+    lines = [f'👤 <a href="tg://user?id={uid}"><b>{html.escape(u["full_name"] or "—")}</b></a>'
+             + (f" · @{html.escape(u['username'])}" if u["username"] else " · username yo'q")
+             + (f"\n📞 <code>{html.escape(ph['phone'])}</code>" if ph else ""),
              f"🆔 <code>{uid}</code> · 🌐 {L(uid)}",
              f"📅 Qo'shilgan: {u['joined_at']} · 👀 Oxirgi: {u['last_seen']}",
              f"📦 Buyurtmalar: <b>{os_[0]}</b> · 💰 To'lagan: <b>{(os_[1] or 0):,}</b> so'm".replace(",", " ")]
@@ -6813,8 +6840,27 @@ async def admin_find(m: Message, state: FSMContext):
     await m.answer(user_card(ids[0]), reply_markup=user_kb(ids[0]))
 
 
-def user_kb(uid: int):
-    return ikb([[("✉️ Xabar yozish", f"au:msg:{uid}", "success"), ("🔄 Yangilash", f"au:card:{uid}", None)]])
+def user_kb(uid: int, profile: bool = True):
+    u = get_user(uid)
+    rows = []
+    if u and u["username"]:
+        rows.append([InlineKeyboardButton(text=f"💬 @{u['username']} — Telegramda yozish", url=f"https://t.me/{u['username']}",
+                                          style="success")])
+    elif profile:  # username yo'q — profilni ID orqali ochamiz (mijoz maxfiylik sozlamasi ruxsat bersa)
+        rows.append([InlineKeyboardButton(text="👤 Profilini ochish", url=f"tg://user?id={uid}", style="success")])
+    rows.append([ibtn("✉️ Bot orqali yozish", f"au:msg:{uid}", "primary"), ibtn("📞 Raqamini so'rash", f"au:tel:{uid}", None)])
+    rows.append([ibtn("🔄 Yangilash", f"au:card:{uid}", None)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def send_user_card(target: Message, uid: int):
+    """Mijoz kartasi; «Profilini ochish» tugmasini Telegram rad etsa (maxfiylik) — tugmasiz qayta yuboradi."""
+    try:
+        await target.answer(user_card(uid), reply_markup=user_kb(uid))
+    except Exception as e:
+        logging.info("profil tugmasi rad etildi: %s", e)
+        await target.answer(user_card(uid) + "\n\n🔒 <i>Mijoz profilini yopiq qilgan — bot orqali yozing yoki raqamini so'rang.</i>",
+                            reply_markup=user_kb(uid, profile=False))
 
 
 @admin_router.message(Command("kim", "mijoz", "who"))
@@ -6832,7 +6878,7 @@ async def kim_cmd(m: Message, command: CommandObject):
     if not uid or not get_user(uid):
         await m.answer("Ishlatish: <code>/kim 8498976493</code> yoki <code>/kim username</code> — bunday mijoz topilmadi.")
         return
-    await m.answer(user_card(uid), reply_markup=user_kb(uid))
+    await send_user_card(m, uid)
 
 
 @admin_router.callback_query(F.data.startswith("au:"))
@@ -6841,7 +6887,16 @@ async def admin_user_cb(c: CallbackQuery, state: FSMContext):
     uid = int(uid)
     await c.answer()
     if act == "card":
-        await c.message.answer(user_card(uid), reply_markup=user_kb(uid))
+        await send_user_card(c.message, uid)
+    elif act == "tel":
+        ul = L(uid)
+        try:
+            await c.bot.send_message(uid, TEL_TX["ask"].get(ul, TEL_TX["ask"]["uz"]), reply_markup=ReplyKeyboardMarkup(
+                keyboard=[[KeyboardButton(text=TEL_TX["btn"].get(ul, TEL_TX["btn"]["uz"]), request_contact=True)]],
+                resize_keyboard=True, one_time_keyboard=True))
+            await c.message.answer("📞 Mijozdan raqami so'raldi. Yuborsa — shu yerga keladi.")
+        except Exception as e:
+            await c.message.answer(f"⚠️ Yuborib bo'lmadi: {html.escape(str(e))[:150]}")
     elif act == "msg":
         await state.set_state(AdminPanel.msg)
         await state.update_data(to_uid=uid)
