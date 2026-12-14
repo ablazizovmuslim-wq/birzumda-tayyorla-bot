@@ -3849,6 +3849,31 @@ async def addcredit_cmd(m: Message, command: CommandObject, bot: Bot):
             await m.answer("⚠️ Foydalanuvchiga xabar yetmadi (botni bloklagan bo'lishi mumkin), lekin bepul ishlar qo'shildi.")
 
 
+@router.message(Command("bepulyoq", "nofree", "bepulha", "yesfree"))
+async def nofree_cmd(m: Message, command: CommandObject):
+    """Admin: /bepulyoq ID — shu odamga «birinchi slayd bepul» berilmaydi; /bepulha ID — qaytarish."""
+    if not is_admin(m.from_user.id):
+        return
+    on = command.command.lower() in ("bepulha", "yesfree")
+    user = find_user(command.args or "") if (command.args or "").strip() else None
+    if not user:
+        await m.answer("🚫 Birinchi bepul slaydni o'chirish: <code>/bepulyoq USER_ID</code>\n"
+                       "↩️ Qaytarish: <code>/bepulha USER_ID</code>")
+        return
+    uid = user["user_id"]
+    set_setting(f"ff_{uid}", None if on else "no")
+    have = credits_of(uid)
+    extra = []
+    if bonus_balance(uid):
+        extra.append(f"🎁 Bonus balansi: {som(bonus_balance(uid))} — olib qo'yish: <code>/addbonus {uid} -{bonus_balance(uid)}</code>")
+    if have:
+        extra.append("🎟 Bepul ishlari: " + ", ".join(f"{TIER_NAME[t]} {n}" for t, n in have.items())
+                     + f" — olib qo'yish: <code>/addstart {uid} -1</code> va h.k.")
+    await m.answer(f"{'↩️' if on else '🚫'} {html.escape(user['full_name'] or str(uid))} (<code>{uid}</code>): "
+                   + ("birinchi bepul slayd qaytarildi." if on else "birinchi bepul slayd <b>berilmaydi</b> — to'liq narx so'raladi.")
+                   + ("\n\n" + "\n".join(extra) if extra else "\nBonus va bepul ishlari yo'q."))
+
+
 @router.message(Command("credits", "bepul"))
 async def credits_cmd(m: Message, command: CommandObject):
     if not is_admin(m.from_user.id):
