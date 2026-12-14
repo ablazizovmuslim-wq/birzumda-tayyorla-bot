@@ -6237,13 +6237,25 @@ async def contest_tick(bot: Bot):
     uid, p = sc[0]
     s_ = activate_sub({"user_id": uid, "package": "week", "id": -int(wk.replace("-", ""))})
     ul = L(uid)
+    got = True
     try:
         await bot.send_message(uid, CONTEST_TX["win"][ul].format(p=p, n=sub_daily(s_)), message_effect_id=EFFECT_PARTY)
-    except Exception:
-        pass
+    except Exception as e:
+        got = False
+        logging.warning("tanlov g'olibiga xabar: %s", e)
+    u = get_user(uid)
+    with db() as con:
+        refs = con.execute("SELECT COUNT(*) AS n, SUM(CASE WHEN ref_rewarded=1 THEN 1 ELSE 0 END) AS p FROM users "
+                           "WHERE referred_by=? AND joined_at>=? AND joined_at<?",
+                           (uid, a.strftime("%Y-%m-%d %H:%M"), b_.strftime("%Y-%m-%d %H:%M"))).fetchone()
+    txt = (f"🏆 <b>Hafta tanlovi g'olibi</b> — {p} ball\n"
+           + who_html(uid, u["full_name"] if u else None, u["username"] if u else None)
+           + f"\n👥 Taklif qilgan do'stlari: {refs['n'] or 0} ta (shundan to'lov qilgan: {refs['p'] or 0} ta)\n"
+           "💎 1 haftalik obuna berildi\n"
+           + ("✅ G'olibga tabrik xabari yetib bordi" if got else "⚠️ G'olibga xabar yetmadi (botni bloklagan bo'lishi mumkin)"))
     for aid in ADMIN_IDS:
         try:
-            await bot.send_message(aid, f"🏆 Hafta tanlovi g'olibi: <code>{uid}</code> — {p} ball. 1 haftalik obuna berildi.")
+            await bot.send_message(aid, txt, reply_markup=ikb(contact_rows(uid, u["username"] if u else None)))
         except Exception:
             pass
 
