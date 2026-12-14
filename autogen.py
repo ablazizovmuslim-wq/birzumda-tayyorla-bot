@@ -1954,7 +1954,25 @@ def deck_text(pptx_bytes: bytes) -> str:
     return "\n".join(out)
 
 
+def new_alphabet(o) -> bool:
+    """Mijoz «Yangi alifbo (ö, ğ, ş, ç)» ni tanlaganmi."""
+    sc = (brief_dict(o).get("script") or "").lower()
+    return any(x in sc for x in ("yangi", "новая", "new", "ö"))
+
+
 async def generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: str = "", prev=None, out: dict | None = None):
+    name, data, info = await _generate(bot, o, svc_name, client_lang, progress, fix, prev, out)
+    if new_alphabet(o) and work_lang(o, client_lang) == "uz":  # 🔤 yangi o'zbek alifbosi — tayyor faylni o'giramiz
+        try:
+            import alifbo
+            data = await asyncio.to_thread(alifbo.pptx_to_new if name.endswith(".pptx") else alifbo.docx_to_new, data)
+            info += ", yangi alifboda"
+        except Exception as e:
+            logging.warning("yangi alifbo: %s", e)
+    return name, data, info
+
+
+async def _generate(bot, o, svc_name: str, client_lang: str, progress=None, fix: str = "", prev=None, out: dict | None = None):
     """→ (fayl_nomi, baytlar, qisqa_hisobot). progress(stage, done, total) — holat xabarini yangilash uchun.
     fix — mijozning tuzatish talabi; prev — avvalgi variant (JSON dict yoki slaydlar matni); out["json"] — slaydlar JSON."""
 
