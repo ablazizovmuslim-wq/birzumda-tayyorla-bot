@@ -529,10 +529,10 @@ JSON tuzilishi:
      "stat": {{"value": "raqam/foiz (≤ 8 belgi)", "label": "≤ 40 belgi", "text": "2 gap, ≤ 220 belgi"}},
      "quote": {{"text": "≤ 170 belgi", "author": "≤ 40 belgi"}},
      "image": 0,
-     "img_query": "photo/callout uchun Wikimedia Commons qidiruvi — INGLIZCHA, 2–5 so'z, aniq obyekt (masalan: Hazrati Imam complex Tashkent; human heart anatomy). Boshqa layoutlarda bo'sh",
+     "img_query": "photo/callout uchun Wikimedia Commons qidiruvi — INGLIZCHA, 2–5 so'z, AYNAN shu slayd mavzusidagi aniq obyekt; mamlakat/shahar/shaxs/bino nomi bo'lsa — albatta qo'shing (masalan: Singapore school students; Hazrati Imam complex Tashkent; human heart anatomy). 'education', 'students', 'people' kabi umumiy so'zlarning o'zi TAQIQ. Boshqa layoutlarda bo'sh",
      "notes": "{'nutq matni — 60–110 so‘z, slaydni gapirib berish uchun' if notes else 'bo‘sh'}"}}
  ],
- "cover_query": "titul uchun mavzuga mos real foto — INGLIZCHA Wikimedia qidiruvi (2–5 so'z) yoki bo'sh",
+ "cover_query": "titul uchun AYNAN mavzuni ko'rsatadigan real foto — INGLIZCHA Wikimedia qidiruvi (2–5 so'z), mavzudagi asosiy joy/mamlakat/obyekt nomi bilan (masalan: Japanese school classroom; Amir Temur statue Tashkent). Umumiy so'zlar ('education', 'students') TAQIQ; aniq rasm bo'lmasa — bo'sh",
  "conclusion": ["xulosa, 3–4 ta band, har biri to'liq gap, 90–170 belgi"],
  "thanks": "E'tiboringiz uchun rahmat! (ish tilida)",
  "sources": ["foydalanilgan adabiyotlar, 3–5 ta: Muallif. Nomi. — Shahar: Nashriyot, yil."]
@@ -664,33 +664,77 @@ WIKI_API = "https://commons.wikimedia.org/w/api.php"
 WIKI_UA = "BirzumdaTayyorlaBot/1.0 (https://mybirzumda.uz; support: @Birzumda_Support_bot)"
 
 
-async def wiki_image(query: str, prefer_png: bool = False):
-    """Commons'dan mavzuga mos foto: {"bytes","w","h","png"} yoki None."""
+_STOP = {"of", "the", "and", "in", "a", "an", "for", "with", "to", "on", "at", "by", "from", "photo", "image", "picture"}
+
+
+def _kw(q: str):
+    return [w for w in re.findall(r"[A-Za-zÀ-ÿ0-9']+", q) if w.lower() not in _STOP and len(w) > 2]
+
+
+def _relevance(query: str, hay: str) -> float:
+    """Rasm nomi/tavsifi/kategoriyalari qidiruv so'zlariga qanchalik mos (0..1). Atoqli ot (bosh harfli) topilmasa — 0."""
+    kws = _kw(query)
+    if not kws:
+        return 0.0
+    hay = hay.lower()
+    hit = lambda w: w.lower()[:5 if len(w) >= 6 else max(3, len(w) - 1)] in hay  # o'zak: Japanese~japan, schools~school
+    for w in kws:
+        if w[0].isupper() and not hit(w):  # Singapore, Japan, Navoi... bo'lmasa — mos emas
+            return 0.0
+    return sum(hit(w) for w in kws) / len(kws)
+
+
+async def _wiki_search(ses, query: str, prefer_png: bool):
+    params = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "15",
+              "gsrsearch": query.strip()[:80] + " filetype:bitmap -logo -map -flag -icon -diagram",
+              "prop": "imageinfo|categories", "cllimit": "max", "clshow": "!hidden",
+              "iiprop": "url|mime|size|extmetadata", "iiextmetadatafilter": "ImageDescription|ObjectName",
+              "iiurlwidth": "1400"}
+    async with ses.get(WIKI_API, params=params) as r:
+        js = await r.json(content_type=None)
+    out = []
+    for p in (js.get("query") or {}).get("pages", {}).values():
+        ii = (p.get("imageinfo") or [{}])[0]
+        mime = ii.get("mime", "")
+        if mime not in ("image/jpeg", "image/png") or (ii.get("width") or 0) < 700:
+            continue
+        md = ii.get("extmetadata") or {}
+        hay = " ".join([p.get("title", "").replace("_", " "),
+                        re.sub(r"<[^>]+>", " ", str((md.get("ImageDescription") or {}).get("value", "")))[:600],
+                        str((md.get("ObjectName") or {}).get("value", "")),
+                        " ".join(c.get("title", "") for c in p.get("categories") or [])])
+        rel = _relevance(query, hay)
+        if rel < 0.5:
+            continue
+        out.append((-rel, 0 if (mime == "image/png") == prefer_png else 1, p.get("index", 99),
+                    ii.get("thumburl") or ii.get("url"), mime))
+    return sorted(out)
+
+
+async def wiki_image(query: str, prefer_png: bool = False, fallback: str = ""):
+    """Commons'dan MAVZUGA MOS foto: {"bytes","w","h","png"} yoki None.
+    Nomi/tavsifi/kategoriyasi qidiruv so'zlariga mos kelmagan rasm olinmaydi — noto'g'ri rasmdan ko'ra rasmsiz yaxshi."""
     import aiohttp
     if not query or not query.strip():
         return None
-    params = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "12",
-              "gsrsearch": query.strip()[:80] + " -logo -map -flag -icon", "prop": "imageinfo",
-              "iiprop": "url|mime|size", "iiurlwidth": "1400"}
+    tries = [query.strip()]
+    kws = _kw(query)
+    if len(kws) > 2:  # aniq so'rov topilmasa — oxirgi so'zlarni tashlab qisqartiramiz (atoqli ot saqlanadi)
+        tries.append(" ".join(kws[:-1]))
+        if len(kws) > 3:
+            tries.append(" ".join(kws[:2]))
+    if fallback and fallback.strip():
+        tries.append(fallback.strip())
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25), headers={"User-Agent": WIKI_UA}) as ses:
-            async with ses.get(WIKI_API, params=params) as r:
-                js = await r.json(content_type=None)
-            pages = sorted((js.get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
-            cands = []
-            for p in pages:
-                ii = (p.get("imageinfo") or [{}])[0]
-                mime = ii.get("mime", "")
-                if mime not in ("image/jpeg", "image/png") or (ii.get("width") or 0) < 700:
-                    continue
-                cands.append((0 if (mime == "image/png") == prefer_png else 1, ii.get("thumburl") or ii.get("url"), mime))
-            for _, url, mime in sorted(cands, key=lambda c: c[0])[:3]:
-                async with ses.get(url) as r2:
-                    if r2.status != 200:
-                        continue
-                    data = await r2.read()
-                im = Image.open(io.BytesIO(data))
-                return {"bytes": data, "w": im.width, "h": im.height, "png": mime == "image/png" and im.mode in ("RGBA", "LA", "P")}
+            for q in dict.fromkeys(tries):
+                for *_, url, mime in (await _wiki_search(ses, q, prefer_png))[:3]:
+                    async with ses.get(url) as r2:
+                        if r2.status != 200:
+                            continue
+                        data = await r2.read()
+                    im = Image.open(io.BytesIO(data))
+                    return {"bytes": data, "w": im.width, "h": im.height, "png": mime == "image/png" and im.mode in ("RGBA", "LA", "P")}
     except Exception as e:
         logging.info("wiki_image %r: %s", query, e)
     return None
@@ -706,7 +750,8 @@ async def attach_web_images(d: dict, tier: str, art: str | None = None):
         if isinstance(sl, dict) and sl.get("img_query") and (art or sl.get("layout") in ("photo", "callout")):
             jobs.append(wiki_image(sl["img_query"], prefer_png=png or sl.get("layout") == "callout")); keys.append(i)
     if (art or tier in ("pro", "premium")) and d.get("cover_query"):
-        jobs.append(wiki_image(d["cover_query"], prefer_png=png)); keys.append("cover")
+        alt = next((x.get("img_query") for x in d.get("slides") or [] if isinstance(x, dict) and x.get("img_query")), "")
+        jobs.append(wiki_image(d["cover_query"], prefer_png=png, fallback=alt)); keys.append("cover")
     if not jobs:
         return
     res = await asyncio.gather(*jobs)
