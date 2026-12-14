@@ -293,6 +293,60 @@ def db():
     return con
 
 
+# ------------------------------------------------------------------ 💾 FSM holati bazada — deploy/qayta ishga tushishda yo'qolmaydi
+from aiogram.fsm.storage.base import BaseStorage, StorageKey
+from aiogram.fsm.state import State as _State
+
+
+class SQLiteStorage(BaseStorage):
+    def __init__(self):
+        with db() as con:
+            con.execute("CREATE TABLE IF NOT EXISTS fsm(k TEXT PRIMARY KEY, state TEXT, data TEXT, ts TEXT)")
+
+    @staticmethod
+    def _k(key: StorageKey) -> str:
+        return f"{key.bot_id}:{key.chat_id}:{key.user_id}:{key.thread_id or 0}:{key.business_connection_id or ''}:{key.destiny}"
+
+    def _row(self, key):
+        with db() as con:
+            return con.execute("SELECT state, data FROM fsm WHERE k=?", (self._k(key),)).fetchone()
+
+    def _put(self, key, state=..., data=...):
+        r = self._row(key)
+        st = r["state"] if r else None
+        dt = r["data"] if r else "{}"
+        if state is not ...:
+            st = state.state if isinstance(state, _State) else state
+        if data is not ...:
+            dt = json.dumps(data, ensure_ascii=False, default=str)
+        with db() as con:
+            if st is None and dt in ("{}", "null"):
+                con.execute("DELETE FROM fsm WHERE k=?", (self._k(key),))
+            else:
+                con.execute("INSERT OR REPLACE INTO fsm(k, state, data, ts) VALUES(?,?,?,?)",
+                            (self._k(key), st, dt, datetime.now().strftime("%Y-%m-%d %H:%M")))
+
+    async def set_state(self, key, state=None):
+        self._put(key, state=state)
+
+    async def get_state(self, key):
+        r = self._row(key)
+        return r["state"] if r else None
+
+    async def set_data(self, key, data):
+        self._put(key, data=dict(data))
+
+    async def get_data(self, key):
+        r = self._row(key)
+        try:
+            return json.loads(r["data"]) if r and r["data"] else {}
+        except Exception:
+            return {}
+
+    async def close(self):
+        pass
+
+
 def init_db():
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     with db() as con:
@@ -8658,7 +8712,7 @@ async def main():
     sync_ad_file()
     bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     bot.session.middleware(RetryMiddleware())
-    dp = Dispatcher()
+    dp = Dispatcher(storage=SQLiteStorage())
 
     @dp.update.outer_middleware()
     async def remember_user(handler, event, data):
