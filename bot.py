@@ -3803,10 +3803,10 @@ FF_TX = {
 
 
 def first_free_ok(uid: int, data: dict) -> bool:
-    """Hech qachon pul to'lamagan, bepulni olmagan TALABA: Start/Oddiy slayd, 1 dona (ustozlarga — yo'q)."""
+    """Hech qachon pul to'lamagan, bepulni olmagan odam (talaba yoki ustoz): Start/Oddiy slayd, 1 dona."""
     if not FIRST_FREE or is_admin(uid) or get_setting(f"ff_{uid}"):
         return False
-    if data.get("aud", "s") != "s" or data.get("svc") != "taqdimot" or (data.get("pkg") or "") not in ("oddiy", "start"):
+    if data.get("svc") not in ("taqdimot", "dars") or (data.get("pkg") or "") not in ("oddiy", "start"):
         return False
     if data.get("qty", 1) != 1 or data.get("deadline") == "urgent":
         return False

@@ -632,9 +632,9 @@ function renderGallery() {
   g.innerHTML = TIERS[galTier].map(n => tplCard(galKind, n, false, `toast('№${n} ' + t('tplNames')[${n - 1}])`)).join('');
 }
 let FF = false;
-const ffPk = (svc, k) => FF && aud === 's' && svc === 'taqdimot' && ['oddiy', 'start'].includes(k);
+const ffPk = (svc, k) => FF && ['taqdimot', 'dars'].includes(svc) && ['oddiy', 'start'].includes(k);
 const ffP = (v, short) => `<span style="display:inline-flex;flex-direction:column;align-items:flex-end;white-space:nowrap;line-height:1.15"><s style="opacity:.55;font-weight:400;font-size:.85em">${short ? v.replace(' ' + t('cur'), '') : v}</s><span style="color:#22c55e">🎁 0</span></span>`;
-const ffHit = () => FF && order.aud === 's' && order.svc === 'taqdimot' && ['oddiy', 'start'].includes(order.pkg) && order.deadline !== 'urgent';
+const ffHit = () => FF && ['taqdimot', 'dars'].includes(order.svc) && ['oddiy', 'start'].includes(order.pkg) && order.deadline !== 'urgent';
 const FFTX = { uz: "🎁 0 so'm — sovg'a", ru: '🎁 0 сум — подарок', en: '🎁 0 — a gift', ky: '🎁 0 сом — белек' };
 function price() {
   const s = CAT[order.aud].services[order.svc]; if (!s) return 0;
