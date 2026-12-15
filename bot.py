@@ -4956,6 +4956,12 @@ FMT_TX = {
     "pptx": {"uz": "📊 PowerPoint", "ru": "📊 PowerPoint", "en": "📊 PowerPoint", "ky": "📊 PowerPoint"},
     "docx": {"uz": "📘 Word", "ru": "📘 Word", "en": "📘 Word", "ky": "📘 Word"},
     "all": {"uz": "📦 Hammasi", "ru": "📦 Все форматы", "en": "📦 All formats", "ky": "📦 Баары"},
+    "nosrc": {"uz": "🗑 Adabiyotlarni olib tashlash", "ru": "🗑 Убрать список литературы", "en": "🗑 Remove references",
+              "ky": "🗑 Адабияттарды алып салуу"},
+    "nosrc_ok": {"uz": "✅ «Foydalanilgan adabiyotlar / Manbalar» olib tashlandi.", "ru": "✅ Список литературы / источники убраны.",
+                 "en": "✅ References removed.", "ky": "✅ Адабияттар алынып салынды."},
+    "nosrc_none": {"uz": "🤷 Bu faylda adabiyotlar bo'limi topilmadi.", "ru": "🤷 В этом файле не найден список литературы.",
+                   "en": "🤷 No references section found in this file.", "ky": "🤷 Бул файлда адабияттар табылган жок."},
     "wait": {"uz": "⏳ Tayyorlanmoqda...", "ru": "⏳ Готовлю...", "en": "⏳ Preparing...", "ky": "⏳ Даярдалууда..."},
     "fail": {"uz": "😔 Bu formatga hozir o'girib bo'lmadi. Keyinroq urinib ko'ring.",
              "ru": "😔 Сейчас не получилось перевести в этот формат. Попробуйте позже.",
@@ -4975,10 +4981,90 @@ def fmt_kb(name: str, lang: str, extra=None):
         rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("docx"), "fmt:docx", "primary")], [(t("all"), "fmt:all", "success")]]
     else:
         return extra
+    if "_adabiyotsiz" not in n:
+        rows.append([(t("nosrc"), "nosrc", None)])
     kb = ikb(rows)
     if extra:
         kb.inline_keyboard += extra.inline_keyboard
     return kb
+
+
+SRC_RE = re.compile(r"(?i)(foydalanilgan|adabiyot|manba|manbaa|foydalanilgan|источник|литератур|список|references|sources|bibliograph"
+                    r"|fóydalanilgan|adabiyotlar|mənbə)")
+
+
+def strip_sources(data: bytes, name: str):
+    """PPTX: oxirgi 3 slayd ichidan «Manbalar/Adabiyotlar» slaydlarini o'chiradi.
+    DOCX: oxirgi qismdagi «Foydalanilgan adabiyotlar» sarlavhasidan oxirigacha o'chiradi. (yangi_bayt, nechta) qaytaradi."""
+    import io
+    if name.lower().endswith(".pptx"):
+        from pptx import Presentation
+        prs = Presentation(io.BytesIO(data))
+        ids = prs.slides._sldIdLst
+        slides = list(prs.slides)
+        kill = []
+        for i, sl in enumerate(slides):
+            if i < len(slides) - 3 or i == 0:
+                continue
+            head = ""
+            for sh in sl.shapes:
+                if sh.has_text_frame and sh.text_frame.text.strip():
+                    head = sh.text_frame.text.strip()[:80]
+                    break
+            if SRC_RE.search(head):
+                kill.append(i)
+        for i in reversed(kill):
+            sid = ids[i]
+            prs.part.drop_rel(sid.rId)
+            ids.remove(sid)
+        if not kill:
+            return None, 0
+        out = io.BytesIO(); prs.save(out)
+        return out.getvalue(), len(kill)
+    from docx import Document
+    d = Document(io.BytesIO(data))
+    body = d.element.body
+    blocks = [el for el in body.iterchildren() if not el.tag.endswith("}sectPr")]
+    start = None
+    for k, el in enumerate(blocks):
+        if k < len(blocks) * 0.5 or not el.tag.endswith("}p"):
+            continue
+        txt = "".join(t.text or "" for t in el.iter() if t.tag.endswith("}t")).strip()
+        if 3 < len(txt) <= 70 and SRC_RE.search(txt) and not txt.endswith("."):
+            start = k
+            break
+    if start is None:
+        return None, 0
+    for el in blocks[start:]:
+        if el.find(".//{*}sectPr") is not None:  # bo'lim sozlamasini saqlaymiz
+            continue
+        body.remove(el)
+    out = io.BytesIO(); d.save(out)
+    return out.getvalue(), 1
+
+
+@router.callback_query(F.data == "nosrc")
+async def nosrc_cb(c: CallbackQuery, bot: Bot):
+    doc = c.message.document if c.message else None
+    lang = L(c.from_user.id)
+    t = lambda k: FMT_TX[k].get(lang) or FMT_TX[k]["uz"]
+    if not doc:
+        return await c.answer()
+    await c.answer(t("wait"))
+    name = doc.file_name or "ish.pptx"
+    try:
+        f = await bot.get_file(doc.file_id)
+        data = (await bot.download_file(f.file_path)).read()
+        out, n = await asyncio.to_thread(strip_sources, data, name)
+    except Exception as e:
+        logging.warning("nosrc: %s", e)
+        return await c.message.answer(t("fail"))
+    if not out:
+        return await c.message.answer(t("nosrc_none"))
+    base, ext = os.path.splitext(name)
+    fn = f"{base}_adabiyotsiz{ext}"
+    await bot.send_document(c.message.chat.id, BufferedInputFile(out, filename=fn), caption=t("nosrc_ok"),
+                            reply_markup=fmt_kb(fn, lang))
 
 
 @router.callback_query(F.data.startswith("fmt:"))
