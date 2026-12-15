@@ -4955,6 +4955,7 @@ FMT_TX = {
     "pdf": {"uz": "📕 PDF", "ru": "📕 PDF", "en": "📕 PDF", "ky": "📕 PDF"},
     "pptx": {"uz": "📊 PowerPoint", "ru": "📊 PowerPoint", "en": "📊 PowerPoint", "ky": "📊 PowerPoint"},
     "docx": {"uz": "📘 Word", "ru": "📘 Word", "en": "📘 Word", "ky": "📘 Word"},
+    "xlsx": {"uz": "📗 Excel", "ru": "📗 Excel", "en": "📗 Excel", "ky": "📗 Excel"},
     "all": {"uz": "📦 Hammasi", "ru": "📦 Все форматы", "en": "📦 All formats", "ky": "📦 Баары"},
     "nosrc": {"uz": "🗑 Adabiyotlarni olib tashlash", "ru": "🗑 Убрать список литературы", "en": "🗑 Remove references",
               "ky": "🗑 Адабияттарды алып салуу"},
@@ -4975,10 +4976,15 @@ def fmt_kb(name: str, lang: str, extra=None):
     n = (name or "").lower()
     t = lambda k: FMT_TX[k].get(lang) or FMT_TX[k]["uz"]
     if n.endswith(".pptx"):
-        rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("pptx"), "fmt:pptx", "primary"), (t("docx"), "fmt:docx", "primary")],
+        rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("docx"), "fmt:docx", "primary")],
+                [(t("xlsx"), "fmt:xlsx", "success"), (t("pptx"), "fmt:pptx", "primary")],
                 [(t("all"), "fmt:all", "success")]]
     elif n.endswith(".docx"):
-        rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("docx"), "fmt:docx", "primary")], [(t("all"), "fmt:all", "success")]]
+        rows = [[(t("pdf"), "fmt:pdf", "danger"), (t("docx"), "fmt:docx", "primary")],
+                [(t("xlsx"), "fmt:xlsx", "success"), (t("pptx"), "fmt:pptx", "primary")],
+                [(t("all"), "fmt:all", "success")]]
+    elif n.endswith(".xlsx"):
+        return ikb([[(t("pdf"), "fmt:pdf", "danger"), (t("xlsx"), "fmt:xlsx", "success")]] + (extra.inline_keyboard if extra else []))
     else:
         return extra
     if "_adabiyotsiz" not in n:
@@ -4991,6 +4997,25 @@ def fmt_kb(name: str, lang: str, extra=None):
 
 SRC_RE = re.compile(r"(?i)(foydalanilgan|adabiyot|manba|manbaa|foydalanilgan|источник|литератур|список|references|sources|bibliograph"
                     r"|fóydalanilgan|adabiyotlar|mənbə)")
+
+
+def pdf_to_pptx(pdf: bytes) -> bytes:
+    """Har bir sahifa — bitta slayd (rasm sifatida). Word → PowerPoint uchun."""
+    import io
+    from pptx import Presentation
+    from pptx.util import Emu
+    pages = CV._pdf_pages(pdf, 110)
+    if not pages:
+        raise RuntimeError("sahifa yo'q")
+    from PIL import Image
+    prs = Presentation()
+    w0, h0 = Image.open(io.BytesIO(pages[0])).size
+    prs.slide_width = Emu(int(prs.slide_height * w0 / h0)) if w0 < h0 else prs.slide_width
+    for pg in pages:
+        sl = prs.slides.add_slide(prs.slide_layouts[6])
+        sl.shapes.add_picture(io.BytesIO(pg), 0, 0, prs.slide_width, prs.slide_height)
+    out = io.BytesIO(); prs.save(out)
+    return out.getvalue()
 
 
 def strip_sources(data: bytes, name: str):
@@ -5084,9 +5109,10 @@ async def fmt_convert(c: CallbackQuery, bot: Bot):
     try:
         f = await bot.get_file(doc.file_id)
         data = (await bot.download_file(f.file_path)).read()
-        is_pptx = name.lower().endswith(".pptx")
-        orig = "pptx" if is_pptx else "docx"
-        want = (["pptx", "pdf", "docx"] if is_pptx else ["docx", "pdf"]) if kind == "all" else [kind]
+        low = name.lower()
+        is_pptx = low.endswith(".pptx")
+        orig = os.path.splitext(low)[1].lstrip(".")
+        want = ["pdf", "docx", "xlsx", "pptx"] if kind == "all" else [kind]
         pdf = None
         for k in want:
             if k == orig:  # asl fayl — o'zini qayta yuboramiz
@@ -5099,6 +5125,11 @@ async def fmt_convert(c: CallbackQuery, bot: Bot):
             if k == "pdf":
                 pdf = pdf or await CV.to_pdf(data, name)
                 out, fn = pdf, base + ".pdf"
+            elif k == "xlsx":
+                out, fn = await CV.to_xlsx(data, name), base + ".xlsx"
+            elif k == "pptx":  # Word → slayd: sahifalar rasmi slaydlarga
+                pdf = pdf or await CV.to_pdf(data, name)
+                out, fn = await asyncio.to_thread(pdf_to_pptx, pdf), base + ".pptx"
             else:
                 if name.lower().endswith(".pptx"):
                     if pdf is None and CV.soffice():

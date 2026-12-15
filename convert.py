@@ -97,3 +97,73 @@ def _pptx_to_docx_sync(data: bytes, pdf: bytes | None) -> bytes:
 
 async def pptx_to_docx(data: bytes, pdf: bytes | None = None) -> bytes:
     return await asyncio.to_thread(_pptx_to_docx_sync, data, pdf)
+
+
+# ------------------------------------------------------------------ 📗 Excel: jadvallar + mazmun
+def _to_xlsx_sync(data: bytes, name: str) -> bytes:
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    wb = Workbook()
+    ws0 = wb.active
+    ws0.title = "Mazmun"
+    tables = []  # [(nom, [[...]])]
+    n = name.lower()
+    if n.endswith(".pptx"):
+        from pptx import Presentation
+        prs = Presentation(io.BytesIO(data))
+        ws0.append(["№", "Sarlavha", "Matn"])
+        for i, sl in enumerate(prs.slides, 1):
+            texts = []
+            for sh in sl.shapes:
+                if getattr(sh, "has_table", False) and sh.has_table:
+                    tables.append((f"Slayd {i}", [[c.text.strip() for c in r.cells] for r in sh.table.rows]))
+                elif sh.has_text_frame and sh.text_frame.text.strip():
+                    texts.append(sh.text_frame.text.strip())
+            ws0.append([i, texts[0] if texts else "", "\n".join(texts[1:])])
+    else:
+        from docx import Document
+        d = Document(io.BytesIO(data))
+        ws0.append(["№", "Bo'lim", "Matn"])
+        k, head = 0, ""
+        for p in d.paragraphs:
+            t = p.text.strip()
+            if not t:
+                continue
+            if p.style.name.lower().startswith(("heading", "title", "заголов")):
+                head = t
+                continue
+            k += 1
+            ws0.append([k, head, t])
+        for j, tb in enumerate(d.tables, 1):
+            tables.append((f"Jadval {j}", [[c.text.strip() for c in r.cells] for r in tb.rows]))
+    bold, fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="2F5597")
+    for c in ws0[1]:
+        c.font, c.fill = bold, fill
+    ws0.column_dimensions["A"].width, ws0.column_dimensions["B"].width, ws0.column_dimensions["C"].width = 6, 40, 90
+    for row in ws0.iter_rows(min_row=2):
+        for c in row:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+    for nm, rows in tables:
+        ws = wb.create_sheet(nm[:31])
+        for r in rows:
+            ws.append(r)
+        if rows:
+            for c in ws[1]:
+                c.font, c.fill = bold, fill
+            for ci in range(1, max(len(r) for r in rows) + 1):
+                ws.column_dimensions[get_column_letter(ci)].width = min(60, max(10, max(len(str(r[ci - 1])) if ci <= len(r) else 0 for r in rows) + 2))
+            for row in ws.iter_rows(min_row=1):
+                for c in row:
+                    c.alignment = Alignment(wrap_text=True, vertical="top")
+    if tables:  # jadvallar bo'lsa — ular birinchi
+        wb.move_sheet("Mazmun", offset=len(tables))
+        wb.active = 0
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+async def to_xlsx(data: bytes, name: str) -> bytes:
+    return await asyncio.to_thread(_to_xlsx_sync, data, name)
