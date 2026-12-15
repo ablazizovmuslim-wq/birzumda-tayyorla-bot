@@ -678,7 +678,7 @@ def set_ig(uid: int, ig: str | None = None, status: str | None = None):
 
 
 def calc_price(uid: int, price: int, promo_pct: int = 0, use_bonus: bool = False, qty: int = 1) -> dict:
-    """Chegirmalar: guruh → sodiqlik → do'st → promokod → bonus. Jami ko'pi bilan MAX_DISCOUNT_PCT%."""
+    """Chegirmalar: guruh → sodiqlik → do'st → promokod (jami ko'pi bilan MAX_DISCOUNT_PCT%) → bonus (limitdan tashqari)."""
     total = price * max(1, qty)
     res = {"full_price": total, "unit": price, "qty": qty, "group_off": 0, "grp_pct": 0, "loyalty_off": 0, "loy_pct": 0,
            "welcome": 0, "promo_off": 0, "bonus_used": 0, "discount": 0, "price": total, "ig_off": 0}
@@ -697,7 +697,9 @@ def calc_price(uid: int, price: int, promo_pct: int = 0, use_bonus: bool = False
     if promo_pct:
         res["promo_off"] = min(total * promo_pct // 100, cap - used); used += res["promo_off"]
     if use_bonus:
-        res["bonus_used"] = max(0, min(bonus_balance(uid), total * BONUS_MAX_PCT // 100, cap - used)); used += res["bonus_used"]
+        # 💰 bonus — mijozning o'z puli: chegirma limiti to'lgan bo'lsa ham qolgan narxning BONUS_MAX_PCT% igacha ishlaydi
+        room = max(cap - used, (total - used) * BONUS_MAX_PCT // 100)
+        res["bonus_used"] = max(0, min(bonus_balance(uid), total * BONUS_MAX_PCT // 100, room)); used += res["bonus_used"]
     res["discount"] = used
     res["price"] = total - used
     return res
