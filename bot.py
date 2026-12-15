@@ -544,6 +544,14 @@ BAUTO_TX = {
                "en": "✅ Bonus will now be spent automatically", "ky": "✅ Эми бонус автоматтык түрдө колдонулат"},
     "set_off": {"uz": "🏦 Bonus yig'iladi, buyurtmada ishlatilmaydi", "ru": "🏦 Бонус будет копиться и не тратиться",
                 "en": "🏦 Bonus will be saved, not spent", "ky": "🏦 Бонус чогулат, колдонулбайт"},
+    "set_on0": {"uz": "✅ Yoqildi. Lekin hozir balansingiz 0 so'm. Do'stingizni taklif qiling — u to'lov qilganda sizga {sum} bonus tushadi va avtomatik ishlatiladi.",
+                "ru": "✅ Включено. Но сейчас на балансе 0 сум. Пригласите друга — когда он оплатит, вы получите {sum} бонуса.",
+                "en": "✅ On. But your balance is 0 now. Invite a friend — when they pay, you get a {sum} bonus.",
+                "ky": "✅ Күйгүзүлдү. Бирок азыр балансыңыз 0. Досуңузду чакырыңыз — ал төлөгөндө сизге {sum} бонус түшөт."},
+    "empty": {"uz": "💰 Bonus balansingiz: 0 so'm. Bonus olish uchun do'stingizni taklif qiling: /bonus",
+              "ru": "💰 Ваш бонусный баланс: 0 сум. Чтобы получить бонус, пригласите друга: /bonus",
+              "en": "💰 Your bonus balance is 0. Invite a friend to earn a bonus: /bonus",
+              "ky": "💰 Бонус балансыңыз: 0. Бонус алуу үчүн досуңузду чакырыңыз: /bonus"},
     "line": {"uz": "\n\n💰 <b>Bonusni ishlatish:</b> {st}\n<i>Yoqsangiz — har buyurtmada bonus narxdan ayiriladi. O'chirsangiz — yig'ilib boradi.</i>",
              "ru": "\n\n💰 <b>Трата бонуса:</b> {st}\n<i>Включено — бонус вычитается из каждого заказа. Выключено — копится.</i>",
              "en": "\n\n💰 <b>Spending bonus:</b> {st}\n<i>On — bonus is deducted from every order. Off — it keeps adding up.</i>",
@@ -2653,8 +2661,11 @@ async def show_confirm(m: Message, state: FSMContext):
             lines.append(f"{tr(lang, 'f_bonus')}: −{money(calc['bonus_used'], lang)}")
     if sub_line:
         lines.append(sub_line)
+    use_b = data.get("use_bonus", bonus_auto(uid))
+    if price and use_b and not free and not sub_use and not bonus_balance(uid):
+        lines.append(_bx("empty", lang))  # bonus yoqilgan, lekin balans bo'sh — mijoz sababini ko'rsin
     price_block = (("\n".join(lines) + "\n" if lines else "")
-                   + f"{E['money']} {tr(lang, 'f_total')}: <b>{money(calc['price'], lang)}</b>")
+                   + f"{E['money']} {tr(lang, 'f_total')}: <b>{som(0, lang) if free or sub_use else money(calc['price'], lang)}</b>")
     txt = (f"{tr(lang, 'confirm_title')}\n\n"
            f"📦 {label}\n{tr(lang, 'f_topic')}: {html.escape(data['topic'])}\n"
            + (f"{tr(lang, 'f_details')}: {html.escape(data['details'])}\n" if data.get("details") else "")
@@ -2668,7 +2679,7 @@ async def show_confirm(m: Message, state: FSMContext):
         txt += "\n" + tr(lang, "admin_price")
     elif can_turtle and tk != "add":
         txt += "\n\n" + ttr(lang, "hint", sum=money(TURTLE_ADDON, lang))
-    kb = confirm_kb(bool(price), promo, bonus_balance(uid), data.get("use_bonus", bonus_auto(uid)),
+    kb = confirm_kb(bool(price), promo, 0 if free or sub_use else bonus_balance(uid), use_b,
                     lang, ("on" if tk == "add" else "") if can_turtle else None, qty,
                     preview=qty == 1 and AG.AUTO_SERVICES.get(data["aud"], {}).get(data["svc"]) == "slides" and data.get("pkg") != "oddiy")
     if price and IG_PCT and not sub_use and not free and not ig_ok(uid):
@@ -3338,6 +3349,9 @@ async def bauto_toggle(c: CallbackQuery):
                                   link_preview_options=LinkPreviewOptions(is_disabled=True))
     except Exception:
         pass
+    if on and not bonus_balance(uid):
+        await c.answer(_bx("set_on0", lang).format(sum=som(REF_BONUS, lang))[:200], show_alert=True)
+        return
     await c.answer(_bx("set_on" if on else "set_off", lang), show_alert=True)
 
 
@@ -8240,7 +8254,7 @@ def site_order_price(uid: int, aud: str, svc: str, pkg: str, urgent: bool, turtl
     if price and tk == "add":
         price += TURTLE_ADDON
     p = get_promo(promo) if promo else None
-    calc = calc_price(uid, price, p["percent"] if p else 0, False, 1)
+    calc = calc_price(uid, price, p["percent"] if p else 0, bonus_auto(uid), 1)
     calc.update(pkg=pkg, promo=promo if p else "", promo_ok=bool(p), quote=not price, turtle=bool(turtle))
     return calc
 
@@ -8263,7 +8277,7 @@ def register_site_orders(app: web.Application, bot: Bot, read_token):
         if calc is None:
             return web.json_response({"error": "not_found"}, status=404)
         return web.json_response({k: calc[k] for k in ("price", "full_price", "discount", "promo_ok", "quote", "loyalty_off",
-                                                        "welcome", "promo_off")})
+                                                        "welcome", "promo_off", "bonus_used")})
 
     async def create(request):
         uid = read_token(request)
@@ -8282,9 +8296,11 @@ def register_site_orders(app: web.Application, bot: Bot, read_token):
         user = type("SiteUser", (), {"id": uid, "username": u["username"] or "", "full_name": u["full_name"] or ""})()
         data = dict(aud=aud, svc=svc, pkg=calc["pkg"], topic=topic, details=(str(d.get("details", "")).strip()[:1000] + " [🌐 sayt]").strip(),
                     deadline="urgent" if urgent else "normal", turtle=turtle, price=calc["price"], full_price=calc["full_price"],
-                    discount=calc["discount"], promo=calc["promo"], bonus_used=0, welcome=calc["welcome"])
+                    discount=calc["discount"], promo=calc["promo"], bonus_used=calc["bonus_used"], welcome=calc["welcome"])
         if calc["quote"]:
-            data.update(price=0, full_price=0, discount=0, welcome=0, promo="")
+            data.update(price=0, full_price=0, discount=0, bonus_used=0, welcome=0, promo="")
+        if data["bonus_used"] and not take_bonus(uid, data["bonus_used"]):  # balans o'zgargan — bonussiz
+            data.update(price=data["price"] + data["bonus_used"], discount=data["discount"] - data["bonus_used"], bonus_used=0)
         oid = create_order(data, user)
         if data["promo"]:
             use_promo(data["promo"])
