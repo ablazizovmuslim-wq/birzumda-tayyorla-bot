@@ -69,7 +69,7 @@ BOT_NAME = os.getenv("BOT_NAME", "Birzumda Taqdimot")
 URGENT_EXTRA = 0.5  # shoshilinch: +50%
 # --- referal / bonus / aksiya
 BOT_USERNAME = os.getenv("BOT_USERNAME", "Birzumda_Tayyorla_bot")
-NAMUNA_URL = os.getenv("NAMUNA_URL", "https://t.me/Tayyorla_namuna")  # 📢 namunalar va otzivlar guruhi
+NAMUNA_URL = os.getenv("NAMUNA_URL", "https://t.me/Birzumda_namuna")  # 📢 namunalar va otzivlar guruhi
 NAMUNA_BTN = {"uz": "⭐ Namunalar va otzivlar", "ru": "⭐ Примеры и отзывы", "en": "⭐ Samples & reviews",
               "ky": "⭐ Үлгүлөр жана пикирлер"}
 
@@ -1195,7 +1195,7 @@ async def lang_set(c: CallbackQuery, state: FSMContext):
         if sb > 0:
             add_bonus(c.from_user.id, sb)
             await c.message.answer(START_BONUS_TX[lang].format(sum=money(sb, lang), pct=BONUS_MAX_PCT))
-        await ask_gender(c.message, lang, first=True)
+        await send_welcome(c.message, c.from_user, lang)  # 👧👦 jins — faqat Mini App ichida so'raladi
     else:
         await c.message.answer(tr(lang, "lang_set"), reply_markup=MAIN_KBS[lang])
 
@@ -3078,11 +3078,11 @@ def payment_text(oid: int, price: int, lang: str = DEFAULT_LANG) -> str:
 
 
 TRUST_TX = {
-    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — @Tayyorla_namuna kanalimizda 👇",
+    "uz": ("⭐ <b>Ishonchingiz komil bo'lsin!</b>\nBajarilgan ishlarimiz (slaydlar, narxlari) va mijozlarimiz fikrlari — @Birzumda_namuna kanalimizda 👇",
            "⭐ Bajarilgan ishlar va otzivlar"),
-    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашем канале @Tayyorla_namuna 👇",
+    "ru": ("⭐ <b>Будьте уверены!</b>\nНаши готовые работы (слайды, цены) и отзывы клиентов — в нашем канале @Birzumda_namuna 👇",
            "⭐ Готовые работы и отзывы"),
-    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our channel @Tayyorla_namuna 👇",
+    "en": ("⭐ <b>Shop with confidence!</b>\nOur finished works (slides, prices) and client reviews are in our channel @Birzumda_namuna 👇",
            "⭐ Finished works & reviews"),
 }
 
@@ -7078,7 +7078,7 @@ def panel_text() -> str:
 
 
 # ------------------------------------------------------------------ 📢 Namunalar guruhi (mavzular bo'yicha)
-NAMUNA_CHAT = os.getenv("NAMUNA_CHAT", "@Tayyorla_namuna")  # @username yoki -100... ID
+NAMUNA_CHAT = os.getenv("NAMUNA_CHAT", "@Birzumda_namuna")  # @username yoki -100... ID
 NAMUNA_REVIEWS = int(os.getenv("NAMUNA_REVIEWS", "17"))
 NAMUNA_TOPIC = {"s": {"taqdimot": 3, "mustaqil": 9, "kurs": 10, "referat": 11, "maqola": 12, "amaliy": 14, "portfolio": 15, "bmi": 3, "bmireja": 10},
                 "t": {"dars": 3, "tadbir": 3, "portfolio": 15, "maqola": 12, "oum": 16, "ishlanma": 16, "test": 16,
