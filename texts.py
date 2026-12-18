@@ -4,7 +4,7 @@ Matn ichida {e[kalit]} — premium emoji (bot.py dagi pe() orqali qo'yiladi),
 {nom} — o'zgaruvchilar (summa, raqam va h.k.).
 """
 
-LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча"}
+LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча", "kk": "🇰🇿 Қазақша", "tg": "🇹🇯 Тоҷикӣ"}
 DEFAULT_LANG = "uz"
 
 # ------------------------------------------------------------------ menyu tugmalari
@@ -583,8 +583,11 @@ BRIEF_Q = {
     "pages": {"uz": "📄 <b>Hajmi</b> — necha bet?", "ru": "📄 <b>Объём</b> — сколько страниц?", "en": "📄 <b>Length</b> — how many pages?",
               "opts": {"uz": ["10", "15", "20", "30"], "ru": ["10", "15", "20", "30"], "en": ["10", "15", "20", "30"]}},
     "wlang": {"uz": "🌐 Ish <b>qaysi tilda</b> bo'lsin?", "ru": "🌐 На <b>каком языке</b> работа?", "en": "🌐 <b>Which language</b> should the work be in?",
-              "opts": {"uz": ["O'zbekcha", "Ruscha", "Inglizcha", "Qirg'izcha"], "ru": ["Узбекский", "Русский", "Английский", "Кыргызский"],
-                       "en": ["Uzbek", "Russian", "English", "Kyrgyz"], "ky": ["Өзбекче", "Орусча", "Англисче", "Кыргызча"]}},
+              "opts": {"uz": ["O'zbekcha", "Ruscha", "Inglizcha", "Qirg'izcha", "Qozoqcha", "Tojikcha"],
+                       "ru": ["Узбекский", "Русский", "Английский", "Кыргызский", "Казахский", "Таджикский"],
+                       "en": ["Uzbek", "Russian", "English", "Kyrgyz", "Kazakh", "Tajik"], "ky": ["Өзбекче", "Орусча", "Англисче", "Кыргызча", "Казакча", "Тажикче"],
+                       "kk": ["Өзбекше", "Орысша", "Ағылшынша", "Қырғызша", "Қазақша", "Тәжікше"],
+                       "tg": ["Ӯзбекӣ", "Русӣ", "Англисӣ", "Қирғизӣ", "Қазоқӣ", "Тоҷикӣ"]}},
     "title": {"uz": "🎓 <b>Titul (muqova) uchun</b>: F.I.Sh, guruh, OTM, o'qituvchi\n<i>Masalan: Aliyev Ali, 101-guruh, ADPI, o'qituvchi Karimova N.</i>",
               "ru": "🎓 <b>Для титульного листа</b>: ФИО, группа, вуз, преподаватель\n<i>Например: Алиев Али, группа 101, АДПИ, преподаватель Каримова Н.</i>",
               "en": "🎓 <b>For the title page</b>: full name, group, university, teacher\n<i>E.g. Ali Aliyev, group 101, ADPI, teacher N. Karimova</i>"},
@@ -876,7 +879,7 @@ TPL_TX = {
 
 
 def tpl_label(n: int, lang: str) -> str:
-    return f"№{n} {TPL[n].get(lang) or (TPL[n].get('ru') if lang == 'ky' else None) or TPL[n]['uz']}"
+    return f"№{n} {TPL[n].get(lang) or (TPL[n].get('ru') if lang in ('ky', 'kk', 'tg') else None) or TPL[n]['uz']}"
 
 
 # so'rovnomada: rasm albomi + raqamli tugmalar
@@ -884,7 +887,7 @@ BRIEF_Q["style"] = {
     "uz": "🎨 <b>Dizayn shablonini tanlang</b> (yuqoridagi rasmlardan):",
     "ru": "🎨 <b>Выберите шаблон дизайна</b> (на картинках выше):",
     "en": "🎨 <b>Choose a design template</b> (pictures above):",
-    "opts": {lg: [tpl_label(n, lg) for n in TPL] + [TPL_ANY.get(lg) or TPL_ANY["ru"]] for lg in ("uz", "ru", "en", "ky")},
+    "opts": {lg: [tpl_label(n, lg) for n in TPL] + [TPL_ANY.get(lg) or TPL_ANY["ru"]] for lg in ("uz", "ru", "en", "ky", "kk", "tg")},
 }
 BRIEF_Q["cover"] = {
     "uz": "📄 <b>Muqova shablonini tanlang</b> (yuqoridagi rasmlardan):",

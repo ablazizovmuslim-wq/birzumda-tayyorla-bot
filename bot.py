@@ -819,17 +819,38 @@ def mkb(uid: int):
     return MAIN_KBS[lang]
 
 
+_BTN_SETS: list = []  # (kalit, to'plam) — avto-tarjimadan keyin yangi tillar matni qo'shiladi
+
+
 def btn_texts(key: str) -> set:
     """Pastki tugma matni barcha tillarda (premium ikonka bo'lsa emojisiz ham)."""
     out = set()
     for lang in LANGS:
-        t = BTN[key][lang]
-        out |= {t, _strip_emoji(t)}
+        t = BTN[key].get(lang)
+        if t:
+            out |= {t, _strip_emoji(t)}
+    _BTN_SETS.append((key, out))
     return out
 
 
+def btn_sets_refresh():
+    for key, st in _BTN_SETS:
+        for lang in LANGS:
+            t = BTN[key].get(lang)
+            if t:
+                st |= {t, _strip_emoji(t)}
+    try:
+        for k in ("app", "order", "prices", "samples", "bonus", "orders", "contact", "lang", "info", "channel", "shop", "sub"):
+            for lang in LANGS:
+                t = BTN[k].get(lang)
+                if t:
+                    MENU_TEXTS.update({t, _strip_emoji(t)})
+    except NameError:
+        pass
+
+
 # til tanlash: animatsion bayroqlar — EMOJI_IDS ga flag_uz / flag_ru / flag_en premium ID qo'shilsa ishlaydi
-LANG_STYLE = {"uz": "success", "ru": "primary", "en": "danger", "ky": "success"}
+LANG_STYLE = {"uz": "success", "ru": "primary", "en": "danger", "ky": "success", "kk": "primary", "tg": "danger"}
 
 
 def ibtn(text, data, style=None, icon=None):
@@ -847,7 +868,8 @@ def ikb(rows):
 
 
 def lang_kb():
-    return ikb([[(name, f"lang:{code}", LANG_STYLE[code], f"flag_{code}")] for code, name in LANGS.items()])
+    btns = [(name, f"lang:{code}", LANG_STYLE.get(code, "primary"), f"flag_{code}") for code, name in LANGS.items()]
+    return ikb([btns[i:i + 2] for i in range(0, len(btns), 2)])
 
 
 def audience_kb(lang: str = DEFAULT_LANG, prefix="aud"):
@@ -6539,7 +6561,7 @@ XT_TX = {
     "fail": {"uz": "😔 Hozir tayyorlab bo'lmadi, birozdan keyin qayta bosing.", "ru": "😔 Сейчас не получилось, попробуйте чуть позже.",
              "en": "😔 Couldn't prepare it now, please try again later."},
 }
-LANG_NAME = {"uz": "o'zbek (lotin)", "ru": "русский", "en": "English", "ky": "кыргыз тили (кирилл)"}
+LANG_NAME = {"uz": "o'zbek (lotin)", "ru": "русский", "en": "English", "ky": "кыргыз тили (кирилл)", "kk": "қазақ тілі (кирилл)", "tg": "забони тоҷикӣ (кириллӣ)"}
 XT_SCHEMA = {
     "les": {"type": "object", "additionalProperties": False, "required": ["goals", "stages", "homework"], "properties": {
         "goals": {"type": "array", "items": {"type": "string"}},
@@ -6570,7 +6592,7 @@ def _lg(d: dict, lang: str):
     if lang in d:
         return d[lang]
     ru = d.get("ru", d.get("uz"))
-    return _KY_MAP.get(ru, ru) if isinstance(ru, str) else ru
+    return _TRMAP.get(lang, {}).get(ru, ru) if isinstance(ru, str) else ru
 
 
 def xt_docx(kind: str, d: dict, o, lang: str) -> bytes:
@@ -8709,7 +8731,7 @@ TOOL_TX = {
     "done_imp": {"uz": "✍️ <b>Yaxshilangan matn</b>", "ru": "✍️ <b>Улучшенный текст</b>", "en": "✍️ <b>Improved text</b>"},
     "done_tr": {"uz": "🌐 <b>Tarjima</b>", "ru": "🌐 <b>Перевод</b>", "en": "🌐 <b>Translation</b>"},
 }
-TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча"}
+TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча", "kk": "🇰🇿 Қазақша", "tg": "🇹🇯 Тоҷикӣ"}
 
 
 def tool_btn(k: str, lang: str) -> str:
@@ -9911,6 +9933,7 @@ def make_web_app(bot: Bot | None = None):
 
     app.router.add_get("/builder", builder_page)
     app.router.add_post("/api/ky", ky_api)
+    app.router.add_post("/api/tr", ky_api)
     app.router.add_get("/builder.html", builder_page)
     if bot is not None:
         def _cors(h):
@@ -10067,7 +10090,7 @@ async def builder_api(request, bot: Bot):
         _BLD_STAGE[tok] = (now, slides[:40], str(body.get("name") or "Taqdimot"))
         return web.json_response({"tok": tok})
     uid = int(u["id"])
-    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else L(uid)
+    lang = body.get("lang") if body.get("lang") in LANGS else L(uid)
     err = await builder_deliver(bot, uid, slides, body.get("name"), lang)
     if err:
         return web.json_response({"error": err}, status=429 if err == "limit" else 500)
@@ -10094,7 +10117,7 @@ async def builder_ai(request):
     except Exception:
         return web.json_response({"error": "bad_json"}, status=400)
     u = webapp_user(body.get("initData"))
-    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en", "ky") else "uz"
+    lang = body.get("lang") if body.get("lang") in LANGS else "uz"
     if u:
         uid = int(u["id"])
         key = f"tool_{uid}_{local_now():%Y-%m-%d}"
@@ -10149,8 +10172,17 @@ class RetryMiddleware:
 
 # ================================================================== 🇰🇬 qirg'iz tili: matnlar avtomatik tarjima (bir marta, keshlanadi)
 KY_KEY = "ky_map_v1"
-_KY_MAP: dict = {}
-_KY_AUTO: set = set()
+AUTO_LANGS = {  # 🇰🇬🇰🇿🇹🇯 ruschadan avtomatik tarjima qilinadigan tillar
+    "ky": ("ky_map_v1", "Сен кесипкөй котормочусуң. Берилген орусча тексттерди КЫРГЫЗ тилине (кирилл) которуп бер."),
+    "kk": ("kk_map_v1", "Сен кәсіби аудармашысың. Берілген орысша мәтіндерді ҚАЗАҚ тіліне (кирилл) аудар."),
+    "tg": ("tg_map_v1", "Ту тарҷумони касбӣ ҳастӣ. Матнҳои русиро ба забони ТОҶИКӢ (кириллӣ) тарҷума кун."),
+}
+AUTO_RULES = (" Эрежелер / Rules: HTML tags (<b>, <i>, <code>, <a ...>), {placeholders}, emoji, commands (/start) and numbers must stay UNCHANGED; "
+              "do not translate names (Birzumda, Telegram, Payme, Click, PowerPoint, Word, PDF, Excel). Natural, simple language. "
+              "Return ONLY a JSON array — each element is the translation of the corresponding input, same order.")
+_TRMAP: dict = {lg: {} for lg in AUTO_LANGS}
+_KY_MAP = _TRMAP["ky"]
+_AUTO_IDS: set = set()
 
 
 def _ky_walk(obj, fn, depth=0):
@@ -10174,107 +10206,125 @@ def _ky_roots():
     out = []
     for mod in (_T, sys.modules[__name__]):
         for nm, v in vars(mod).items():
-            if nm.isupper() and isinstance(v, (dict, list, tuple)) and nm not in ("LANGS", "COMMANDS"):
+            if nm.isupper() and isinstance(v, (dict, list, tuple)) and nm not in ("LANGS", "COMMANDS", "AUTO_LANGS", "_TRMAP"):
                 out.append(v)
     return out
 
 
-def _ky_val(ru):
+def _tr_val(ru, mp: dict):
     if isinstance(ru, str):
-        return _KY_MAP.get(ru, ru)
+        return mp.get(ru, ru)
     if isinstance(ru, list):
-        return [_KY_MAP.get(x, x) if isinstance(x, str) else x for x in ru]
+        return [mp.get(x, x) if isinstance(x, str) else x for x in ru]
     if isinstance(ru, tuple):
-        return tuple(_KY_MAP.get(x, x) if isinstance(x, str) else x for x in ru)
+        return tuple(mp.get(x, x) if isinstance(x, str) else x for x in ru)
     return ru
 
 
-def ky_fill(force: bool = False):
-    """Har bir lug'atga "ky" qo'shadi: tarjima bo'lsa — tarjima, bo'lmasa — ruscha (vaqtincha)."""
+def auto_fill(lg: str, force: bool = False):
+    """Har bir lug'atga lg qo'shadi: tarjima bo'lsa — tarjima, bo'lmasa — ruscha (vaqtincha)."""
+    mp = _TRMAP[lg]
+
     def f(d):
-        if "ky" not in d or (force and id(d) in _KY_AUTO):
-            d["ky"] = _ky_val(d["ru"])
-            _KY_AUTO.add(id(d))  # belgi lug'at ichiga yozilmaydi (aks holda .items() buziladi)
+        if lg not in d or (force and (lg, id(d)) in _AUTO_IDS):
+            d[lg] = _tr_val(d["ru"], mp)
+            _AUTO_IDS.add((lg, id(d)))  # belgi lug'at ichiga yozilmaydi (aks holda .items() buziladi)
     for r in _ky_roots():
         _ky_walk(r, f)
-    COMMANDS["ky"] = [(c, _KY_MAP.get(dd, dd)) for c, dd in COMMANDS.get("ru", [])]
-    MAIN_KBS["ky"] = main_kb("ky")
+    COMMANDS[lg] = [(c, mp.get(dd, dd)) for c, dd in COMMANDS.get("ru", [])]
+    MAIN_KBS[lg] = main_kb(lg)
+    _ADMIN_KBS.pop(lg, None)
+    btn_sets_refresh()
 
 
-def _ky_strings() -> list:
-    acc = set()
+def ky_fill(force: bool = False):
+    for lg in AUTO_LANGS:
+        auto_fill(lg, force)
+
+
+def _auto_strings(lg: str) -> list:
+    acc, mp = set(), _TRMAP[lg]
 
     def f(d):
         ru = d.get("ru")
         for x in ([ru] if isinstance(ru, str) else list(ru) if isinstance(ru, (list, tuple)) else []):
-            if isinstance(x, str) and x.strip() and x not in _KY_MAP and re.search(r"[А-Яа-яЁё]", x):
+            if isinstance(x, str) and x.strip() and x not in mp and re.search(r"[А-Яа-яЁё]", x):
                 acc.add(x)
     for r in _ky_roots():
         _ky_walk(r, f)
     for _, dd in COMMANDS.get("ru", []):
-        if dd not in _KY_MAP:
+        if dd not in mp:
             acc.add(dd)
     return sorted(acc)
 
 
+def auto_load():
+    for lg, (key, _) in AUTO_LANGS.items():
+        try:
+            _TRMAP[lg].update(json.loads(get_setting(key) or "{}"))
+        except Exception:
+            pass
+
+
 async def ky_translate(bot: Bot | None = None):
-    """Ruscha matnlarni qirg'izchaga (Haiku) — faqat yangilarini; natija bazada saqlanadi."""
-    global _KY_MAP
-    try:
-        _KY_MAP = json.loads(get_setting(KY_KEY) or "{}")
-    except Exception:
-        _KY_MAP = {}
+    """Ruscha matnlarni ky/kk/tg ga (arzon model) — faqat yangilarini; natija bazada saqlanadi."""
+    auto_load()
     ky_fill(force=True)
-    todo = _ky_strings()
-    if not todo or not AG.API_KEY:
+    if not AG.API_KEY:
         return
-    logging.info("🇰🇬 qirg'izcha tarjima: %s ta matn", len(todo))
-    await ky_batch(todo)
-    ky_fill(force=True)
+    for lg in AUTO_LANGS:
+        todo = _auto_strings(lg)
+        if not todo:
+            continue
+        logging.info("🌐 %s tarjima: %s ta matn", lg, len(todo))
+        await ky_batch(todo, lg)
+        auto_fill(lg, force=True)
+        logging.info("🌐 %s tarjima tayyor: %s ta", lg, len(_TRMAP[lg]))
     if bot:
         await set_commands(bot)
-    logging.info("🇰🇬 tarjima tayyor: %s ta", len(_KY_MAP))
 
 
-async def ky_batch(todo: list):
-    """Ruscha matnlar ro'yxatini qirg'izchaga (40 tadan) — _KY_MAP ga yozadi va bazada saqlaydi."""
-    sysmsg = ("Сен кесипкөй котормочусуң. Берилген орусча тексттерди КЫРГЫЗ тилине (кирилл) которуп бер. Эрежелер: HTML тегдерин (<b>, <i>, "
-              "<code>, <a ...>) жана {placeholder} лорду, эмодзилерди, буйруктарды (/start) жана сандарды ӨЗГӨРТПӨ; аталыштарды (Birzumda, "
-              "Telegram, Payme, PowerPoint, Word, PDF) которбо. Жөнөкөй, табигый кыргыз тилинде жаз. Жоопту ГАНА JSON массив кылып бер: "
-              "ар бир элемент — тиешелүү котормо, ошол эле тартипте.")
+async def ky_batch(todo: list, lg: str = "ky"):
+    """Ruscha matnlar ro'yxatini lg tiliga (40 tadan) — _TRMAP[lg] ga yozadi va bazada saqlaydi."""
+    key, head = AUTO_LANGS[lg]
+    mp = _TRMAP[lg]
     for i in range(0, len(todo), 40):
         chunk = todo[i:i + 40]
-        raw = await tool_ai(sysmsg, json.dumps(chunk, ensure_ascii=False), 8000)
+        raw = await tool_ai(head + AUTO_RULES, json.dumps(chunk, ensure_ascii=False), 8000)
         try:
             arr = json.loads(raw[raw.index("["): raw.rindex("]") + 1])
         except Exception:
-            logging.warning("ky tarjima: JSON emas (%s)", raw[:120])
+            logging.warning("%s tarjima: JSON emas (%s)", lg, (raw or "")[:120])
             continue
         if len(arr) != len(chunk):
             continue
-        for ru, ky in zip(chunk, arr):
-            if isinstance(ky, str) and ky.strip() and set(re.findall(r"\{\w*\}", ru)) == set(re.findall(r"\{\w*\}", ky)) \
-                    and ru.count("<") == ky.count("<"):
-                _KY_MAP[ru] = ky
-        set_setting(KY_KEY, json.dumps(_KY_MAP, ensure_ascii=False))
+        for ru, tx in zip(chunk, arr):
+            if isinstance(tx, str) and tx.strip() and set(re.findall(r"\{\w*\}", ru)) == set(re.findall(r"\{\w*\}", tx)) \
+                    and ru.count("<") == tx.count("<"):
+                mp[ru] = tx
+        set_setting(key, json.dumps(mp, ensure_ascii=False))
         await asyncio.sleep(0.5)
 
 
 async def ky_api(request):
-    """🇰🇬 Mini App matnlari uchun: ruscha → qirg'izcha (kesh + yangilarini tarjima, kunlik chegara)."""
+    """🌐 Mini App matnlari uchun: ruscha → ky/kk/tg (kesh + yangilarini tarjima, kunlik chegara)."""
     try:
         body = await request.json()
         strings = [x for x in (body.get("strings") or []) if isinstance(x, str) and 0 < len(x) <= 800][:1500]
+        lg = body.get("lang") or request.query.get("lang") or "ky"
     except Exception:
         return web.json_response({"error": "bad"}, status=400)
-    need = [x for x in strings if x not in _KY_MAP and re.search(r"[А-Яа-яЁё]", x)]
-    key = f"ky_api_{local_now():%Y-%m-%d}"
+    if lg not in AUTO_LANGS:
+        lg = "ky"
+    mp = _TRMAP[lg]
+    need = [x for x in strings if x not in mp and re.search(r"[А-Яа-яЁё]", x)]
+    key = f"{lg}_api_{local_now():%Y-%m-%d}"
     used = int(get_setting(key) or 0)
     if need and used < 3000 and AG.API_KEY:
         need = need[:3000 - used]
         set_setting(key, str(used + len(need)))
-        await ky_batch(need)
-    resp = web.json_response({"map": {x: _KY_MAP[x] for x in strings if x in _KY_MAP}})
+        await ky_batch(need, lg)
+    resp = web.json_response({"map": {x: mp[x] for x in strings if x in mp}})
     resp.headers["Access-Control-Allow-Origin"] = "*"
     return resp
 
@@ -10348,10 +10398,7 @@ async def main():
     dp.include_router(admin_router)
     dp.include_router(hujjatlar.router)
     dp.include_router(router)
-    try:
-        _KY_MAP.update(json.loads(get_setting(KY_KEY) or "{}"))
-    except Exception:
-        pass
+    auto_load()
     ky_fill(force=True)
     await set_commands(bot)
     asyncio.create_task(ky_translate(bot))

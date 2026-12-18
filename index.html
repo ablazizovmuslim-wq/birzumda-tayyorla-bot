@@ -311,7 +311,7 @@ html[data-vibe="boy"] body{background-image:linear-gradient(rgba(95,215,255,.05)
 <!-- HOME -->
 <section class="page on" id="p-home">
   <div class="brand"><div class="logo">B</div><div><div class="k">Birzumda</div><div style="font-weight:800">Tayyorla</div></div>
-    <div class="langs" id="langs"><button class="fl" data-l="uz" aria-label="O'zbekcha"><span>🇺🇿</span></button><button class="fl" data-l="ru" aria-label="Русский"><span>🇷🇺</span></button><button class="fl" data-l="en" aria-label="English"><span>🇬🇧</span></button><button class="fl" data-l="ky" aria-label="Кыргызча"><span>🇰🇬</span></button></div></div>
+    <div class="langs" id="langs"><button class="fl" data-l="uz" aria-label="O'zbekcha"><span>🇺🇿</span></button><button class="fl" data-l="ru" aria-label="Русский"><span>🇷🇺</span></button><button class="fl" data-l="en" aria-label="English"><span>🇬🇧</span></button><button class="fl" data-l="ky" aria-label="Кыргызча"><span>🇰🇬</span></button><button class="fl" data-l="kk" aria-label="Қазақша"><span>🇰🇿</span></button><button class="fl" data-l="tg" aria-label="Тоҷикӣ"><span>🇹🇯</span></button></div></div>
   <div class="card hero">
     <div class="ring"></div>
     <svg class="spark" style="left:62%;top:18px" viewBox="0 0 24 24"><path d="M12 0L14 10 24 12 14 14 12 24 10 14 0 12 10 10Z" fill="#FF8FDA"/></svg>
@@ -416,7 +416,7 @@ html[data-vibe="boy"] body{background-image:linear-gradient(rgba(95,215,255,.05)
   <div class="card" style="margin-bottom:14px"><b data-x="thH">🎨 Rang mavzusi</b><div class="swatches" id="swatches" style="margin-top:12px"></div></div>
   <div class="card" style="margin-bottom:14px">
     <div class="setrow"><div><b data-x="langH">🌐 Til</b><small data-x="langS">Ilova tili</small></div>
-      <div class="langs"><button class="fl" data-l="uz"><span>🇺🇿</span></button><button class="fl" data-l="ru"><span>🇷🇺</span></button><button class="fl" data-l="en"><span>🇬🇧</span></button><button class="fl" data-l="ky"><span>🇰🇬</span></button></div></div>
+      <div class="langs"><button class="fl" data-l="uz"><span>🇺🇿</span></button><button class="fl" data-l="ru"><span>🇷🇺</span></button><button class="fl" data-l="en"><span>🇬🇧</span></button><button class="fl" data-l="ky"><span>🇰🇬</span></button><button class="fl" data-l="kk"><span>🇰🇿</span></button><button class="fl" data-l="tg"><span>🇹🇯</span></button></div></div>
     <div class="setrow"><div><b data-x="anH">✨ Animatsiyalar</b><small data-x="anS">Sekin telefonda o'chirib qo'ying</small></div><div class="tgl" id="tAnim"></div></div>
     <div class="setrow"><div><b data-x="hpH">📳 Titrash (haptic)</b><small data-x="hpS">Bosganda yengil titrash</small></div><div class="tgl" id="tHap"></div></div>
     <div class="setrow"><div><b data-x="fnH">🔠 Katta shrift</b><small data-x="fnS">Matnni kattaroq qilish</small></div><div class="tgl" id="tFont"></div></div>
@@ -519,7 +519,8 @@ const T = {
 };
 /* 🇰🇬 qirg'izcha: ruscha matnlar nusxasi, keyin serverdan tarjima (keshlanadi) */
 function kyCopy(o) { if (Array.isArray(o)) return o.map(kyCopy); if (o && typeof o === "object") { const r = {}; for (const k in o) r[k] = kyCopy(o[k]); return r; } return o; }
-T.ky = kyCopy(T.ru);
+T.ky = kyCopy(T.ru); T.kk = kyCopy(T.ru); T.tg = kyCopy(T.ru);
+const AUTO_L = ["ky", "kk", "tg"];
 const qs = new URLSearchParams(location.search);
 let lang = qs.get('lang') || (() => { try { return localStorage.getItem('lang'); } catch (e) { return null; } })()
   || ((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || 'uz').slice(0, 2);
@@ -543,7 +544,7 @@ function applyLang() {
   if (typeof renderGallery === 'function' && document.getElementById('tplGallery')) renderGallery();
   if (CAT) { renderHome(); const on = document.querySelector('.page.on').id; if (on === 'p-prices') renderPrices(); if (on === 'p-order') renderOrder(); }
 }
-document.querySelectorAll('.fl').forEach(b => b.onclick = () => { lang = b.dataset.l; try { localStorage.setItem('lang', lang); } catch (e) {} hap(); applyLang(); if (lang === 'ky') kyLoad(); });
+document.querySelectorAll('.fl').forEach(b => b.onclick = () => { lang = b.dataset.l; try { localStorage.setItem('lang', lang); } catch (e) {} hap(); applyLang(); if (AUTO_L.indexOf(lang) >= 0) kyLoad(); });
 
 const ICONS = {
   taqdimot: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M7 12l3-3 3 2 4-4"/>',
@@ -635,7 +636,7 @@ let FF = false;
 const ffPk = (svc, k) => FF && ['taqdimot', 'dars'].includes(svc) && ['oddiy', 'start'].includes(k);
 const ffP = (v, short) => `<span style="display:inline-flex;flex-direction:column;align-items:flex-end;white-space:nowrap;line-height:1.15"><s style="opacity:.55;font-weight:400;font-size:.85em">${short ? v.replace(' ' + t('cur'), '') : v}</s><span style="color:#22c55e">🎁 0</span></span>`;
 const ffHit = () => FF && ['taqdimot', 'dars'].includes(order.svc) && ['oddiy', 'start'].includes(order.pkg) && order.deadline !== 'urgent';
-const FFTX = { uz: "🎁 0 so'm — sovg'a", ru: '🎁 0 сум — подарок', en: '🎁 0 — a gift', ky: '🎁 0 сом — белек' };
+const FFTX = { uz: "🎁 0 so'm — sovg'a", ru: '🎁 0 сум — подарок', en: '🎁 0 — a gift', ky: '🎁 0 сом — белек', kk: '🎁 0 — сыйлық', tg: '🎁 0 — тӯҳфа' };
 function price() {
   const s = CAT[order.aud].services[order.svc]; if (!s) return 0;
   let p = s.packages ? (order.pkg ? s.packages[order.pkg][1] : 0) : s.price;
@@ -749,22 +750,23 @@ const X = {
        plans:{day:["Daily","1 day"],week:["Weekly","7 days"],month:["Monthly","30 days"],year:["Yearly","365 days"]}, works:"free works a day · refills every 24h", disc:"Other works −30%",
        fast:"Ready in minutes", best:"Best value", buy:"Choose", themes:{purple:"Purple",pink:"Pink",blue:"Deep blue",emerald:"Emerald",gold:"Gold",red:"Red",teal:"Teal",light:"Light"}}
 };
-X.ky = kyCopy(X.ru);
+X.ky = kyCopy(X.ru); X.kk = kyCopy(X.ru); X.tg = kyCopy(X.ru);
 const x = k => (X[lang] || X.uz)[k] ?? X.uz[k];
 function kyWalk(src, dst, f) { for (const k in src) { const v = src[k];
   if (typeof v === "string") { if (/[А-Яа-яЁё]/.test(v)) f(v, dst, k); } else if (v && typeof v === "object") kyWalk(v, dst ? dst[k] : null, f); } }
-function kyApply(map) { [[T.ru, T.ky], [X.ru, X.ky]].forEach(([s, d]) => kyWalk(s, d, (v, o, k) => { if (o && map[v]) o[k] = map[v]; })); }
+function kyApply(map, lg) { [[T.ru, T[lg]], [X.ru, X[lg]]].forEach(([s, d]) => kyWalk(s, d, (v, o, k) => { if (o && map[v]) o[k] = map[v]; })); }
 async function kyLoad() {
-  let map = {}; try { map = JSON.parse(localStorage.getItem("kyMap") || "{}"); } catch (e) {}
-  kyApply(map);
+  const lg = lang; if (AUTO_L.indexOf(lg) < 0) return;
+  let map = {}; try { map = JSON.parse(localStorage.getItem(lg + "Map") || "{}"); } catch (e) {}
+  kyApply(map, lg);
   const need = []; [T.ru, X.ru].forEach(s => kyWalk(s, null, v => { if (!map[v] && need.indexOf(v) < 0) need.push(v); }));
   if (!need.length) return;
-  try { const r = await fetch("/api/ky", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({strings: need})});
-    const d = await r.json(); Object.assign(map, d.map || {}); try { localStorage.setItem("kyMap", JSON.stringify(map)); } catch (e) {}
-    kyApply(map); if (lang === "ky") applyLang();
+  try { const r = await fetch("/api/tr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({strings: need, lang: lg})});
+    const d = await r.json(); Object.assign(map, d.map || {}); try { localStorage.setItem(lg + "Map", JSON.stringify(map)); } catch (e) {}
+    kyApply(map, lg); if (lang === lg) applyLang();
   } catch (e) {}
 }
-if (lang === "ky") kyLoad().then(() => applyLang());
+if (AUTO_L.indexOf(lang) >= 0) kyLoad().then(() => applyLang());
 const PLANS = [["day",15000,5],["week",29000,5],["month",69000,5],["year",249000,5]];
 const THEMES = [["purple","#A06BFF","#0B0812"],["blue","#4D7CFF","#060B18"],["emerald","#2FD08A","#04110B"],["gold","#E6B54A","#100C04"],["pink","#FF6FB5","#14070F"],
                 ["red","#FF5A6E","#12060A"],["teal","#27C7D9","#041113"],["light","#8B4DFF","#F8F5FF"]];
@@ -874,7 +876,7 @@ applyLang = function () { _applyLang(); applyX(); };
 const _go = go;
 go = function (p) { _go(p); if (p === "sub") renderPlans(); if (p === "set") renderSettings(); };
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => { tapSound("nav"); go(b.dataset.p); });
-document.querySelectorAll("#p-set .fl").forEach(b => b.onclick = () => { lang = b.dataset.l; ls("lang", lang); hap(); applyLang(); if (lang === "ky") kyLoad(); });
+document.querySelectorAll("#p-set .fl").forEach(b => b.onclick = () => { lang = b.dataset.l; ls("lang", lang); hap(); applyLang(); if (AUTO_L.indexOf(lang) >= 0) kyLoad(); });
 /* har bosishda: press + ripple + haptic (sichqoncha va barmoq) */
 const SEL = ".btn,.card,.tile,.chip,.plan,.sw,.fl,nav button,.tp,.pk div,.seg button,.tgl";
 document.addEventListener("pointerdown", e => {

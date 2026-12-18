@@ -254,7 +254,9 @@ class RibbonDeck:
     def build(self, d, images) -> bytes:
         tr = {"uz": ("REJA:", "XULOSA", "tomonidan tayyorlandi", "Qabul qildi", "E'TIBORINGIZ UCHUN RAHMAT!"),
               "ru": ("ПЛАН:", "ЗАКЛЮЧЕНИЕ", "Выполнил(а):", "Проверил(а)", "СПАСИБО ЗА ВНИМАНИЕ!"),
-              "en": ("OUTLINE:", "CONCLUSION", "Prepared by:", "Checked by", "THANK YOU FOR YOUR ATTENTION!"), "ky": ("ПЛАН:", "КОРУТУНДУ", "Аткарган:", "Текшерген", "КӨҢҮЛ БУРГАНЫҢЫЗДАРГА РАХМАТ!")}[self.lang if self.lang in ("uz", "ru", "en", "ky") else "uz"]
+              "en": ("OUTLINE:", "CONCLUSION", "Prepared by:", "Checked by", "THANK YOU FOR YOUR ATTENTION!"), "ky": ("ПЛАН:", "КОРУТУНДУ", "Аткарган:", "Текшерген", "КӨҢҮЛ БУРГАНЫҢЫЗДАРГА РАХМАТ!"),
+              "kk": ("ЖОСПАР:", "ҚОРЫТЫНДЫ", "Орындаған:", "Тексерген", "НАЗАРЛАРЫҢЫЗҒА РАХМЕТ!"),
+              "tg": ("НАҚША:", "ХУЛОСА", "Иҷро кард:", "Санҷид", "ТАШАККУР БАРОИ ДИҚҚАТАТОН!")}[self.lang if self.lang in ("uz", "ru", "en", "ky", "kk", "tg") else "uz"]
         cv = d.get("cover") or {}
         # 1. Titul
         s = self.slide(tr=False, bl=False)
