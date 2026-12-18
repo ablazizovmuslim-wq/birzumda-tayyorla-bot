@@ -8152,6 +8152,7 @@ async def loose_cheque(m: Message, bot: Bot):
         await asyncio.sleep(1.2)
     await m.answer(TOOL_TX["pre"][lang].format(n=len(_PRE_FILES.get(m.from_user.id, []))), reply_markup=ikb([
         [(TOOL_TX["b_order"][lang], "pf:order", "success")],
+        [(TOOL_TX["b_kon"][lang], "pf:kon", "success")],
         [(TOOL_TX["b_imp"][lang], "pf:imp", "primary"), (TOOL_TX["b_tr"][lang], "pf:tr", "primary")]]))
 
 
@@ -8168,12 +8169,16 @@ TOOL_TX = {
     "b_order": {"uz": "📊 Shundan ish tayyorlash", "ru": "📊 Сделать работу по нему", "en": "📊 Make a work from it"},
     "b_imp": {"uz": "✍️ Matnni yaxshilash", "ru": "✍️ Улучшить текст", "en": "✍️ Improve text"},
     "b_tr": {"uz": "🌐 Tarjima", "ru": "🌐 Перевод", "en": "🌐 Translate"},
+    "b_kon": {"uz": "📖 Konspekt qilish", "ru": "📖 Сделать конспект", "en": "📖 Make notes"},
+    "done_kon": {"uz": "📖 <b>Konspekt tayyor!</b> Asosiy fikrlar, atamalar va o'zini tekshirish savollari 💪",
+                 "ru": "📖 <b>Конспект готов!</b> Главные мысли, термины и вопросы для самопроверки 💪",
+                 "en": "📖 <b>Notes ready!</b> Key ideas, terms and self-check questions 💪"},
     "pre_added": {"uz": "📎 Oldin yuborgan {n} ta rasm/fayl <b>manba</b> sifatida qo'shildi ✅ Yana qo'shishingiz mumkin.",
                   "ru": "📎 Ранее отправленные {n} фото/файлов добавлены как <b>источник</b> ✅ Можно добавить ещё.",
                   "en": "📎 Your {n} earlier photo/file(s) were added as the <b>source</b> ✅ You can add more."},
-    "menu": {"uz": "🛠 <b>Asboblar</b> — tez va bepul (kuniga {n} marta):\n\n✍️ <b>Matnni yaxshilash</b> — imlo, uslub, ilmiy til\n🌐 <b>Tarjima</b> — o'zbek · rus · ingliz\n"
+    "menu": {"uz": "🛠 <b>Asboblar</b> — tez va bepul (kuniga {n} marta):\n\n📖 <b>Konspekt</b> — darslik/ma'ruza rasmidan qisqa, tartibli konspekt\n✍️ <b>Matnni yaxshilash</b> — imlo, uslub, ilmiy til\n🌐 <b>Tarjima</b> — o'zbek · rus · ingliz\n"
                      "📸 Rasm yoki Word/PDF yuborsangiz — <b>shundan slayd/mustaqil ish</b> tayyorlayman",
-             "ru": "🛠 <b>Инструменты</b> — быстро и бесплатно ({n} раз в день):\n\n✍️ <b>Улучшить текст</b> — орфография, стиль, научный язык\n🌐 <b>Перевод</b> — узб · рус · англ\n"
+             "ru": "🛠 <b>Инструменты</b> — быстро и бесплатно ({n} раз в день):\n\n📖 <b>Конспект</b> — из фото учебника/лекции\n✍️ <b>Улучшить текст</b> — орфография, стиль, научный язык\n🌐 <b>Перевод</b> — узб · рус · англ\n"
                      "📸 Пришлите фото или Word/PDF — <b>сделаю по нему слайды/СРС</b>",
              "en": "🛠 <b>Tools</b> — fast and free ({n} times a day):\n\n✍️ <b>Improve text</b> — spelling, style, academic tone\n🌐 <b>Translate</b> — uz · ru · en\n"
                      "📸 Send a photo or Word/PDF — <b>I'll make slides/an essay from it</b>"},
@@ -8192,7 +8197,8 @@ TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬
 
 
 def tool_kb(lang):
-    return ikb([[(TOOL_TX["b_imp"][lang], "pf:imp", "success"), (TOOL_TX["b_tr"][lang], "pf:tr", "success")]])
+    return ikb([[(TOOL_TX["b_kon"][lang], "pf:kon", "success")],
+                [(TOOL_TX["b_imp"][lang], "pf:imp", "success"), (TOOL_TX["b_tr"][lang], "pf:tr", "success")]])
 
 
 @router.message(Command("asbob", "tools", "instrument"))
@@ -8215,7 +8221,7 @@ async def tools_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
         await c.message.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[:2]],
                                                                                  [(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[2:]]]))
         return
-    job = "imp" if act == "imp" else act  # imp | to:uz | to:ru | to:en
+    job = act  # imp | kon | to:uz | to:ru | to:en
     pre = _PRE_FILES.get(c.from_user.id)
     if pre:  # fayl allaqachon bor — darhol ishlaymiz
         await state.clear()
@@ -8292,6 +8298,37 @@ async def tool_source(bot: Bot, files: list) -> tuple:
     return "\n\n".join(texts)[:20000], blocks
 
 
+def konspekt_docx(md: str) -> bytes:
+    """«# / ## / -» belgili konspektni chiroyli Word faylga."""
+    from docx import Document
+    from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    d = Document()
+    st = d.styles["Normal"]; st.font.name = "Times New Roman"; st.font.size = Pt(13)
+    for line in md.splitlines():
+        t = line.strip()
+        if not t:
+            continue
+        clean = t.lstrip("#").strip().replace("**", "")
+        if t.startswith("# "):
+            p = d.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            r = p.add_run(clean.upper()); r.bold = True; r.font.size = Pt(16); r.font.color.rgb = RGBColor(0x1F, 0x3A, 0x8A)
+        elif t.startswith("#"):
+            p = d.add_paragraph(); r = p.add_run(clean); r.bold = True; r.font.size = Pt(14); r.font.color.rgb = RGBColor(0x1F, 0x3A, 0x8A)
+            p.paragraph_format.space_before = Pt(10)
+        elif t[:1] in "-•*":
+            body = t[1:].strip().replace("**", "")
+            p = d.add_paragraph(style="List Bullet")
+            if " — " in body and len(body.split(" — ")[0]) < 50:
+                a, b_ = body.split(" — ", 1); p.add_run(a).bold = True; p.add_run(" — " + b_)
+            else:
+                p.add_run(body)
+        else:
+            d.add_paragraph(clean)
+    buf = io.BytesIO(); d.save(buf)
+    return buf.getvalue()
+
+
 async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", files: list | None = None):
     lang = L(uid)
     day = local_now().strftime("%Y-%m-%d")
@@ -8309,7 +8346,14 @@ async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", fil
     if not text and not blocks:
         await note.edit_text(TOOL_TX["empty"][lang])
         return
-    if job == "imp":
+    if job == "kon":
+        system = ("Siz talabalarga konspekt tuzib beruvchi tajribali o'qituvchisiz. Berilgan matn yoki rasmdagi (darslik, ma'ruza) "
+                  "mazmun asosida ASL TILDA aniq, tartibli konspekt tuzing. Format qat'iy:\n"
+                  "# Mavzu nomi\n## Bo'lim nomi\n- asosiy fikr (qisqa, 1–2 gap)\n"
+                  "Oxirida: «## Asosiy atamalar» (- atama — ta'rifi) va «## O'zini tekshirish savollari» (5 ta, - bilan). "
+                  "Faqat manbadagi ma'lumot, yangi fakt qo'shmang, suvsiz yozing. Faqat konspektni qaytaring.")
+        head = TOOL_TX["done_kon"][lang]
+    elif job == "imp":
         system = ("Siz tajribali muharrirsiz. Matnni o'sha tilda qoldirib: imlo va tinish xatolarini tuzating, gaplarni ravon va "
                   "ilmiy-uslubga mos qiling, ma'nosini o'zgartirmang va yangi fakt qo'shmang. Faqat tayyor matnni qaytaring, izohsiz. "
                   "Rasm berilsa — undagi matnni o'qib, tuzatilgan holda qaytaring.")
@@ -8330,7 +8374,9 @@ async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", fil
         await note.delete()
     except Exception:
         pass
-    if len(out) <= 3500:
+    if job == "kon":
+        await m.answer_document(BufferedInputFile(await asyncio.to_thread(konspekt_docx, out), "konspekt.docx"), caption=head)
+    elif len(out) <= 3500:
         await m.answer(f"{head}\n\n{html.escape(out)}")
     else:
         from docx import Document
