@@ -8207,8 +8207,10 @@ async def loose_cheque(m: Message, bot: Bot):
         await asyncio.sleep(1.2)
     await m.answer(TOOL_TX["pre"][lang].format(n=len(_PRE_FILES.get(m.from_user.id, []))), reply_markup=ikb([
         [(TOOL_TX["b_order"][lang], "pf:order", "success")],
-        [(TOOL_TX["b_kon"][lang], "pf:kon", "success")],
-        [(TOOL_TX["b_imp"][lang], "pf:imp", "primary"), (TOOL_TX["b_tr"][lang], "pf:tr", "primary")]]))
+        [(tool_btn("kon", lang), "pf:kon", "success"), (tool_btn("ocr", lang), "pf:ocr", "success")],
+        [(tool_btn("mas", lang), "pf:mas", "primary"), (tool_btn("ann", lang), "pf:ann", "primary")],
+        [(tool_btn("imp", lang), "pf:imp", "primary"), (tool_btn("tr", lang), "pf:tr", "primary")],
+        [(tool_btn("lat", lang), "pf:lat", "primary")]]))
 
 
 # ================================================================== 🎙 ovozli buyurtma (Groq Whisper → matn)
@@ -8254,6 +8256,11 @@ async def voice_msg(m: Message, state: FSMContext, bot: Bot):
     if not GROQ_KEY:
         return await m.answer(tx("off"))
     media = m.voice or m.audio or m.video_note
+    if await state.get_state() == Extra.tool.state and (await state.get_data()).get("tool") == "stt":
+        await state.clear()
+        if (media.file_size or 0) > 25 * 1024 * 1024:
+            return await m.answer(tx("fail"))
+        return await stt_run(m, bot, media.file_id)
     if (media.duration or 0) > 180:
         return await m.answer(tx("fail"))
     note = await m.answer(tx("wait"))
@@ -8308,12 +8315,13 @@ TOOL_TX = {
     "pre_added": {"uz": "📎 Oldin yuborgan {n} ta rasm/fayl <b>manba</b> sifatida qo'shildi ✅ Yana qo'shishingiz mumkin.",
                   "ru": "📎 Ранее отправленные {n} фото/файлов добавлены как <b>источник</b> ✅ Можно добавить ещё.",
                   "en": "📎 Your {n} earlier photo/file(s) were added as the <b>source</b> ✅ You can add more."},
-    "menu": {"uz": "🛠 <b>Asboblar</b> — tez va bepul (kuniga {n} marta):\n\n📖 <b>Konspekt</b> — darslik/ma'ruza rasmidan qisqa, tartibli konspekt\n✍️ <b>Matnni yaxshilash</b> — imlo, uslub, ilmiy til\n🌐 <b>Tarjima</b> — o'zbek · rus · ingliz\n"
-                     "📸 Rasm yoki Word/PDF yuborsangiz — <b>shundan slayd/mustaqil ish</b> tayyorlayman",
-             "ru": "🛠 <b>Инструменты</b> — быстро и бесплатно ({n} раз в день):\n\n📖 <b>Конспект</b> — из фото учебника/лекции\n✍️ <b>Улучшить текст</b> — орфография, стиль, научный язык\n🌐 <b>Перевод</b> — узб · рус · англ\n"
-                     "📸 Пришлите фото или Word/PDF — <b>сделаю по нему слайды/СРС</b>",
-             "en": "🛠 <b>Tools</b> — fast and free ({n} times a day):\n\n✍️ <b>Improve text</b> — spelling, style, academic tone\n🌐 <b>Translate</b> — uz · ru · en\n"
-                     "📸 Send a photo or Word/PDF — <b>I'll make slides/an essay from it</b>"},
+    "menu": {"uz": "🛠 <b>Asboblar</b> — tez va bepul (AI asboblar kuniga {n} marta, obunachilarga ×4)\n\n"
+                   "📖 Konspekt · 📸 Rasmdan matn · 🧮 Masala yechish · 🧑‍🏫 Repetitor\n🇬🇧 Esse/IELTS · 📰 Annotatsiya · 📕 Kitob xulosasi · 📋 Anketa\n"
+                   "✍️ Matnni yaxshilash · 🌐 Tarjima · 🔤 Kirill↔Lotin · 🔳 QR · 🎙 Ovozni matnga\n\n👇 Keraklisini tanlang",
+             "ru": "🛠 <b>Инструменты</b> — быстро и бесплатно (AI-инструменты {n} раз в день, подписчикам ×4)\n\n"
+                   "📖 Конспект · 📸 Текст с фото · 🧮 Задачи · 🧑‍🏫 Репетитор\n🇬🇧 Эссе/IELTS · 📰 Аннотация · 📕 Книги · 📋 Анкета\n"
+                   "✍️ Улучшить текст · 🌐 Перевод · 🔤 Кирилл↔Латин · 🔳 QR · 🎙 Голос в текст\n\n👇 Выберите",
+             "en": "🛠 <b>Tools</b> — fast and free (AI tools {n}/day, subscribers ×4)\n\n👇 Pick one"},
     "send": {"uz": "Matnni yuboring (yoki rasm / Word / PDF fayl) 👇", "ru": "Пришлите текст (или фото / Word / PDF) 👇", "en": "Send the text (or a photo / Word / PDF) 👇"},
     "to": {"uz": "Qaysi tilga o'giray?", "ru": "На какой язык перевести?", "en": "Translate into which language?"},
     "wait": {"uz": "⏳ Ishlayapman… 10–30 soniya", "ru": "⏳ Обрабатываю… 10–30 секунд", "en": "⏳ Working… 10–30 seconds"},
@@ -8328,9 +8336,15 @@ TOOL_TX = {
 TR_LANG = {"uz": "🇺🇿 O'zbek", "ru": "🇷🇺 Русский", "en": "🇬🇧 English", "ky": "🇰🇬 Кыргызча"}
 
 
+def tool_btn(k: str, lang: str) -> str:
+    if k == "tr":
+        return TOOL_TX["b_tr"].get(lang) or TOOL_TX["b_tr"]["uz"]
+    d = TOOL_JOBS.get(k) or TOOL_SIMPLE.get(k)
+    return _tt(d["btn"], lang)
+
+
 def tool_kb(lang):
-    return ikb([[(TOOL_TX["b_kon"][lang], "pf:kon", "success")],
-                [(TOOL_TX["b_imp"][lang], "pf:imp", "success"), (TOOL_TX["b_tr"][lang], "pf:tr", "success")]])
+    return ikb([[(tool_btn(k, lang), f"pf:{k}", "success" if i % 2 == 0 else "primary") for k in row] for i, row in enumerate(TOOL_LAYOUT)])
 
 
 @router.message(Command("asbob", "tools", "instrument"))
@@ -8353,16 +8367,36 @@ async def tools_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
         await c.message.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[:2]],
                                                                                  [(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[2:]]]))
         return
-    job = act  # imp | kon | to:uz | to:ru | to:en
+    job = act  # kon | ocr | mas | esse | ann | kitob | anketa | imp | to:xx | lat | qr | stt | rep
+    base = job.split(":")[0]
     pre = _PRE_FILES.get(c.from_user.id)
-    if pre:  # fayl allaqachon bor — darhol ishlaymiz
+    if pre and (base in TOOL_JOBS or base in ("to", "lat")):  # fayl allaqachon bor — darhol ishlaymiz
         await state.clear()
-        await tool_run(c.message, bot, c.from_user.id, job, files=list(pre))
         _PRE_FILES.pop(c.from_user.id, None)
+        if base == "lat":
+            return await lat_run(c.message, bot, files=list(pre))
+        await tool_run(c.message, bot, c.from_user.id, job, files=list(pre))
         return
     await state.set_state(Extra.tool)
-    await state.update_data(tool=job)
-    await c.message.answer(TOOL_TX["send"][lang])
+    await state.update_data(tool=job, hist=[])
+    spec = TOOL_JOBS.get(base) or TOOL_SIMPLE.get(base)
+    kb = ikb([[(REP_TX["end"].get(lang) or REP_TX["end"]["uz"], "rep:end", "danger")]]) if base == "rep" else None
+    await c.message.answer(_tt(spec["send"], lang) if spec else TOOL_TX["send"][lang], reply_markup=kb)
+
+
+REP_TX = {"end": {"uz": "✅ Tugatish", "ru": "✅ Завершить", "en": "✅ Finish"},
+          "bye": {"uz": "👍 Repetitor yakunlandi. Yana kerak bo'lsa — /asbob", "ru": "👍 Репетитор завершён. Снова — /asbob", "en": "👍 Tutor closed. Again — /asbob"}}
+REP_SYS = ("Siz mehribon va aniq repetitorsiz (istalgan fan). Talabaga SODDA tilda, misollar bilan tushuntiring; kerak bo'lsa bosqichma-bosqich. "
+           "Javob qisqa-lo'nda (odatda 120–250 so'z), oxirida tushunganini tekshirish uchun 1 ta kichik savol bering. "
+           "Talaba qaysi tilda yozsa, o'sha tilda javob bering. Aniq bilmagan narsani uydirmang. Tayyor uy vazifasini shunchaki ko'chirtirib bermang — "
+           "yechimni tushuntirib bering. Formatlashda faqat oddiy matn ishlating (markdown belgilarsiz).")
+
+
+@router.callback_query(F.data == "rep:end")
+async def rep_end(c: CallbackQuery, state: FSMContext):
+    await state.clear()
+    await c.answer()
+    await c.message.answer(_tt(REP_TX["bye"], L(c.from_user.id)))
 
 
 @router.message(Extra.tool, F.text | F.photo | F.document)
@@ -8370,15 +8404,203 @@ async def tools_got(m: Message, state: FSMContext, bot: Bot):
     if m.text and m.text.startswith("/"):
         await state.clear()
         return
-    job = (await state.get_data()).get("tool", "imp")
+    d = await state.get_data()
+    job = d.get("tool", "imp")
+    base = job.split(":")[0]
+    lang = L(m.from_user.id)
+    f = None
+    if m.photo:
+        f = {"type": "photo", "id": m.photo[-1].file_id}
+    elif m.document:
+        f = {"type": "doc", "id": m.document.file_id, "name": (m.document.file_name or "")[:60],
+             "img": 1 if (m.document.mime_type or "").startswith("image/") else 0}
+    if base == "rep":  # 🧑‍🏫 suhbat davom etadi
+        return await rep_turn(m, state, bot, d, f)
+    if base == "stt":
+        if m.text:
+            return await m.answer(_tt(TOOL_SIMPLE["stt"]["send"], lang))
+        await state.clear()
+        if f and f.get("name", "").lower().endswith((".mp3", ".m4a", ".ogg", ".wav", ".opus", ".aac")):
+            return await stt_run(m, bot, f["id"])
+        return await m.answer(_tt(TOOL_SIMPLE["stt"]["send"], lang))
     await state.clear()
+    if base == "qr":
+        return await qr_run(m, m.text or (m.caption or ""))
+    if base == "lat":
+        return await lat_run(m, bot, text=m.text or "", files=[f] if f else None)
     if m.text:
-        await tool_run(m, bot, m.from_user.id, job, text=m.text)
-        return
-    f = {"type": "photo", "id": m.photo[-1].file_id} if m.photo else {"type": "doc", "id": m.document.file_id,
-                                                                         "name": (m.document.file_name or "")[:60],
-                                                                         "img": 1 if (m.document.mime_type or "").startswith("image/") else 0}
+        return await tool_run(m, bot, m.from_user.id, job, text=m.text)
     await tool_run(m, bot, m.from_user.id, job, files=[f])
+
+
+# ------------------------------------------------------------------ 🧑‍🏫 repetitor · 🎙 ovozni matnga · 🔳 QR · 🔤 kirill↔lotin
+async def tool_ai_msgs(system: str, messages: list, max_tokens: int = 1500) -> str:
+    if not AG.API_KEY:
+        return ""
+    import aiohttp
+    body = {"model": AGENT_MODEL, "max_tokens": max_tokens, "system": system, "messages": messages}
+    headers = {"x-api-key": AG.API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120)) as s_:
+            async with s_.post(AG.API_URL, json=body, headers=headers) as r:
+                data = await r.json(content_type=None)
+                if r.status != 200:
+                    logging.warning("tool_ai_msgs %s: %s", r.status, str(data)[:300])
+                    return ""
+                return "".join(x.get("text", "") for x in data.get("content", []) if x.get("type") == "text").strip()
+    except Exception as e:
+        logging.warning("tool_ai_msgs: %s", e)
+        return ""
+
+
+def tool_quota(uid: int):
+    key = f"tool_{uid}_{local_now():%Y-%m-%d}"
+    used = int(get_setting(key) or 0)
+    lim = TOOL_FREE * (4 if active_sub(uid) else 1)
+    return key, used, lim
+
+
+async def rep_turn(m: Message, state: FSMContext, bot: Bot, d: dict, f):
+    uid = m.from_user.id
+    lang = L(uid)
+    key, used, lim = tool_quota(uid)
+    if not is_admin(uid) and used >= lim * 3:  # repetitor: savollar soni limitning 3 baravari
+        await state.clear()
+        return await m.answer(TOOL_TX["limit"][lang].format(n=lim * 3))
+    blocks = []
+    if f:
+        _, blocks = await tool_source(bot, [f])
+    q = (m.text or m.caption or "").strip()[:3000] or "Rasmdagi savolni tushuntirib bering."
+    hist = d.get("hist", [])[-8:]
+    msgs = [{"role": h["r"], "content": h["t"]} for h in hist] + [{"role": "user", "content": blocks + [{"type": "text", "text": q}]}]
+    await bot.send_chat_action(m.chat.id, "typing")
+    out = await tool_ai_msgs(REP_SYS, msgs)
+    if not out:
+        return await m.answer(XT_TX["fail"][lang])
+    set_setting(key, str(used + 1))
+    hist += [{"r": "user", "t": q}, {"r": "assistant", "t": out[:3000]}]
+    await state.update_data(hist=hist[-8:])
+    for i in range(0, len(out), 3800):
+        await m.answer(html.escape(out[i:i + 3800]),
+                       reply_markup=ikb([[(REP_TX["end"].get(lang) or REP_TX["end"]["uz"], "rep:end", "danger")]]) if i + 3800 >= len(out) else None)
+
+
+async def stt_run(m: Message, bot: Bot, file_id: str):
+    lang = L(m.from_user.id)
+    tx = lambda k: VOICE_TX[k].get(lang) or VOICE_TX[k]["uz"]
+    if not GROQ_KEY:
+        return await m.answer(tx("off"))
+    note = await m.answer(tx("wait"))
+    try:
+        text = await transcribe(bot, file_id)
+    except Exception as e:
+        logging.warning("stt: %s", e)
+        text = ""
+    try:
+        await note.delete()
+    except Exception:
+        pass
+    if not text:
+        return await m.answer(tx("fail"))
+    head = {"uz": "🎙 <b>Matn</b>", "ru": "🎙 <b>Текст</b>", "en": "🎙 <b>Transcript</b>"}.get(lang, "🎙 <b>Matn</b>")
+    _PRE_FILES[m.from_user.id] = [{"type": "txt", "id": "", "text": text}]
+    kb = ikb([[(tool_btn("kon", lang), "pf:kon", "success"), (tool_btn("imp", lang), "pf:imp", "primary")]])
+    if len(text) <= 3500:
+        await m.answer(f"{head}\n\n{html.escape(text)}", reply_markup=kb)
+    else:
+        await m.answer_document(BufferedInputFile(await asyncio.to_thread(konspekt_docx, text), "ovozdan_matn.docx"), caption=head, reply_markup=kb)
+
+
+async def qr_run(m: Message, data: str):
+    data = (data or "").strip()
+    lang = L(m.from_user.id)
+    if not data:
+        return await m.answer(_tt(TOOL_SIMPLE["qr"]["send"], lang))
+    import qrcode
+    from PIL import Image as _Im, ImageDraw as _Dr
+    q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=18, border=3)
+    q.add_data(data[:1500]); q.make(fit=True)
+    img = q.make_image(fill_color=(30, 30, 70), back_color="white").convert("RGB")
+    buf = io.BytesIO(); img.save(buf, "PNG")
+    cap = {"uz": "🔳 QR kod tayyor — chop etish yoki slaydga qo'yish mumkin", "ru": "🔳 QR-код готов — можно печатать или вставить в слайд",
+           "en": "🔳 QR code ready"}.get(lang, "🔳 QR kod")
+    await m.answer_document(BufferedInputFile(buf.getvalue(), "qr_kod.png"), caption=cap)
+
+
+_CY2LA = {"ё": "yo", "ю": "yu", "я": "ya", "ш": "sh", "ч": "ch", "ц": "ts", "щ": "sh", "ў": "o‘", "ғ": "g‘", "қ": "q", "ҳ": "h",
+          "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ж": "j", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+          "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "x", "ы": "i", "э": "e", "ъ": "’", "ь": ""}
+
+
+def cyr2lat(t: str) -> str:
+    out = []
+    for i, ch in enumerate(t):
+        lo = ch.lower()
+        if lo == "е":  # so'z boshida va unlidan keyin — ye
+            prev = t[i - 1].lower() if i else " "
+            r = "ye" if (not prev.isalpha() or prev in "аеёиоуўэюяъь") else "e"
+        elif lo in _CY2LA:
+            r = _CY2LA[lo]
+        else:
+            out.append(ch); continue
+        if ch != lo and r:
+            nxt = t[i + 1] if i + 1 < len(t) else ""
+            r = r.upper() if (nxt and nxt.isupper()) else r[0].upper() + r[1:]
+        out.append(r)
+    return "".join(out)
+
+
+_LA2CY = [("o‘", "ў"), ("o'", "ў"), ("o`", "ў"), ("oʻ", "ў"), ("g‘", "ғ"), ("g'", "ғ"), ("g`", "ғ"), ("gʻ", "ғ"), ("sh", "ш"), ("ch", "ч"),
+          ("yo", "ё"), ("yu", "ю"), ("ya", "я"), ("ye", "е"), ("ng", "нг"), ("a", "а"), ("b", "б"), ("d", "д"), ("e", "е"), ("f", "ф"), ("g", "г"),
+          ("h", "ҳ"), ("i", "и"), ("j", "ж"), ("k", "к"), ("l", "л"), ("m", "м"), ("n", "н"), ("o", "о"), ("p", "п"), ("q", "қ"), ("r", "р"),
+          ("s", "с"), ("t", "т"), ("u", "у"), ("v", "в"), ("x", "х"), ("y", "й"), ("z", "з"), ("’", "ъ"), ("'", "ъ"), ("ʼ", "ъ")]
+
+
+def lat2cyr(t: str) -> str:
+    out, i, low = [], 0, t.lower()
+    while i < len(t):
+        for la, cy in _LA2CY:
+            if low.startswith(la, i):
+                seg = t[i:i + len(la)]
+                if la == "e" and (i == 0 or not t[i - 1].isalpha()):
+                    cy = "э"
+                out.append(cy.upper() if seg[:1].isupper() and (len(seg) == 1 or seg[1:].isupper() or seg.isupper()) else
+                           (cy[0].upper() + cy[1:] if seg[:1].isupper() else cy))
+                i += len(la)
+                break
+        else:
+            out.append(t[i]); i += 1
+    return "".join(out)
+
+
+def lat_convert(t: str) -> str:
+    cy = sum(1 for ch in t if "а" <= ch.lower() <= "я" or ch.lower() in "ёўғқҳ")
+    la = sum(1 for ch in t if "a" <= ch.lower() <= "z")
+    return cyr2lat(t) if cy >= la else lat2cyr(t)
+
+
+async def lat_run(m: Message, bot: Bot, text: str = "", files: list | None = None):
+    lang = L(m.from_user.id)
+    f = (files or [None])[0]
+    if f and (f.get("name") or "").lower().endswith(".docx"):
+        from docx import Document
+        buf = io.BytesIO(); await bot.download(f["id"], destination=buf)
+        d = Document(io.BytesIO(buf.getvalue()))
+        sample = " ".join(p.text for p in d.paragraphs[:60])
+        fn = cyr2lat if sum(1 for ch in sample if "а" <= ch.lower() <= "я") >= sum(1 for ch in sample if "a" <= ch.lower() <= "z") else lat2cyr
+        for el in d.element.body.iter():
+            if el.tag.endswith("}t") and el.text:
+                el.text = fn(el.text)
+        out = io.BytesIO(); d.save(out)
+        return await m.answer_document(BufferedInputFile(out.getvalue(), "ogirilgan_" + (f.get("name") or "fayl.docx")), caption="🔤 ✅")
+    if f and f.get("type") == "txt":
+        text = f.get("text", "")
+    if not text:
+        return await m.answer(_tt(TOOL_SIMPLE["lat"]["send"], lang))
+    res = lat_convert(text)
+    if len(res) <= 3800:
+        return await m.answer(html.escape(res))
+    await m.answer_document(BufferedInputFile(res.encode("utf-8"), "matn.txt"), caption="🔤 ✅")
 
 
 async def tool_ai(system: str, content, max_tokens: int = 6000) -> str:
@@ -8406,6 +8628,9 @@ async def tool_source(bot: Bot, files: list) -> tuple:
     import base64
     texts, blocks = [], []
     for f in files[:6]:
+        if f["type"] == "txt":
+            texts.append(f.get("text", ""))
+            continue
         try:
             buf = io.BytesIO()
             await bot.download(f["id"], destination=buf)
@@ -8428,6 +8653,114 @@ async def tool_source(bot: Bot, files: list) -> tuple:
         except Exception as e:
             logging.warning("asbob fayli: %s", e)
     return "\n\n".join(texts)[:20000], blocks
+
+
+UI_LANG_NAME = {"uz": "o‘zbek", "ru": "rus", "en": "ingliz", "ky": "qirg‘iz", "kk": "qozoq", "tg": "tojik"}
+
+
+def _tt(d: dict, lang: str) -> str:
+    return d.get(lang) or d.get("uz")
+
+
+# AI asboblar: tizim ko'rsatmasi, natija ko'rinishi, matnlar
+TOOL_JOBS = {
+    "kon": dict(mode="docx", file="konspekt.docx",
+                btn={"uz": "📖 Konspekt", "ru": "📖 Конспект", "en": "📖 Notes"},
+                send={"uz": "📖 Darslik/ma'ruza rasmini, PDF yoki Word faylni (yoki matnni) yuboring 👇",
+                      "ru": "📖 Пришлите фото учебника/лекции, PDF, Word или текст 👇", "en": "📖 Send a textbook photo, PDF, Word or text 👇"},
+                done={"uz": "📖 <b>Konspekt tayyor!</b> Asosiy fikrlar, atamalar va o'zini tekshirish savollari 💪",
+                      "ru": "📖 <b>Конспект готов!</b> Главные мысли, термины и вопросы для самопроверки 💪",
+                      "en": "📖 <b>Notes ready!</b> Key ideas, terms and self-check questions 💪"},
+                sys=("Siz talabalarga konspekt tuzib beruvchi tajribali o'qituvchisiz. Berilgan matn yoki rasmdagi (darslik, ma'ruza) "
+                     "mazmun asosida ASL TILDA aniq, tartibli konspekt tuzing. Format qat'iy:\n# Mavzu nomi\n## Bo'lim nomi\n- asosiy fikr (qisqa, 1–2 gap)\n"
+                     "Oxirida: «## Asosiy atamalar» (- atama — ta'rifi) va «## O'zini tekshirish savollari» (5 ta, - bilan). "
+                     "Faqat manbadagi ma'lumot, yangi fakt qo'shmang, suvsiz yozing. Faqat konspektni qaytaring.")),
+    "ocr": dict(mode="docx", file="rasmdan_matn.docx",
+                btn={"uz": "📸 Rasmdan matn", "ru": "📸 Текст с фото", "en": "📸 Photo to text"},
+                send={"uz": "📸 Kitob, daftar yoki hujjat rasmini yuboring (bir nechta bo'lsa — albom qilib) 👇",
+                      "ru": "📸 Пришлите фото книги, тетради или документа (можно альбомом) 👇", "en": "📸 Send photos of pages 👇"},
+                done={"uz": "📸 <b>Rasmdagi matn</b> — tahrirlanadigan Word fayl ✅", "ru": "📸 <b>Текст с фото</b> — редактируемый Word ✅",
+                      "en": "📸 <b>Text from photo</b> — editable Word ✅"},
+                sys=("Siz aniq OCR mutaxassisisiz. Rasm(lar)dagi matnni ASL TILDA, so'zma-so'z va xatosiz ko'chiring; qo'shimcha, izoh yoki tarjima qo'shmang. "
+                     "Tuzilmani saqlang: sarlavhalar «# », kichik sarlavhalar «## », ro'yxat bandlari «- » bilan, oddiy xatboshilar oddiy qator. "
+                     "O'qib bo'lmaydigan joyni [...] deb belgilang. Faqat matnni qaytaring.")),
+    "mas": dict(mode="text", file="masala_yechimi.docx",
+                btn={"uz": "🧮 Masala yechish", "ru": "🧮 Решить задачу", "en": "🧮 Solve a problem"},
+                send={"uz": "🧮 Masala rasmini yoki shartini yozib yuboring 👇", "ru": "🧮 Пришлите фото задачи или её условие 👇",
+                      "en": "🧮 Send a photo or the text of the problem 👇"},
+                done={"uz": "🧮 <b>Yechim</b> — bosqichma-bosqich", "ru": "🧮 <b>Решение</b> — по шагам", "en": "🧮 <b>Solution</b> — step by step"},
+                sys=("Siz sabrli va aniq o'qituvchisiz (matematika, fizika, kimyo, iqtisod va boshqalar). Masalani bosqichma-bosqich yeching va o'rgating: "
+                     "«Berilgan», «Topish kerak», «Yechim» (1., 2., 3. — har qadamda nima uchun shunday qilinishi qisqa tushuntiriladi), «Javob». "
+                     "Formulalarni oddiy matnda yozing (x², √, ·, /). Hisob-kitobni ikki marta tekshiring. Masala noaniq bo'lsa — taxminni aytib yeching. "
+                     "Oxirida 1 gapda: shunga o'xshash masalani qanday yechish kerakligi.")),
+    "esse": dict(mode="docx", file="esse_tekshiruvi.docx",
+                 btn={"uz": "🇬🇧 Esse/IELTS tekshiruvi", "ru": "🇬🇧 Проверка эссе/IELTS", "en": "🇬🇧 Essay/IELTS check"},
+                 send={"uz": "🇬🇧 Esse yoki IELTS Writing matnini yuboring (savol/topshiriqni ham birinchi qatorga yozsangiz yaxshi) 👇",
+                       "ru": "🇬🇧 Пришлите эссе или IELTS Writing (задание — первой строкой, если есть) 👇",
+                       "en": "🇬🇧 Send your essay or IELTS Writing (put the task on the first line if you have it) 👇"},
+                 done={"uz": "🇬🇧 <b>Esse tekshiruvi</b> — baho, xatolar va tuzatilgan variant", "ru": "🇬🇧 <b>Проверка эссе</b> — оценка, ошибки и исправленный вариант",
+                       "en": "🇬🇧 <b>Essay review</b> — score, errors and corrected version"},
+                 sys=("Siz tajribali IELTS examiner va yozma ish tekshiruvchisisiz. Agar matn inglizcha esse/IELTS Writing bo'lsa: Task Response/Achievement, "
+                      "Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy bo'yicha band (0–9, 0.5 qadam) va umumiy TAXMINIY band bering. "
+                      "Boshqa tildagi insho bo'lsa: 100 ballik taxminiy baho va mezonlar. So'ng: «## Kuchli tomonlar», «## Asosiy xatolar» "
+                      "(5–12 ta, «- xato → to'g'ri — qisqa sabab»), «## Bahoni oshirish uchun maslahatlar», «## Tuzatilgan variant» (to'liq matn, asl tilda, "
+                      "muallif fikrini saqlab). Sarlavhalar «# » / «## » bilan. Bu rasmiy baho emasligini bir gapda ayting.")),
+    "ann": dict(mode="docx", file="annotatsiya.docx",
+                btn={"uz": "📰 Annotatsiya", "ru": "📰 Аннотация", "en": "📰 Abstract"},
+                send={"uz": "📰 Maqola matnini, PDF yoki Word faylni yuboring 👇", "ru": "📰 Пришлите текст статьи, PDF или Word 👇",
+                      "en": "📰 Send the article text, PDF or Word 👇"},
+                done={"uz": "📰 <b>Annotatsiya</b> — o'zbek, rus, ingliz tillarida + kalit so'zlar", "ru": "📰 <b>Аннотация</b> — на узбекском, русском, английском + ключевые слова",
+                      "en": "📰 <b>Abstract</b> — in Uzbek, Russian, English + keywords"},
+                sys=("Siz ilmiy jurnal muharririsiz. Berilgan maqola asosida uch tilda annotatsiya yozing: «# Annotatsiya» (o'zbekcha, lotin), "
+                     "«# Аннотация» (ruscha), «# Abstract» (inglizcha). Har biri 120–180 so'z: dolzarblik, maqsad, usul, asosiy natija, xulosa — "
+                     "ilmiy uslubda, faqat maqoladagi ma'lumot. Har biridan keyin alohida qatorda: «Kalit so'zlar: ...», «Ключевые слова: ...», «Keywords: ...» (5–8 ta). "
+                     "Agar matn kichik bo'lsa ham, mavjud ma'lumotdan yozing.")),
+    "kitob": dict(mode="docx", file="kitob_xulosasi.docx",
+                  btn={"uz": "📕 Kitob xulosasi", "ru": "📕 Краткое содержание книги", "en": "📕 Book summary"},
+                  send={"uz": "📕 Kitob nomi va muallifini yozing yoki PDF/Word faylini yuboring 👇", "ru": "📕 Напишите название и автора книги или пришлите PDF/Word 👇",
+                        "en": "📕 Write the book title and author, or send a PDF/Word 👇"},
+                  done={"uz": "📕 <b>Kitob xulosasi</b>", "ru": "📕 <b>Краткое содержание книги</b>", "en": "📕 <b>Book summary</b>"},
+                  sys=("Siz kitobxonlarga yordam beruvchi adabiyotshunossiz. Kitob haqida tartibli xulosa yozing: «# Kitob nomi — muallif», «## Qisqacha», "
+                       "«## Asosiy g'oya va mavzular», «## Bo'limlar/syujet bo'yicha qisqa mazmun», «## Asosiy saboqlar» (5–7 ta, - bilan), "
+                       "«## Kimga foydali», «## Muhokama uchun savollar» (5 ta). Hammasini O'Z SO'ZLARINGIZ bilan yozing, kitobdan katta parchalar ko'chirmang. "
+                       "Agar kitobni aniq bilmasangiz yoki matn berilmagan bo'lsa — buni ochiq ayting va faqat ishonchli ma'lumotni yozing, uydirmang.")),
+    "anketa": dict(mode="docx", file="anketa.docx",
+                   btn={"uz": "📋 Anketa tuzish", "ru": "📋 Составить анкету", "en": "📋 Make a survey"},
+                   send={"uz": "📋 So'rovnoma mavzusi va maqsadini yozing (kimlar uchun, nima bilmoqchisiz) 👇",
+                         "ru": "📋 Напишите тему и цель опроса (для кого, что хотите узнать) 👇", "en": "📋 Write the survey topic and goal 👇"},
+                   done={"uz": "📋 <b>Anketa tayyor</b> — Google Forms'ga ko'chirishga qulay", "ru": "📋 <b>Анкета готова</b> — удобно перенести в Google Forms",
+                         "en": "📋 <b>Survey ready</b> — easy to copy into Google Forms"},
+                   sys=("Siz sotsiolog va pedagogik tadqiqotchisiz. Mavzu bo'yicha 12–16 savollik professional so'rovnoma tuzing (so'rov tilida): "
+                        "«# Anketa nomi», qisqa kirish (maqsad, anonimlik), «## 1-bo'lim: ...» kabi bo'limlar. Har savol: «- 1. Savol matni [tur]» va keyingi qatorlarda "
+                        "variantlar «- a) ...». Turlar: bitta tanlov, bir nechta tanlov, shkala 1–5, ochiq javob. Yo'naltiruvchi (leading) savollar bo'lmasin. "
+                        "Oxirida «## Natijalarni tahlil qilish bo'yicha maslahat» (3–4 band).")),
+    "imp": dict(mode="text", file="tuzatilgan_matn.docx",
+                btn={"uz": "✍️ Matnni yaxshilash", "ru": "✍️ Улучшить текст", "en": "✍️ Improve text"},
+                send={"uz": "Matnni yuboring (yoki rasm / Word / PDF fayl) 👇", "ru": "Пришлите текст (или фото / Word / PDF) 👇", "en": "Send the text (or a photo / Word / PDF) 👇"},
+                done={"uz": "✍️ <b>Yaxshilangan matn</b>", "ru": "✍️ <b>Улучшенный текст</b>", "en": "✍️ <b>Improved text</b>"},
+                sys=("Siz tajribali muharrirsiz. Matnni o'sha tilda qoldirib: imlo va tinish xatolarini tuzating, gaplarni ravon va "
+                     "ilmiy-uslubga mos qiling, ma'nosini o'zgartirmang va yangi fakt qo'shmang. Faqat tayyor matnni qaytaring, izohsiz. "
+                     "Rasm berilsa — undagi matnni o'qib, tuzatilgan holda qaytaring.")),
+}
+# AI'siz asboblar (limitga kirmaydi) va maxsus asboblar
+TOOL_SIMPLE = {
+    "lat": dict(btn={"uz": "🔤 Kirill ↔ Lotin", "ru": "🔤 Кириллица ↔ латиница", "en": "🔤 Cyrillic ↔ Latin"},
+                send={"uz": "🔤 Matn yoki Word faylni yuboring — kirill bo'lsa lotinga, lotin bo'lsa kirillga o'giraman 👇",
+                      "ru": "🔤 Пришлите текст или Word — кириллицу переведу в латиницу и наоборот (узбекский) 👇",
+                      "en": "🔤 Send Uzbek text or Word — Cyrillic ↔ Latin 👇"}),
+    "qr": dict(btn={"uz": "🔳 QR kod", "ru": "🔳 QR-код", "en": "🔳 QR code"},
+               send={"uz": "🔳 Havola yoki matnni yuboring — QR kod rasmini yasayman 👇", "ru": "🔳 Пришлите ссылку или текст — сделаю QR-код 👇",
+                     "en": "🔳 Send a link or text — I'll make a QR code 👇"}),
+    "stt": dict(btn={"uz": "🎙 Ovozni matnga", "ru": "🎙 Голос в текст", "en": "🎙 Voice to text"},
+                send={"uz": "🎙 Ovozli xabar yoki ma'ruza yozuvini (audio fayl, 25 MB gacha) yuboring 👇",
+                      "ru": "🎙 Пришлите голосовое или запись лекции (аудио, до 25 МБ) 👇", "en": "🎙 Send a voice message or lecture audio (up to 25 MB) 👇"}),
+    "rep": dict(btn={"uz": "🧑‍🏫 AI repetitor", "ru": "🧑‍🏫 AI-репетитор", "en": "🧑‍🏫 AI tutor"},
+                send={"uz": "🧑‍🏫 <b>AI repetitor</b> — istalgan fan bo'yicha savol bering, sodda qilib tushuntiraman. Rasm ham yuborsangiz bo'ladi.\n"
+                            "Tugatish uchun «✅ Tugatish» ni bosing.",
+                      "ru": "🧑‍🏫 <b>AI-репетитор</b> — задавайте вопросы по любому предмету, объясню просто. Можно присылать фото.\nЧтобы закончить — «✅ Завершить».",
+                      "en": "🧑‍🏫 <b>AI tutor</b> — ask about any subject, I'll explain simply. Photos are welcome.\nTap «✅ Finish» to end."}),
+}
+TOOL_LAYOUT = [["kon", "ocr"], ["mas", "rep"], ["esse", "ann"], ["kitob", "anketa"], ["imp", "tr"], ["lat", "qr"], ["stt"]]
 
 
 def konspekt_docx(md: str) -> bytes:
@@ -8478,26 +8811,20 @@ async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", fil
     if not text and not blocks:
         await note.edit_text(TOOL_TX["empty"][lang])
         return
-    if job == "kon":
-        system = ("Siz talabalarga konspekt tuzib beruvchi tajribali o'qituvchisiz. Berilgan matn yoki rasmdagi (darslik, ma'ruza) "
-                  "mazmun asosida ASL TILDA aniq, tartibli konspekt tuzing. Format qat'iy:\n"
-                  "# Mavzu nomi\n## Bo'lim nomi\n- asosiy fikr (qisqa, 1–2 gap)\n"
-                  "Oxirida: «## Asosiy atamalar» (- atama — ta'rifi) va «## O'zini tekshirish savollari» (5 ta, - bilan). "
-                  "Faqat manbadagi ma'lumot, yangi fakt qo'shmang, suvsiz yozing. Faqat konspektni qaytaring.")
-        head = TOOL_TX["done_kon"][lang]
-    elif job == "imp":
-        system = ("Siz tajribali muharrirsiz. Matnni o'sha tilda qoldirib: imlo va tinish xatolarini tuzating, gaplarni ravon va "
-                  "ilmiy-uslubga mos qiling, ma'nosini o'zgartirmang va yangi fakt qo'shmang. Faqat tayyor matnni qaytaring, izohsiz. "
-                  "Rasm berilsa — undagi matnni o'qib, tuzatilgan holda qaytaring.")
-        head = TOOL_TX["done_imp"][lang]
-    else:
-        to = job.split(":")[1] if ":" in job else "uz"
-        tname = {"uz": "o'zbek tili (lotin yozuvi)", "ru": "rus tili", "en": "ingliz tili", "ky": "qirg'iz tili (kirill yozuvi)"}[to]
+    spec = TOOL_JOBS.get(job.split(":")[0])
+    if job.startswith("to:"):
+        to = job.split(":")[1]
+        tname = {"uz": "o'zbek tili (lotin yozuvi)", "ru": "rus tili", "en": "ingliz tili", "ky": "qirg'iz tili (kirill yozuvi)",
+                 "kk": "qozoq tili", "tg": "tojik tili (kirill yozuvi)"}.get(to, to)
         system = (f"Siz professional tarjimonsiz. Matnni {tname}ga aniq, tabiiy va savodli tarjima qiling; atamalarni to'g'ri bering, "
                   "formatlash (sarlavha, ro'yxat) saqlansin. Faqat tarjimani qaytaring, izohsiz. Rasm berilsa — undagi matnni tarjima qiling.")
-        head = TOOL_TX["done_tr"][lang] + f" → {TR_LANG[to]}"
+        head, mode, fname = TOOL_TX["done_tr"][lang] + f" → {TR_LANG.get(to, to)}", "text", "tarjima.docx"
+    else:
+        system, mode, fname = spec["sys"], spec["mode"], spec.get("file", "matn.docx")
+        head = _tt(spec["done"], lang)
+    system += f" Izoh/maslahat qismlarini foydalanuvchi tilida ({UI_LANG_NAME.get(lang, 'o‘zbek')} tilida) yozing, agar yuqorida boshqacha aytilmagan bo'lsa."
     content = blocks + ([{"type": "text", "text": text}] if text else [{"type": "text", "text": "Rasmdagi matn."}])
-    out = await tool_ai(system, content)
+    out = await tool_ai(system, content, max_tokens=8000)
     if not out:
         await note.edit_text(XT_TX["fail"][lang])
         return
@@ -8506,17 +8833,15 @@ async def tool_run(m: Message, bot: Bot, uid: int, job: str, text: str = "", fil
         await note.delete()
     except Exception:
         pass
-    if job == "kon":
-        await m.answer_document(BufferedInputFile(await asyncio.to_thread(konspekt_docx, out), "konspekt.docx"), caption=head)
-    elif len(out) <= 3500:
+    await tool_send(m, out, head, mode, fname)
+
+
+async def tool_send(m: Message, out: str, head: str, mode: str, fname: str = "matn.docx"):
+    """Natijani yuborish: qisqa matn — xabarda, uzun yoki 'docx' — chiroyli Word faylda."""
+    if mode == "text" and len(out) <= 3500:
         await m.answer(f"{head}\n\n{html.escape(out)}")
-    else:
-        from docx import Document
-        doc = Document()
-        for para in out.split("\n"):
-            doc.add_paragraph(para)
-        buf = io.BytesIO(); doc.save(buf)
-        await m.answer_document(BufferedInputFile(buf.getvalue(), "matn.docx"), caption=head)
+        return
+    await m.answer_document(BufferedInputFile(await asyncio.to_thread(konspekt_docx, out), fname), caption=head)
 
 
 @router.message(Command("orders"))
