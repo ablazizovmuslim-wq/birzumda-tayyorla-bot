@@ -1138,6 +1138,12 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
         await quick_login_ask(m, arg[6:])
         return
     referred = False
+    if arg.startswith("gift_"):
+        if not get_lang(uid):
+            set_lang(uid, "uz")
+        if await gift_redeem(m, bot, arg[5:]):
+            await send_welcome(m, m.from_user, L(uid))
+            return
     gq = grp_get(arg[1:]) if arg.startswith("g") and len(arg) > 4 else None
     if gq:  # 👥 guruhdan: guruhga botni qo'shgan odam — referal
         owner = int(get_setting(f"grp_owner_{gq['chat']}") or 0)
@@ -1368,7 +1374,46 @@ async def my_orders(m: Message):
     if not rows:
         await m.answer(tr(lang, "no_orders"))
         return
-    await m.answer("\n\n".join(order_text(o, lang=lang) for o in rows))
+    btns = []
+    for o in rows:
+        if o["status"] in ("done", "sent", "delivered", "work", "paid") and nam_files(o["id"]):
+            btns.append([(ARCH_TX["btn"].get(lang, ARCH_TX["btn"]["uz"]).format(oid=o["id"], t=(o["topic"] or "")[:28]),
+                          f"arch:{o['id']}", "primary")])
+    kb = ikb(btns[:8]) if btns else None
+    await m.answer("\n\n".join(order_text(o, lang=lang) for o in rows)
+                   + ("\n\n" + ARCH_TX["hint"].get(lang, ARCH_TX["hint"]["uz"]) if btns else ""), reply_markup=kb)
+
+
+# ------------------------------------------------------------------ 🗂 ishlar arxivi — eski fayllarni qayta yuklab olish
+ARCH_TX = {
+    "btn": {"uz": "📥 #{oid} — {t}", "ru": "📥 #{oid} — {t}", "en": "📥 #{oid} — {t}"},
+    "hint": {"uz": "🗂 Eski ishlaringizni qayta yuklab olish uchun bosing 👇", "ru": "🗂 Нажмите, чтобы снова скачать свои работы 👇",
+             "en": "🗂 Tap to download your past work again 👇"},
+    "none": {"uz": "😔 Bu ishning fayli topilmadi — /yordam orqali yozing.", "ru": "😔 Файл этой работы не найден — напишите в /yordam.",
+             "en": "😔 File not found — write to /yordam."},
+}
+
+
+@router.callback_query(F.data.startswith("arch:"))
+async def arch_cb(c: CallbackQuery, bot: Bot):
+    oid = int(c.data.split(":")[1])
+    o = get_order(oid)
+    lang = L(c.from_user.id)
+    if not o or (o["user_id"] != c.from_user.id and not is_admin(c.from_user.id)):
+        return await c.answer()
+    files = list(dict.fromkeys(nam_files(oid)))
+    if not files:
+        return await c.answer(ARCH_TX["none"].get(lang, ARCH_TX["none"]["uz"]), show_alert=True)
+    await c.answer("📥")
+    for fid in files[:5]:
+        try:
+            msg = await bot.send_document(c.from_user.id, fid, caption=f"🗂 #{oid} — {html.escape(o['topic'] or '')}")
+            if msg and msg.document:
+                kb = fmt_kb(msg.document.file_name or "", lang)
+                if kb:
+                    await msg.edit_reply_markup(reply_markup=kb)
+        except Exception as e:
+            logging.info("arxiv #%s: %s", oid, e)
 
 
 def support_kb(lang: str):
@@ -5392,6 +5437,11 @@ async def approve_order(bot: Bot, oid: int, reply_to: Message | None = None, aut
         await deliver_shop(bot, o)
         await tell(f"#{oid} — do'kon fayli mijozga avtomatik yuborildi ✅")
         return
+    if o["service"] == "sub" and get_setting(f"gift_{oid}"):  # 🎁 sovg'a — havola beriladi
+        set_status(oid, "done")
+        await gift_issue(bot, o)
+        await tell((auto_note + "\n" if auto_note else "") + f"🎁 #{oid} — sovg'a sertifikati berildi: {o['package']}")
+        return
     if o["service"] == "sub":
         s = activate_sub(o)
         set_status(oid, "done")
@@ -5703,7 +5753,103 @@ def sub_menu_text(uid: int, lang: str) -> str:
 def sub_kb(lang: str):
     btns = [(f"{SUB_TX['name'][lang][k]} · {money(p, lang)}", f"sub:{k}", "success" if k == "month" else "primary")
             for k, (p, d, q) in SUB_PLANS.items()]
-    return ikb([btns[:2], btns[2:]])
+    return ikb([btns[:2], btns[2:], [(_gt("btn", lang), "giftm", "danger")]])
+
+
+# ------------------------------------------------------------------ 🎁 sovg'a sertifikati — do'stga obuna sovg'a qilish
+GIFT_TX = {
+    "btn": {"uz": "🎁 Do'stga sovg'a qilish", "ru": "🎁 Подарить другу", "en": "🎁 Gift to a friend"},
+    "pick": {"uz": "🎁 <b>Sovg'a sertifikati</b>\n\nQaysi obunani sovg'a qilasiz? To'lagach sizga <b>maxsus havola</b> keladi — "
+                   "uni do'stingizga yuborasiz, u bosishi bilan obuna unga yoqiladi 💝",
+             "ru": "🎁 <b>Подарочный сертификат</b>\n\nКакую подписку подарить? После оплаты придёт <b>особая ссылка</b> — "
+                   "отправьте её другу, по нажатию подписка активируется у него 💝",
+             "en": "🎁 <b>Gift certificate</b>\n\nWhich plan to gift? After payment you get a <b>special link</b> — send it to a friend 💝"},
+    "ready": {"uz": "🎁 <b>Sovg'a sertifikati tayyor!</b>\n💎 {name}\n\nShu havolani do'stingizga yuboring 👇\n{link}\n\n"
+                    "Do'stingiz bosishi bilan obuna unga yoqiladi va sizga xabar keladi.",
+              "ru": "🎁 <b>Сертификат готов!</b>\n💎 {name}\n\nОтправьте другу эту ссылку 👇\n{link}\n\nКак только друг нажмёт — подписка активируется, а вам придёт уведомление.",
+              "en": "🎁 <b>Gift certificate ready!</b>\n💎 {name}\n\nSend this link to your friend 👇\n{link}"},
+    "share": {"uz": "📤 Do'stga yuborish", "ru": "📤 Отправить другу", "en": "📤 Send to a friend"},
+    "share_tx": {"uz": "🎁 Senga sovg'a! Birzumda Tayyorla botida {name} — slayd va mustaqil ishlar bepul. Bosib ol 👇",
+                 "ru": "🎁 Тебе подарок! {name} в боте Birzumda Tayyorla — слайды и работы бесплатно. Жми 👇",
+                 "en": "🎁 A gift for you! {name} in Birzumda Tayyorla bot. Tap 👇"},
+    "used": {"uz": "😔 Bu sovg'a havolasi allaqachon ishlatilgan.", "ru": "😔 Эта подарочная ссылка уже использована.",
+             "en": "😔 This gift link has already been used."},
+    "self": {"uz": "🙂 O'zingizga sovg'a qila olmaysiz — havolani do'stingizga yuboring!", "ru": "🙂 Себе подарить нельзя — отправьте ссылку другу!",
+             "en": "🙂 You can't redeem your own gift — send it to a friend!"},
+    "told": {"uz": "💝 Sovg'angiz yetib bordi! {who} {name}ni faollashtirdi. Rahmat! 🙏", "ru": "💝 Подарок получен! {who} активировал(а) {name}. Спасибо! 🙏",
+             "en": "💝 Your gift was redeemed by {who}. Thank you! 🙏"},
+}
+
+
+def _gt(k, lang):
+    return GIFT_TX[k].get(lang) or GIFT_TX[k]["uz"]
+
+
+@router.callback_query(F.data == "giftm")
+async def gift_menu(c: CallbackQuery):
+    lang = L(c.from_user.id)
+    btns = [(f"🎁 {SUB_TX['name'][lang][k]} · {money(p, lang)}", f"giftp:{k}", "primary") for k, (p, d, q) in SUB_PLANS.items()]
+    await c.answer()
+    await c.message.answer(_gt("pick", lang), reply_markup=ikb([btns[:2], btns[2:]]))
+
+
+@router.callback_query(F.data.startswith("giftp:"))
+async def gift_buy(c: CallbackQuery, state: FSMContext, bot: Bot):
+    plan = c.data.split(":")[1]
+    if plan not in SUB_PLANS:
+        return await c.answer()
+    await c.answer()
+    await start_sub_purchase(c.message, state, bot, plan, c.from_user, gift=True)
+
+
+async def gift_issue(bot: Bot, o):
+    """To'langan sovg'a obunasi → kod va havola (obuna xaridorga emas, havola egasiga yoqiladi)."""
+    code = get_setting(f"giftof_{o['id']}")
+    if not code:
+        code = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")
+        set_setting(f"giftc_{code}", json.dumps({"plan": o["package"], "from": o["user_id"], "oid": o["id"], "used": 0}))
+        set_setting(f"giftof_{o['id']}", code)
+    lang = L(o["user_id"])
+    link = f"https://t.me/{BOT_USERNAME}?start=gift_{code}"
+    name = SUB_TX["name"][lang][o["package"]]
+    share = f"https://t.me/share/url?url={quote(link)}&text=" + quote(_gt("share_tx", lang).format(name=name))
+    await bot.send_message(o["user_id"], _gt("ready", lang).format(name=name, link=link),
+                           reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=_gt("share", lang), url=share, style="success")]]),
+                           link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
+async def gift_redeem(m: Message, bot: Bot, code: str) -> bool:
+    try:
+        g = json.loads(get_setting(f"giftc_{code}") or "null")
+    except Exception:
+        g = None
+    if not g:
+        return False
+    uid = m.from_user.id
+    lang = L(uid)
+    if g.get("used"):
+        await m.answer(_gt("used", lang))
+        return True
+    if g["from"] == uid:
+        await m.answer(_gt("self", lang))
+        return True
+    g["used"] = uid
+    set_setting(f"giftc_{code}", json.dumps(g))
+    try:
+        set_referrer(uid, g["from"])  # sovg'a qilgan do'st — referal ham bo'ladi
+    except Exception:
+        pass
+    s_ = activate_sub({"user_id": uid, "package": g["plan"], "id": -int(time.time() * 1000)})
+    await m.answer(GIFT_SUB_TX.get(lang, GIFT_SUB_TX["uz"]).format(name=SUB_TX["name"][lang][g["plan"]], n=sub_daily(s_),
+                                                                     end=fmt_local(datetime.strptime(s_["ends"], "%Y-%m-%d %H:%M"))))
+    gl = L(g["from"])
+    try:
+        await bot.send_message(g["from"], _gt("told", gl).format(who=html.escape(m.from_user.first_name or ""),
+                                                                 name=SUB_TX["name"][gl][g["plan"]]))
+    except Exception:
+        pass
+    await notify_admins(bot, f"🎁 Sovg'a #{g['oid']} faollashtirildi: {who_html(uid, m.from_user.full_name, m.from_user.username)}")
+    return True
 
 
 @router.message(F.text.in_(btn_texts("sub")))
@@ -5713,13 +5859,15 @@ async def sub_menu(m: Message):
     await m.answer(sub_menu_text(m.from_user.id, lang), reply_markup=sub_kb(lang))
 
 
-async def start_sub_purchase(m: Message, state: FSMContext, bot: Bot, plan: str, user=None):
+async def start_sub_purchase(m: Message, state: FSMContext, bot: Bot, plan: str, user=None, gift: bool = False):
     user = user or m.from_user
     lang = L(user.id)
     price = SUB_PLANS[plan][0]
-    data = {"aud": "s", "svc": "sub", "pkg": plan, "price": price, "full_price": price, "topic": SUB_TX["name"]["uz"][plan],
-            "deadline": "normal"}
+    data = {"aud": "s", "svc": "sub", "pkg": plan, "price": price, "full_price": price,
+            "topic": ("🎁 Sovg'a: " if gift else "") + SUB_TX["name"]["uz"][plan], "deadline": "normal"}
     oid = create_order(data, user)
+    if gift:
+        set_setting(f"gift_{oid}", "1")
     await state.set_state(Order.cheque)
     await state.update_data(order_id=oid)
     await m.answer(f"💎 <b>{SUB_TX['name'][lang][plan]}</b>\n\n" + payment_text(oid, price, lang), reply_markup=MAIN_KBS[lang])
