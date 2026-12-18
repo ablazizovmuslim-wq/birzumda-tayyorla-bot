@@ -307,3 +307,189 @@ def remove_bg(data: bytes, white: bool = False) -> bytes:
         rgba = bg.convert("RGB")
     buf = io.BytesIO(); rgba.save(buf, "PNG")
     return buf.getvalue()
+
+
+# ================================================================== 🎥 slayddan video
+def slides_video(pages: list, sec: float = 5.0, w: int = 1280, h: int = 720, audio: list | None = None) -> bytes:
+    """pages: slaydlar JPEG; audio: har slayd uchun mp3 (ixtiyoriy) — bo'lsa slayd davomiyligi ovozga moslanadi."""
+    with tempfile.TemporaryDirectory() as d:
+        parts = []
+        for i, img in enumerate(pages):
+            ip = os.path.join(d, f"s{i:03d}.jpg"); open(ip, "wb").write(img)
+            dur = sec
+            ap = None
+            if audio and i < len(audio) and audio[i]:
+                ap = os.path.join(d, f"a{i:03d}.mp3"); open(ap, "wb").write(audio[i])
+                pr = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", ap],
+                                    capture_output=True, text=True, timeout=30)
+                try:
+                    dur = max(sec, float(pr.stdout.strip()) + 0.8)
+                except ValueError:
+                    pass
+            vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:white,format=yuv420p,"
+                  f"loop=-1:1,trim=duration={dur:.2f},fade=in:st=0:d=0.4,fade=out:st={dur - 0.4:.2f}:d=0.4")
+            op = os.path.join(d, f"p{i:03d}.mp4"); tmp = op + ".tmp.mp4"
+            cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", ip]
+            if ap:
+                cmd += ["-i", ap, "-filter_complex", f"[0:v]{vf}[v];[1:a]apad=whole_dur={dur:.2f}[a]", "-map", "[v]", "-map", "[a]",
+                        "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "1"]
+            else:
+                cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-vf", vf, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "64k",
+                        "-t", f"{dur:.2f}"]
+            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-r", "30", "-t", f"{dur:.2f}", "-movflags", "+faststart", tmp]
+            r = subprocess.run(cmd, capture_output=True, timeout=300)
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.decode("utf-8", "ignore")[-400:])
+            os.replace(tmp, op)
+            parts.append(op)
+        lst = os.path.join(d, "list.txt")
+        open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
+        out = os.path.join(d, "out.mp4")
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags", "+faststart", out],
+                           capture_output=True, timeout=300)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.decode("utf-8", "ignore")[-400:])
+        return open(out, "rb").read()
+
+
+# ================================================================== 🔊 matnni ovozga (edge-tts, bepul)
+VOICES = {"uz": "uz-UZ-MadinaNeural", "ru": "ru-RU-SvetlanaNeural", "en": "en-US-JennyNeural", "kk": "kk-KZ-AigulNeural",
+          "ky": "ru-RU-SvetlanaNeural", "tg": "ru-RU-SvetlanaNeural"}
+
+
+def guess_lang(t: str) -> str:
+    cy = sum(1 for ch in t if "а" <= ch.lower() <= "я" or ch.lower() in "ёўғқҳ")
+    la = sum(1 for ch in t if "a" <= ch.lower() <= "z")
+    if cy > la:
+        return "uz" if any(ch in t.lower() for ch in "ўғқҳ") else "ru"
+    low = t.lower()
+    uzw = sum(low.count(x) for x in ("o‘", "g‘", "o'", "g'", " va ", "lar", "ning", "sh", "ch"))
+    return "uz" if uzw >= 3 else "en"
+
+
+async def tts(text: str, lang: str | None = None) -> bytes:
+    import edge_tts
+    voice = VOICES.get(lang or guess_lang(text), VOICES["uz"])
+    com = edge_tts.Communicate(text[:6000], voice, rate="-5%")
+    buf = bytearray()
+    async for ch in com.stream():
+        if ch["type"] == "audio":
+            buf += ch["data"]
+    if not buf:
+        raise RuntimeError("tts bo'sh")
+    return bytes(buf)
+
+
+# ================================================================== 📊 Excel → grafikli slayd (tahrirlanadigan PowerPoint diagrammalari)
+def excel_tables(data: bytes, name: str, max_rows: int = 40) -> list:
+    """[(varaq nomi, sarlavhalar, qatorlar)] — birinchi ustun kategoriya, qolganlari sonlar."""
+    rows_all = []
+    if name.lower().endswith(".csv"):
+        import csv
+        txt = data.decode("utf-8-sig", "ignore")
+        rows_all.append(("Jadval", [r for r in csv.reader(io.StringIO(txt))]))
+    else:
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+        for ws in wb.worksheets[:6]:
+            rows_all.append((ws.title, [list(r) for r in ws.iter_rows(values_only=True)]))
+    out = []
+    for title, rows in rows_all:
+        rows = [r for r in rows if r and any(v not in (None, "") for v in r)]
+        if len(rows) < 2:
+            continue
+        head = [str(v).strip() if v is not None else "" for v in rows[0]]
+        body = rows[1:max_rows + 1]
+        ncol = len(head)
+
+        def num(v):
+            if isinstance(v, (int, float)):
+                return float(v)
+            try:
+                return float(str(v).replace(" ", "").replace(",", ".").replace("%", ""))
+            except (ValueError, TypeError):
+                return None
+        numeric = [j for j in range(1, ncol) if sum(1 for r in body if j < len(r) and num(r[j]) is not None) >= max(2, len(body) * 0.6)]
+        if not numeric:
+            continue
+        cats = [str(r[0]) if r and r[0] is not None else "" for r in body]
+        series = [(head[j] or f"Ustun {j + 1}", [num(r[j]) if j < len(r) and num(r[j]) is not None else 0.0 for r in body]) for j in numeric[:5]]
+        out.append((title, head[0] or "", cats, series))
+    return out
+
+
+def excel_text(tables) -> str:
+    lines = []
+    for title, h0, cats, series in tables:
+        lines.append(f"## {title}")
+        lines.append(" | ".join([h0] + [s[0] for s in series]))
+        for i, c in enumerate(cats[:40]):
+            lines.append(" | ".join([c] + [f"{s[1][i]:g}" for s in series]))
+    return "\n".join(lines)[:12000]
+
+
+def excel_deck(tables, title: str, insights: list | None = None) -> bytes:
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.dml.color import RGBColor
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.util import Emu, Pt
+    prs = Presentation(); prs.slide_width, prs.slide_height = Emu(12192000), Emu(6858000)
+    W, H = prs.slide_width, prs.slide_height
+    BL = RGBColor(0x1F, 0x3A, 0x8A); AC = RGBColor(0x63, 0x66, 0xF1)
+    blank = prs.slide_layouts[6]
+
+    def bar(sl, text, size=30):
+        r = sl.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, W, Emu(1000000)); r.fill.solid(); r.fill.fore_color.rgb = BL; r.line.fill.background()
+        tb = sl.shapes.add_textbox(Emu(450000), Emu(180000), W - Emu(900000), Emu(700000)).text_frame
+        tb.word_wrap = True; p = tb.paragraphs[0]; p.text = text; p.font.size = Pt(size); p.font.bold = True; p.font.color.rgb = RGBColor(255, 255, 255)
+
+    sl = prs.slides.add_slide(blank)
+    bg = sl.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, W, H); bg.fill.solid(); bg.fill.fore_color.rgb = BL; bg.line.fill.background()
+    tb = sl.shapes.add_textbox(Emu(800000), Emu(2300000), W - Emu(1600000), Emu(2000000)).text_frame; tb.word_wrap = True
+    p = tb.paragraphs[0]; p.text = title; p.font.size = Pt(44); p.font.bold = True; p.font.color.rgb = RGBColor(255, 255, 255)
+    p = tb.add_paragraph(); p.text = "Ma'lumotlar tahlili · diagrammalar"; p.font.size = Pt(22); p.font.color.rgb = RGBColor(0xC7, 0xD2, 0xFE)
+    palette = [RGBColor(0x63, 0x66, 0xF1), RGBColor(0x10, 0xB9, 0x81), RGBColor(0xF5, 0x9E, 0x0B), RGBColor(0xEF, 0x44, 0x44), RGBColor(0x0E, 0xA5, 0xE9)]
+    for tname, h0, cats, series in tables:
+        for kind in ("main", "pie"):
+            if kind == "pie" and not (len(series) == 1 and 2 <= len(cats) <= 8 and all(v >= 0 for v in series[0][1])):
+                continue
+            sl = prs.slides.add_slide(blank)
+            bar(sl, f"{tname}" + (f" — {series[0][0]}" if len(series) == 1 else ""))
+            cd = CategoryChartData(); cd.categories = cats
+            for sname, vals in series:
+                cd.add_series(sname, vals)
+            if kind == "pie":
+                ct = XL_CHART_TYPE.PIE
+            elif len(cats) > 12:
+                ct = XL_CHART_TYPE.LINE_MARKERS
+            else:
+                ct = XL_CHART_TYPE.COLUMN_CLUSTERED
+            gf = sl.shapes.add_chart(ct, Emu(500000), Emu(1250000), W - Emu(1000000), H - Emu(1600000), cd)
+            ch = gf.chart
+            ch.has_legend = len(series) > 1 or kind == "pie"
+            if ch.has_legend:
+                ch.legend.position = XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout = False; ch.legend.font.size = Pt(14)
+            if kind == "pie":
+                pl = ch.plots[0]; pl.has_data_labels = True; pl.data_labels.number_format = '0%'; pl.data_labels.show_percentage = True
+                pl.data_labels.show_value = False; pl.data_labels.font.size = Pt(14)
+                for i, pt in enumerate(pl.series[0].points):
+                    pt.format.fill.solid(); pt.format.fill.fore_color.rgb = palette[i % len(palette)]
+            else:
+                for i, s_ in enumerate(ch.series):
+                    if ct == XL_CHART_TYPE.LINE_MARKERS:
+                        s_.format.line.color.rgb = palette[i % len(palette)]; s_.format.line.width = Pt(3)
+                    else:
+                        s_.format.fill.solid(); s_.format.fill.fore_color.rgb = palette[i % len(palette)]
+                ch.category_axis.tick_labels.font.size = Pt(12); ch.value_axis.tick_labels.font.size = Pt(12)
+                if len(cats) <= 10 and len(series) <= 2:
+                    pl = ch.plots[0]; pl.has_data_labels = True; pl.data_labels.font.size = Pt(11)
+    if insights:
+        sl = prs.slides.add_slide(blank); bar(sl, "Xulosa va asosiy kuzatuvlar")
+        tb = sl.shapes.add_textbox(Emu(700000), Emu(1350000), W - Emu(1400000), H - Emu(1700000)).text_frame; tb.word_wrap = True
+        for i, t in enumerate(insights[:7]):
+            p = tb.paragraphs[0] if i == 0 else tb.add_paragraph()
+            p.text = "• " + t; p.font.size = Pt(20); p.space_after = Pt(10); p.font.color.rgb = RGBColor(0x1F, 0x29, 0x37)
+    out = io.BytesIO(); prs.save(out)
+    return out.getvalue()

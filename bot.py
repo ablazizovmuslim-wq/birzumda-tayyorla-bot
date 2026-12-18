@@ -5165,6 +5165,8 @@ def fmt_kb(name: str, lang: str, extra=None):
         return ikb([[(t("pdf"), "fmt:pdf", "danger"), (t("xlsx"), "fmt:xlsx", "success")]] + (extra.inline_keyboard if extra else []))
     else:
         return extra
+    if n.endswith(".pptx"):
+        rows.append([(_tt(VID_TX["b0"], lang), "vid:0", "primary"), (_tt(VID_TX["b1"], lang), "vid:1", "success")])
     if "_adabiyotsiz" not in n:
         rows.append([(t("nosrc"), "nosrc", None)])
     kb = ikb(rows)
@@ -6285,7 +6287,8 @@ async def xt_make(c: CallbackQuery, bot: Bot):
     cap = XT_TX[kind + "_cap"][lang].format(oid=oid)
     if fid:  # bir marta tayyorlangan — qayta yuboramiz (pul sarflanmaydi)
         await c.answer()
-        await bot.send_document(c.from_user.id, fid, caption=cap)
+        await bot.send_document(c.from_user.id, fid, caption=cap,
+                                reply_markup=ikb([[(_tt(VID_TX["listen"], lang), f"ttsd:{oid}", "success")]]) if kind == "def" and get_setting(f"xt_speech_{oid}") else None)
         return
     await c.answer(XT_TX["wait"][lang])
     await bot.send_chat_action(c.from_user.id, "upload_document")
@@ -6314,7 +6317,10 @@ async def xt_make(c: CallbackQuery, bot: Bot):
         await bot.send_message(c.from_user.id, XT_TX["fail"][lang])
         return
     name = {"def": "himoya", "test": "test", "les": "dars_ishlanmasi", "rub": "baholash"}[kind]
-    msg = await bot.send_document(c.from_user.id, BufferedInputFile(data, f"{name}_{oid}.docx"), caption=cap)
+    if kind == "def":
+        set_setting(f"xt_speech_{oid}", "\n\n".join(f"{x.get('part', '')}. {x.get('text', '')}" for x in d.get("speech", []))[:6000])
+    msg = await bot.send_document(c.from_user.id, BufferedInputFile(data, f"{name}_{oid}.docx"), caption=cap,
+                                  reply_markup=ikb([[(_tt(VID_TX["listen"], lang), f"ttsd:{oid}", "success")]]) if kind == "def" else None)
     if msg and msg.document:
         set_setting(key, msg.document.file_id)
 
@@ -8188,6 +8194,9 @@ async def loose_cheque(m: Message, bot: Bot):
     else:
         name = (m.document.file_name or "")[:60]
         mime = m.document.mime_type or ""
+        if name.lower().endswith((".xlsx", ".csv")):  # 📊 jadval — grafikli slayd taklif qilamiz
+            _PRE_FILES[m.from_user.id] = [{"type": "doc", "id": m.document.file_id, "name": name}]
+            return await m.answer(_tt(TOOL_SIMPLE["xls"]["send2"], lang), reply_markup=ikb([[(tool_btn("xls", lang), "pf:xls", "success")]]))
         if not (mime.startswith("image/") or name.lower().endswith((".pdf", ".docx", ".pptx", ".txt"))):
             await m.answer(tr(lang, "loose_file"), reply_markup=mkb(m.from_user.id))
             return
@@ -8371,9 +8380,11 @@ async def tools_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
     job = act  # kon | ocr | mas | esse | ann | kitob | anketa | imp | to:xx | lat | qr | stt | rep
     base = job.split(":")[0]
     pre = _PRE_FILES.get(c.from_user.id)
-    if pre and (base in TOOL_JOBS or base in ("to", "lat")):  # fayl allaqachon bor — darhol ishlaymiz
+    if pre and (base in TOOL_JOBS or base in ("to", "lat", "xls")):  # fayl allaqachon bor — darhol ishlaymiz
         await state.clear()
         _PRE_FILES.pop(c.from_user.id, None)
+        if base == "xls":
+            return await xls_run(c.message, bot, pre[0], c.from_user.id)
         if base == "lat":
             return await lat_run(c.message, bot, files=list(pre))
         await tool_run(c.message, bot, c.from_user.id, job, files=list(pre))
@@ -8446,6 +8457,15 @@ async def tools_got(m: Message, state: FSMContext, bot: Bot):
         return await bg_run(m, bot, f)
     if base in ("kros", "mind"):
         return await gen_run(m, bot, base, text=m.text or m.caption or "", files=[f] if f else None)
+    if base == "xls":
+        if not f or not (f.get("name") or "").lower().endswith((".xlsx", ".csv")):
+            return await m.answer(_tt(TOOL_SIMPLE["xls"]["send"], lang))
+        return await xls_run(m, bot, f, m.from_user.id)
+    if base == "tts":
+        txt = m.text or ""
+        if f and (f.get("name") or "").lower().endswith((".docx", ".pdf", ".txt", ".pptx")):
+            txt, _ = await tool_source(bot, [f])
+        return await tts_send(m, txt)
     if base == "qr":
         return await qr_run(m, m.text or (m.caption or ""))
     if base == "lat":
@@ -8624,6 +8644,160 @@ async def gen_run(m: Message, bot: Bot, kind: str, text: str = "", files: list |
                                              "ru": f"🧠 <b>Ментальная карта: {html.escape(js.get('center', ''))}</b>"}.get(lang, "🧠"))
     except Exception as e:
         logging.warning("gen %s: %s", kind, e)
+        await note.edit_text(XT_TX["fail"][lang])
+
+
+VID_TX = {
+    "b0": {"uz": "🎥 Video (MP4)", "ru": "🎥 Видео (MP4)", "en": "🎥 Video (MP4)"},
+    "b1": {"uz": "🎙 Ovozli video", "ru": "🎙 Видео с озвучкой", "en": "🎙 Narrated video"},
+    "listen": {"uz": "🔊 Ovozli tinglash", "ru": "🔊 Прослушать", "en": "🔊 Listen"},
+    "wait": {"uz": "🎬 Video tayyorlanmoqda… 1–3 daqiqa", "ru": "🎬 Готовлю видео… 1–3 минуты", "en": "🎬 Making the video… 1–3 min"},
+    "wait1": {"uz": "🎙 Har bir slayd uchun nutq yozilib, ovozga aylantirilmoqda… 2–4 daqiqa",
+              "ru": "🎙 Пишу и озвучиваю текст для каждого слайда… 2–4 минуты", "en": "🎙 Writing and voicing each slide… 2–4 min"},
+    "done0": {"uz": "🎥 <b>Taqdimot videosi</b> — har slayd 5 soniya. Telegram, Instagram yoki ekranda ko'rsatish uchun 👍",
+              "ru": "🎥 <b>Видео презентации</b> — по 5 секунд на слайд 👍", "en": "🎥 <b>Presentation video</b> 👍"},
+    "done1": {"uz": "🎙 <b>Ovozli taqdimot videosi</b> — har slaydni diktor tushuntiradi 🎧", "ru": "🎙 <b>Видео с озвучкой</b> — диктор объясняет каждый слайд 🎧",
+              "en": "🎙 <b>Narrated video</b> 🎧"},
+    "limit": {"uz": "⏳ Bugun video limiti tugadi ({n} ta) — ertaga yana 🙂", "ru": "⏳ Лимит видео на сегодня ({n}) исчерпан 🙂", "en": "⏳ Video limit reached ({n}) 🙂"},
+    "audio": {"uz": "🔊 Ovozli variant — quloqchinda tinglab, yodlab oling 🎧", "ru": "🔊 Аудиоверсия — слушайте и запоминайте 🎧", "en": "🔊 Audio version 🎧"},
+}
+VID_DAY = int(os.getenv("VID_DAY", "3"))
+NARR_SYS = ("Siz diktorsiz. Har bir slayd matni asosida o'sha slaydni tushuntiruvchi og'zaki nutq yozing: 2–4 gap (25–60 so'z), jonli va sodda, "
+            "slayd matnini so'zma-so'z takrorlamang. 1-slaydda salomlashib mavzuni ayting, oxirgisida rahmat ayting. Taqdimot tilida yozing. "
+            "Faqat JSON qaytaring: {\"slides\": [\"1-slayd nutqi\", \"2-slayd nutqi\", ...]} — slaydlar soni aynan berilgancha.")
+
+
+@router.callback_query(F.data.startswith("vid:"))
+async def vid_cb(c: CallbackQuery, bot: Bot):
+    voiced = c.data.endswith(":1")
+    doc = c.message.document if c.message else None
+    uid = c.from_user.id
+    lang = L(uid)
+    if not doc:
+        return await c.answer()
+    ck = f"vidf_{doc.file_unique_id}_{int(voiced)}"
+    if get_setting(ck):
+        await c.answer()
+        return await bot.send_video(uid, get_setting(ck), caption=_tt(VID_TX["done1" if voiced else "done0"], lang))
+    dk = f"vid_{uid}_{local_now():%Y-%m-%d}"
+    n = int(get_setting(dk) or 0)
+    if n >= VID_DAY and not is_admin(uid):
+        return await c.answer(_tt(VID_TX["limit"], lang).format(n=VID_DAY), show_alert=True)
+    await c.answer("⏳")
+    note = await c.message.answer(_tt(VID_TX["wait1" if voiced else "wait"], lang))
+    try:
+        f = await bot.get_file(doc.file_id)
+        data = (await bot.download_file(f.file_path)).read()
+        pdf = await CV.to_pdf(data, doc.file_name or "a.pptx")
+        pages = await asyncio.to_thread(CV._pdf_pages, pdf, 110)
+        if not pages:
+            raise RuntimeError("sahifa yo'q")
+        pages = pages[:30]
+        audio = None
+        if voiced:
+            from pptx import Presentation
+            prs = Presentation(io.BytesIO(data))
+            st = []
+            for i, sl in enumerate(prs.slides, 1):
+                t = " | ".join(sh.text_frame.text.strip()[:400] for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text.strip())
+                st.append(f"{i}-slayd: {t[:900]}")
+            raw = await tool_ai(NARR_SYS, [{"type": "text", "text": "\n".join(st[:len(pages)])}], max_tokens=6000)
+            sp = (AG.parse_json(raw) or {}).get("slides") or []
+            if not sp:
+                raise RuntimeError("nutq yo'q")
+            lg = T2.guess_lang(" ".join(sp[:3]))
+            audio = []
+            for t in sp[:len(pages)]:
+                try:
+                    audio.append(await T2.tts(t, lg))
+                except Exception as e:
+                    logging.info("tts slayd: %s", e)
+                    audio.append(None)
+            if not any(audio):
+                raise RuntimeError("ovoz yo'q")
+        mp4 = await asyncio.to_thread(T2.slides_video, pages, 5.0, 1280, 720, audio)
+        set_setting(dk, str(n + 1))
+        base = os.path.splitext(doc.file_name or "taqdimot")[0]
+        msg = await bot.send_video(uid, BufferedInputFile(mp4, f"{base}{'_ovozli' if voiced else ''}.mp4"),
+                                   caption=_tt(VID_TX["done1" if voiced else "done0"], lang), width=1280, height=720, supports_streaming=True)
+        if msg and msg.video:
+            set_setting(ck, msg.video.file_id)
+        await note.delete()
+    except Exception as e:
+        logging.warning("video: %s", e)
+        try:
+            await note.edit_text(XT_TX["fail"][lang])
+        except Exception:
+            pass
+
+
+async def xls_run(m: Message, bot: Bot, f: dict, uid: int):
+    lang = L(uid)
+    key, used, lim = tool_quota(uid)
+    if not is_admin(uid) and used >= lim:
+        return await m.answer(TOOL_TX["limit"][lang].format(n=lim))
+    note = await m.answer(TOOL_TX["wait"][lang])
+    try:
+        buf = io.BytesIO(); await bot.download(f["id"], destination=buf)
+        tables = await asyncio.to_thread(T2.excel_tables, buf.getvalue(), f.get("name") or "a.xlsx")
+        if not tables:
+            return await note.edit_text({"uz": "😔 Jadvalda raqamli ustun topilmadi. Birinchi ustun — nomlar, keyingilari — sonlar bo'lsin.",
+                                         "ru": "😔 Не нашёл числовых столбцов. Первый столбец — названия, дальше — числа.",
+                                         "en": "😔 No numeric columns found."}.get(lang, "😔"))
+        raw = await tool_ai("Siz ma'lumotlar tahlilchisisiz. Jadval(lar)ga qarab: taqdimot uchun qisqa sarlavha va 4–6 ta aniq kuzatuv/xulosa "
+                            f"(raqamlar bilan, {UI_LANG_NAME.get(lang, 'o‘zbek')} tilida, har biri 1 gap). Faqat JSON: "
+                            '{"title": "...", "insights": ["..."]}', [{"type": "text", "text": T2.excel_text(tables)}], max_tokens=1500)
+        js = AG.parse_json(raw) if raw else None
+        title = (js or {}).get("title") or os.path.splitext(f.get("name") or "Jadval")[0]
+        deck = await asyncio.to_thread(T2.excel_deck, tables, title, (js or {}).get("insights"))
+        set_setting(key, str(used + 1))
+        fn = re.sub(r"[^\w\-]+", "_", title)[:40].strip("_") + ".pptx"
+        await m.answer_document(BufferedInputFile(deck, fn), caption={"uz": "📊 <b>Grafikli taqdimot tayyor!</b> Diagrammalarni PowerPoint'da tahrirlash mumkin",
+                                                                      "ru": "📊 <b>Презентация с диаграммами готова!</b> Диаграммы можно редактировать в PowerPoint",
+                                                                      "en": "📊 <b>Chart deck ready!</b>"}.get(lang, "📊"), reply_markup=fmt_kb(fn, lang))
+        await note.delete()
+    except Exception as e:
+        logging.warning("xls: %s", e)
+        await note.edit_text(XT_TX["fail"][lang])
+
+
+async def tts_send(m: Message, text: str):
+    lang = L(m.from_user.id)
+    text = (text or "").strip()
+    if len(text) < 3:
+        return await m.answer(_tt(TOOL_SIMPLE["tts"]["send"], lang))
+    note = await m.answer(TOOL_TX["wait"][lang])
+    try:
+        mp3 = await T2.tts(text[:6000])
+        await m.answer_audio(BufferedInputFile(mp3, "ovoz.mp3"), caption=_tt(VID_TX["audio"], lang), title="Birzumda", performer="Tayyorla")
+        await note.delete()
+    except Exception as e:
+        logging.warning("tts: %s", e)
+        await note.edit_text(XT_TX["fail"][lang])
+
+
+@router.callback_query(F.data.startswith("ttsd:"))
+async def tts_def(c: CallbackQuery):
+    oid = int(c.data.split(":")[1])
+    o = get_order(oid)
+    if not o or (o["user_id"] != c.from_user.id and not is_admin(c.from_user.id)):
+        return await c.answer()
+    await c.answer("🔊")
+    fid = get_setting(f"ttsf_{oid}")
+    if fid:
+        return await c.message.answer_audio(fid, caption=_tt(VID_TX["audio"], L(c.from_user.id)))
+    txt = get_setting(f"xt_speech_{oid}") or ""
+    lang = L(c.from_user.id)
+    note = await c.message.answer(TOOL_TX["wait"][lang])
+    try:
+        mp3 = await T2.tts(txt)
+        msg = await c.message.answer_audio(BufferedInputFile(mp3, f"himoya_{oid}.mp3"), caption=_tt(VID_TX["audio"], lang), title=(o["topic"] or "")[:60],
+                                           performer="Birzumda Tayyorla")
+        if msg and msg.audio:
+            set_setting(f"ttsf_{oid}", msg.audio.file_id)
+        await note.delete()
+    except Exception as e:
+        logging.warning("tts def: %s", e)
         await note.edit_text(XT_TX["fail"][lang])
 
 
@@ -8919,8 +9093,18 @@ TOOL_SIMPLE.update({
                send={"uz": "🖼 Rasmni yuboring — fonini olib tashlayman (shaffof PNG + oq fonli variant) 👇",
                      "ru": "🖼 Пришлите фото — удалю фон (прозрачный PNG + на белом фоне) 👇", "en": "🖼 Send a photo — I'll remove the background 👇"}),
 })
+TOOL_SIMPLE["tts"] = dict(btn={"uz": "🔊 Matnni ovozga", "ru": "🔊 Текст в голос", "en": "🔊 Text to speech"},
+                          send={"uz": "🔊 Matnni yuboring (yoki Word fayl) — o'qib beraman (o'zbek, rus, ingliz) 🎧",
+                                "ru": "🔊 Пришлите текст (или Word) — озвучу (узбекский, русский, английский) 🎧",
+                                "en": "🔊 Send text (or Word) — I'll read it aloud 🎧"})
+TOOL_SIMPLE["xls"] = dict(btn={"uz": "📊 Excel'dan slayd", "ru": "📊 Слайды из Excel", "en": "📊 Slides from Excel"},
+                          send={"uz": "📊 Excel (.xlsx) yoki CSV faylni yuboring — diagrammali taqdimot yasayman (grafiklarni PowerPoint'da tahrirlash mumkin) 👇",
+                                "ru": "📊 Пришлите Excel (.xlsx) или CSV — сделаю презентацию с диаграммами (редактируемыми в PowerPoint) 👇",
+                                "en": "📊 Send an Excel (.xlsx) or CSV — I'll make a deck with editable charts 👇"},
+                          send2={"uz": "📊 Jadval qabul qilindi! Undan grafikli taqdimot yasaymi? 👇", "ru": "📊 Таблица получена! Сделать из неё презентацию с диаграммами? 👇",
+                                 "en": "📊 Got the table! Make a chart deck from it? 👇"})
 TOOL_LAYOUT = [["kon", "ocr"], ["mas", "rep"], ["esse", "ann"], ["kitob", "anketa"], ["kros", "mind"], ["imp", "tr"], ["lat", "qr"],
-               ["pdf", "bg"], ["stt"]]
+               ["pdf", "bg"], ["stt", "tts"], ["xls"]]
 
 
 def konspekt_docx(md: str) -> bytes:

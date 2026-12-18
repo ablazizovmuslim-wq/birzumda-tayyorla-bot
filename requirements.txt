@@ -7,3 +7,4 @@ numpy>=1.26
 openpyxl>=3.1
 qrcode[pil]>=7.4
 onnxruntime>=1.17
+edge-tts>=6.1
