@@ -54,6 +54,8 @@ STATUS = {
     "work":     {"uz": "🛠 Tayyorlanmoqda", "ru": "🛠 В работе", "en": "🛠 In progress"},
     "done":     {"uz": "✅ Topshirildi", "ru": "✅ Сдан", "en": "✅ Delivered"},
     "rejected": {"uz": "❌ Rad etildi", "ru": "❌ Отклонён", "en": "❌ Rejected"},
+    "wait":     {"uz": "🤝 Guruhdoshlar to'lovi kutilmoqda", "ru": "🤝 Ждём оплату одногруппников", "en": "🤝 Waiting for classmates"},
+    "hold":     {"uz": "🤝 Ulush (havola yuborilgan)", "ru": "🤝 Доля (ссылка отправлена)", "en": "🤝 Share (link sent)"},
 }
 
 CURRENCY = {"uz": "so'm", "ru": "сум", "en": "UZS"}

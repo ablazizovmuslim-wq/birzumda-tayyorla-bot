@@ -275,7 +275,9 @@ def aud_title(aud: str, lang: str) -> str:
 
 def svc_tr(aud: str, key: str, lang: str):
     """(nomi, tavsifi) foydalanuvchi tilida."""
-    base = CATALOG[aud]["services"][key]
+    base = CATALOG.get(aud, {}).get("services", {}).get(key)
+    if not base:
+        return key, ""
     t = CAT_TR.get(lang, {}).get(aud, {}).get("services", {}).get(key, {})
     return t.get("name", base["name"]), t.get("desc", base.get("desc", ""))
 
@@ -738,7 +740,9 @@ def service_label(o, lang: str = "uz") -> str:
     if o["service"] == "shop":
         return f"Do'kon: {o['topic']}"
     if o["service"] == "sub":
-        return f"💎 {SUB_TX['name'][lang].get(o['package'], o['package'])}"
+        return f"💎 {SUB_TX['name'][lang].get(o['package']) or o['topic']}"
+    if o["service"] == "split":
+        return f"🤝 {o['topic']}"
     label = svc_tr(o["audience"], o["service"], lang)[0]
     if (o["qty"] if "qty" in o.keys() else 1) > 1:
         label = f"👥 {o['qty']} × " + label
@@ -989,6 +993,7 @@ class Extra(StatesGroup):
     deadline = State()
     birthday = State()
     tool = State()
+    prof = State()
 
 
 class FixReq(StatesGroup):
@@ -1139,6 +1144,11 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
         await quick_login_ask(m, arg[6:])
         return
     referred = False
+    if arg.startswith("split_") and arg[6:].isdigit():
+        if not get_lang(uid):
+            set_lang(uid, "uz")
+        if await split_claim(m, state, int(arg[6:])):
+            return
     if arg.startswith("gift_"):
         if not get_lang(uid):
             set_lang(uid, "uz")
@@ -2040,8 +2050,12 @@ def brief_label(key: str, lang: str = "uz") -> str:
 TIER_BTN = {"start": "⭐ Start", "pro": "💜 Pro", "premium": "👑 Premium"}
 
 
-def brief_kb(lang: str, key: str, pkg: str = "", can_back: bool = False, page: str = ""):
+def brief_kb(lang: str, key: str, pkg: str = "", can_back: bool = False, page: str = "", prof: str = ""):
     opts = BRIEF_Q[key].get("opts", {}).get(lang, [])
+    if prof and key in ("title", "who"):
+        kb = brief_kb(lang, key, pkg, can_back, page)
+        kb.inline_keyboard.insert(0, [ibtn("👤 " + prof[:48] + ("…" if len(prof) > 48 else ""), "bq:prof", "success")])
+        return kb
     if key == "style" and pkg == "oddiy":  # 📝 Oddiy paket — shablon emas, rang tanlanadi
         btns = [(PD.label(k, lang), f"bq:c:{k}", None) for k in PD.ORDER]
         rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
@@ -2129,7 +2143,7 @@ async def ask_brief(m: Message, state: FSMContext, lang: str):
                 " · ".join(f"№{k}" for k in top)
     head = f"<b>{btr(lang, 'step', i=i + 1, n=len(qs))}</b>  {progress_bar(i, len(qs))}"
     msg = await m.answer(f"{head}\n\n{q.get(lang) or q['uz']}{extra}",
-                         reply_markup=brief_kb(lang, qs[i], pkg, can_back=i > 0))
+                         reply_markup=brief_kb(lang, qs[i], pkg, can_back=i > 0, prof=get_setting(f"prof_{m.chat.id}") or ""))
     await state.update_data(bq_msg=msg.message_id)
 
 
@@ -2153,6 +2167,10 @@ async def brief_text_answer(m: Message, state: FSMContext):
     if len(m.text) > 500:
         await m.answer(btr(lang, "too_long"))
         return
+    d = await state.get_data()
+    if d.get("bi", 0) < len(d.get("bq", [])) and d["bq"][d["bi"]] in ("title", "who") and not get_setting(f"prof_{m.from_user.id}"):
+        set_setting(f"prof_{m.from_user.id}", m.text.strip()[:300])  # 👤 keyingi safar bir bosishda
+        await m.answer(_tt(PROF_TX["saved"], lang))
     await brief_next(m, state, lang, m.text)
 
 
@@ -2169,6 +2187,9 @@ async def brief_button(c: CallbackQuery, state: FSMContext):
                                                                     page=parts[2]))
         except Exception:
             pass
+        return
+    if parts[1] == "prof" and i < len(qs):
+        await brief_next(c.message, state, lang, get_setting(f"prof_{c.from_user.id}") or None)
         return
     if parts[1] == "c" and i < len(qs) and parts[2] in PD.PALETTES:
         await brief_next(c.message, state, lang, "Rang: " + PD.label(parts[2], "uz").split(" ", 1)[1])
@@ -3059,6 +3080,8 @@ async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
         await state.set_state(Order.cheque)
         await state.update_data(order_id=oid)
         await c.message.answer(payment_text(oid, data["price"], lang), reply_markup=MAIN_KBS[lang])
+        if data["price"] >= 20000 and data.get("svc") != "sub":
+            await c.message.answer(_tt(SPLIT_TX["ask"], lang), reply_markup=split_kb(oid, lang))
         await send_trust(c.bot, c.from_user.id, lang)
     o = get_order(oid)
     if not quote and o["price"]:
@@ -5556,6 +5579,32 @@ async def approve_order(bot: Bot, oid: int, reply_to: Message | None = None, aut
         await deliver_shop(bot, o)
         await tell(f"#{oid} — do'kon fayli mijozga avtomatik yuborildi ✅")
         return
+    if o["service"] == "split":  # 🤝 ulush to'landi
+        await split_paid(bot, oid)
+        await tell((auto_note + "\n" if auto_note else "") + f"🤝 #{oid} — ulush to'landi")
+        return
+    sp = split_info(oid)
+    if sp and not get_setting(f"splitgo_{oid}"):  # 🤝 egasi to'ladi — qolganlarni kutamiz
+        set_setting(f"splitpaid_{oid}", "1")
+        done = sum(1 for k in sp["kids"] if (get_order(k) or {"status": ""})["status"] == "done")
+        if done < len(sp["kids"]):
+            set_status(oid, "wait")
+            try:
+                await bot.send_message(o["user_id"], _tt(SPLIT_TX["wait_all"], ul).format(k=done + 1, n=sp["n"]))
+            except Exception:
+                pass
+            await tell((auto_note + "\n" if auto_note else "") + f"🤝 #{oid} — egasi to'ladi, {len(sp['kids']) - done} ta ulush kutilmoqda")
+            return
+    if o["service"] == "sub" and get_setting(f"sem_{oid}"):  # 📦 semestr paketi — kreditlar
+        n_ = int(get_setting(f"sem_{oid}"))
+        add_credits(o["user_id"], "start", n_)
+        set_status(oid, "done")
+        try:
+            await bot.send_message(o["user_id"], _tt(SEM_TX["ok"], ul).format(n=credits_of(o["user_id"]).get("start", n_)))
+        except Exception:
+            pass
+        await tell((auto_note + "\n" if auto_note else "") + f"📦 #{oid} — semestr paketi: +{n_} ish")
+        return
     if o["service"] == "sub" and get_setting(f"team_{oid}"):  # 🏫 kafedra — bir nechta havola
         set_status(oid, "done")
         await team_issue(bot, o, int(get_setting(f"team_{oid}")))
@@ -5878,7 +5927,321 @@ def sub_kb(lang: str):
     btns = [(f"{SUB_TX['name'][lang][k]} · {money(p, lang)}", f"sub:{k}", "success" if k == "month" else "primary")
             for k, (p, d, q) in SUB_PLANS.items()]
     return ikb([btns[:2], btns[2:], [(_gt("btn", lang), "giftm", "danger")],
-                [(TEAM_TX["btn"].get(lang, TEAM_TX["btn"]["uz"]).format(n=TEAM_SEATS, sum=money(TEAM_PRICE, lang)), "teamb", "success")]])
+                [(TEAM_TX["btn"].get(lang, TEAM_TX["btn"]["uz"]).format(n=TEAM_SEATS, sum=money(TEAM_PRICE, lang)), "teamb", "success")],
+                [(_tt(SEM_TX["btn"], lang).format(n=SEM_N, sum=money(SEM_PRICE, lang)), "semb", "success")]])
+
+
+# ------------------------------------------------------------------ 👤 profil (titul ma'lumotlari)
+PROF_TX = {
+    "saved": {"uz": "💾 Titul ma'lumotlaringiz profilga saqlandi — keyingi safar bir bosishda to'ldiriladi. O'zgartirish: /profil",
+              "ru": "💾 Данные для титула сохранены в профиль — в следующий раз в одно нажатие. Изменить: /profil",
+              "en": "💾 Title-page details saved to your profile — one tap next time. Edit: /profil"},
+    "show": {"uz": "👤 <b>Profil</b> (titul uchun):\n\n{p}\n\nHar buyurtmada «👤 ...» tugmasi bilan bir bosishda to'ldiriladi.",
+             "ru": "👤 <b>Профиль</b> (для титула):\n\n{p}\n\nВ каждом заказе заполняется кнопкой «👤 ...» в одно нажатие.",
+             "en": "👤 <b>Profile</b> (title page):\n\n{p}"},
+    "none": {"uz": "👤 Profil hali yo'q. Titul uchun ma'lumotlarni bir qatorda yozing:\n<i>F.I.Sh, guruh, OTM, o'qituvchi</i>",
+             "ru": "👤 Профиля пока нет. Напишите в одну строку:\n<i>ФИО, группа, вуз, преподаватель</i>",
+             "en": "👤 No profile yet. Write in one line:\n<i>Full name, group, university, teacher</i>"},
+    "ask": {"uz": "✏️ Yangi ma'lumotni bir qatorda yozing:\n<i>F.I.Sh, guruh, OTM, o'qituvchi</i>", "ru": "✏️ Напишите новые данные одной строкой:\n<i>ФИО, группа, вуз, преподаватель</i>",
+            "en": "✏️ Send new details in one line"},
+    "edit": {"uz": "✏️ O'zgartirish", "ru": "✏️ Изменить", "en": "✏️ Edit"},
+    "del": {"uz": "🗑 O'chirish", "ru": "🗑 Удалить", "en": "🗑 Delete"},
+    "ok": {"uz": "✅ Saqlandi!", "ru": "✅ Сохранено!", "en": "✅ Saved!"},
+    "gone": {"uz": "🗑 Profil o'chirildi.", "ru": "🗑 Профиль удалён.", "en": "🗑 Profile deleted."},
+}
+
+
+@router.message(Command("profil", "profile"))
+async def profil_cmd(m: Message, state: FSMContext):
+    lang = L(m.from_user.id)
+    p_ = get_setting(f"prof_{m.from_user.id}")
+    if not p_:
+        await state.set_state(Extra.prof)
+        return await m.answer(_tt(PROF_TX["none"], lang))
+    await m.answer(_tt(PROF_TX["show"], lang).format(p=html.escape(p_)),
+                   reply_markup=ikb([[(_tt(PROF_TX["edit"], lang), "prof:edit", "primary"), (_tt(PROF_TX["del"], lang), "prof:del", "danger")]]))
+
+
+@router.callback_query(F.data.startswith("prof:"))
+async def profil_cb(c: CallbackQuery, state: FSMContext):
+    lang = L(c.from_user.id)
+    await c.answer()
+    if c.data == "prof:del":
+        set_setting(f"prof_{c.from_user.id}", "")
+        return await c.message.answer(_tt(PROF_TX["gone"], lang))
+    await state.set_state(Extra.prof)
+    await c.message.answer(_tt(PROF_TX["ask"], lang))
+
+
+@router.message(Extra.prof, F.text, ~F.text.startswith("/"))
+async def profil_set(m: Message, state: FSMContext):
+    await state.clear()
+    set_setting(f"prof_{m.from_user.id}", m.text.strip()[:300])
+    await m.answer(_tt(PROF_TX["ok"], L(m.from_user.id)))
+
+
+# ------------------------------------------------------------------ 📦 semestr paketi — 10 ta ish oldindan arzon
+SEM_N, SEM_PRICE = int(os.getenv("SEM_N", "10")), int(os.getenv("SEM_PRICE", "79000"))
+SEM_TX = {
+    "btn": {"uz": "📦 Semestr paketi: {n} ta ish · {sum}", "ru": "📦 Пакет на семестр: {n} работ · {sum}", "en": "📦 Semester pack: {n} works · {sum}"},
+    "info": {"uz": "📦 <b>Semestr paketi</b>\n\n<b>{n} ta ish</b> (slayd Start, mustaqil ish, referat) — jami <b>{sum}</b> (alohida olinsa {full}).\n"
+                   "Muddati yo'q — butun semestr davomida xohlagan paytda ishlatasiz. Har buyurtmada avtomatik hisobdan yechiladi ✅",
+             "ru": "📦 <b>Пакет на семестр</b>\n\n<b>{n} работ</b> (слайды Start, самостоятельные, рефераты) — всего <b>{sum}</b> (по отдельности {full}).\n"
+                   "Без срока — используйте когда угодно в течение семестра. Списывается автоматически ✅",
+             "en": "📦 <b>Semester pack</b>\n\n<b>{n} works</b> — <b>{sum}</b> total (separately {full}). No expiry ✅"},
+    "buy": {"uz": "✅ Sotib olish", "ru": "✅ Купить", "en": "✅ Buy"},
+    "ok": {"uz": "📦 <b>Semestr paketi faollashtirildi!</b> Hisobingizda {n} ta ish bor — keyingi buyurtmalar avtomatik shundan yechiladi 🎉",
+           "ru": "📦 <b>Пакет на семестр активирован!</b> На счету {n} работ — следующие заказы спишутся автоматически 🎉",
+           "en": "📦 <b>Semester pack activated!</b> {n} works on your balance 🎉"},
+}
+
+
+@router.callback_query(F.data == "semb")
+async def sem_info(c: CallbackQuery):
+    lang = L(c.from_user.id)
+    await c.answer()
+    await c.message.answer(_tt(SEM_TX["info"], lang).format(n=SEM_N, sum=money(SEM_PRICE, lang), full=money(SEM_N * 10000, lang)),
+                           reply_markup=ikb([[(_tt(SEM_TX["buy"], lang), "semgo", "success")]]))
+
+
+@router.callback_query(F.data == "semgo")
+async def sem_buy(c: CallbackQuery, state: FSMContext, bot: Bot):
+    await c.answer()
+    await start_sub_purchase(c.message, state, bot, "month", c.from_user, sem=SEM_N)
+
+
+# ------------------------------------------------------------------ 🤝 guruhdosh bilan bo'lib to'lash
+SPLIT_TX = {
+    "ask": {"uz": "🤝 Guruh loyihasimi? To'lovni guruhdoshlaringiz bilan <b>bo'lib to'lashingiz</b> mumkin — necha kishi?",
+            "ru": "🤝 Групповой проект? Оплату можно <b>разделить с одногруппниками</b> — на сколько человек?",
+            "en": "🤝 Group project? You can <b>split the payment</b> — between how many people?"},
+    "made": {"uz": "🤝 <b>Bo'lindi: {n} kishi</b>\n\nSizning ulushingiz: <b>{mine}</b> — yuqoridagi karta raqamiga to'lab, chekni shu yerga yuboring.\n\n"
+                   "Har bir guruhdoshga bittadan havola yuboring (har biri {share} to'laydi) 👇\n{links}\n\n"
+                   "Hamma to'lagach ish avtomatik boshlanadi ✅",
+             "ru": "🤝 <b>Разделено: {n} чел.</b>\n\nВаша доля: <b>{mine}</b> — оплатите на карту выше и пришлите чек сюда.\n\n"
+                   "Отправьте каждому одногруппнику по ссылке (каждый платит {share}) 👇\n{links}\n\nКогда все оплатят — работа начнётся автоматически ✅",
+             "en": "🤝 <b>Split: {n} people</b>\n\nYour share: <b>{mine}</b>. Send each classmate a link (each pays {share}) 👇\n{links}"},
+    "share": {"uz": "📤 Guruhdoshlarga yuborish", "ru": "📤 Отправить одногруппникам", "en": "📤 Send to classmates"},
+    "share_tx": {"uz": "🤝 «{t}» ishiga ulushingni to'la ({share}) — havolani bos 👇", "ru": "🤝 Оплати свою долю за «{t}» ({share}) — жми ссылку 👇",
+                 "en": "🤝 Pay your share for «{t}» ({share}) 👇"},
+    "friend": {"uz": "🤝 <b>{who}</b> sizni «{t}» ishiga ulush qo'shishga taklif qildi.", "ru": "🤝 <b>{who}</b> приглашает вас оплатить долю за «{t}».",
+               "en": "🤝 <b>{who}</b> invites you to pay a share for «{t}»."},
+    "taken": {"uz": "😔 Bu ulush havolasi allaqachon ishlatilgan.", "ru": "😔 Эта ссылка уже использована.", "en": "😔 This link was already used."},
+    "paid_one": {"uz": "✅ {who} ulushini to'ladi ({k}/{n}).", "ru": "✅ {who} оплатил(а) долю ({k}/{n}).", "en": "✅ {who} paid ({k}/{n})."},
+    "wait_all": {"uz": "✅ Ulushingiz tasdiqlandi! Guruhdoshlar to'lashini kutyapmiz ({k}/{n}) — hamma to'lagach ish darhol boshlanadi.",
+                 "ru": "✅ Ваша доля подтверждена! Ждём одногруппников ({k}/{n}) — как только все оплатят, начнём.",
+                 "en": "✅ Your share is confirmed! Waiting for classmates ({k}/{n})."},
+}
+
+
+def split_info(oid: int):
+    try:
+        return json.loads(get_setting(f"split_{oid}") or "null")
+    except Exception:
+        return None
+
+
+def split_kb(oid: int, lang: str):
+    return ikb([[(f"👥 {n}", f"split:{oid}:{n}", "primary") for n in (2, 3, 4)]])
+
+
+@router.callback_query(F.data.startswith("split:"))
+async def split_make(c: CallbackQuery, state: FSMContext):
+    _, oid, n = c.data.split(":")
+    oid, n = int(oid), int(n)
+    o = get_order(oid)
+    lang = L(c.from_user.id)
+    if not o or o["user_id"] != c.from_user.id or o["status"] != "new" or split_info(oid) or not (2 <= n <= 4):
+        return await c.answer("🙂", show_alert=False)
+    await c.answer()
+    share = -(-o["price"] // n // 1000) * 1000
+    mine = max(0, o["price"] - share * (n - 1))
+    kids = []
+    for _ in range(n - 1):
+        kid = create_order({"aud": o["audience"], "svc": "split", "pkg": "", "price": share, "full_price": share,
+                            "topic": f"#{oid} ulushi — {o['topic'][:60]}", "deadline": "normal", "details": f"[split:{oid}]"}, c.from_user)
+        set_status(kid, "hold")
+        kids.append(kid)
+    with db() as con:
+        con.execute("UPDATE orders SET price=?, details=details || ? WHERE id=?", (mine, f" [🤝 {n} kishiga bo'lingan]", oid))
+    set_setting(f"split_{oid}", json.dumps({"n": n, "kids": kids, "share": share}))
+    links = "\n".join(f"{i}. https://t.me/{BOT_USERNAME}?start=split_{k}" for i, k in enumerate(kids, 1))
+    share_txt = _tt(SPLIT_TX["share_tx"], lang).format(t=o["topic"][:50], share=money(share, lang))
+    url = f"https://t.me/share/url?url={quote(f'https://t.me/{BOT_USERNAME}?start=split_{kids[0]}')}&text={quote(share_txt)}"
+    await c.message.answer(_tt(SPLIT_TX["made"], lang).format(n=n, mine=money(mine, lang), share=money(share, lang), links=links),
+                           reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=_tt(SPLIT_TX["share"], lang), url=url, style="success")]])
+                           if len(kids) == 1 else None, link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
+async def split_claim(m: Message, state: FSMContext, kid: int) -> bool:
+    o = get_order(kid)
+    if not o or o["service"] != "split":
+        return False
+    uid = m.from_user.id
+    lang = L(uid)
+    if o["status"] != "hold" and o["user_id"] != uid:
+        await m.answer(_tt(SPLIT_TX["taken"], lang))
+        return True
+    owner = o["user_id"]
+    if o["status"] == "hold" and uid == owner:
+        await m.answer({"uz": "🙂 Bu havola guruhdoshingiz uchun — unga yuboring.", "ru": "🙂 Эта ссылка для одногруппника — отправьте ему."}.get(lang, "🙂"))
+        return True
+    if o["status"] == "hold":
+        u = get_user(uid)
+        with db() as con:
+            con.execute("UPDATE orders SET user_id=?, username=?, full_name=?, status='new' WHERE id=?",
+                        (uid, m.from_user.username, m.from_user.full_name, kid))
+        try:
+            set_referrer(uid, owner)
+        except Exception:
+            pass
+    pr = get_order(int(re.search(r"split:(\d+)", o["details"] or "").group(1)))
+    await m.answer(_tt(SPLIT_TX["friend"], lang).format(who=html.escape(pr["full_name"] or ""), t=html.escape(pr["topic"] or "")))
+    await state.set_state(Order.cheque)
+    await state.update_data(order_id=kid)
+    await m.answer(payment_text(kid, o["price"], lang))
+    return True
+
+
+async def split_paid(bot: Bot, kid: int):
+    """Ulush to'landi — egasiga xabar; hammasi to'langan bo'lsa asosiy buyurtma boshlanadi."""
+    o = get_order(kid)
+    pid = int(re.search(r"split:(\d+)", o["details"] or "").group(1))
+    info = split_info(pid) or {}
+    set_status(kid, "done")
+    done = sum(1 for k in info.get("kids", []) if (get_order(k) or {"status": ""})["status"] == "done")
+    pr = get_order(pid)
+    pl = L(pr["user_id"])
+    try:
+        await bot.send_message(pr["user_id"], _tt(SPLIT_TX["paid_one"], pl).format(who=html.escape(o["full_name"] or ""),
+                                                                    k=done + (1 if get_setting(f"splitpaid_{pid}") else 0), n=info.get("n", 2)))
+    except Exception:
+        pass
+    if done == len(info.get("kids", [])) and get_setting(f"splitpaid_{pid}"):
+        set_setting(f"splitgo_{pid}", "1")
+        await approve_order(bot, pid, None, f"🤝 #{pid} — barcha ulushlar to'landi")
+
+
+# ------------------------------------------------------------------ 📅 dars jadvali eslatmasi
+SCH_TX = {
+    "btn": {"uz": "📅 Dars jadvali", "ru": "📅 Расписание", "en": "📅 Timetable"},
+    "send": {"uz": "📅 Dars jadvalingiz rasmini (yoki matnini) yuboring — har kuni ertalab o'sha kungi darslarni va har darsdan 15 daqiqa oldin eslatma yuboraman ⏰",
+             "ru": "📅 Пришлите фото (или текст) расписания — каждое утро пришлю пары на день и напомню за 15 минут до каждой ⏰",
+             "en": "📅 Send a photo (or text) of your timetable — I'll send daily summaries and 15-min reminders ⏰"},
+    "saved": {"uz": "✅ <b>Jadval saqlandi!</b>\n\n{t}\n\nEslatmalar yoqildi ⏰ O'chirish: /jadval off", "ru": "✅ <b>Расписание сохранено!</b>\n\n{t}\n\nНапоминания включены ⏰ Выключить: /jadval off",
+              "en": "✅ <b>Timetable saved!</b>\n\n{t}\n\nReminders on ⏰ Turn off: /jadval off"},
+    "off": {"uz": "🔕 Dars eslatmalari o'chirildi.", "ru": "🔕 Напоминания о парах выключены.", "en": "🔕 Reminders off."},
+    "morning": {"uz": "☀️ <b>Bugungi darslar</b>\n\n{t}\n\nOmad! 💪", "ru": "☀️ <b>Пары сегодня</b>\n\n{t}\n\nУдачи! 💪", "en": "☀️ <b>Today's classes</b>\n\n{t}"},
+    "soon": {"uz": "⏰ 15 daqiqadan keyin: <b>{s}</b> ({tm}){room}", "ru": "⏰ Через 15 минут: <b>{s}</b> ({tm}){room}", "en": "⏰ In 15 min: <b>{s}</b> ({tm}){room}"},
+    "fail": {"uz": "😔 Jadvalni o'qiy olmadim — aniqroq rasm yoki matn yuboring (kun, vaqt, fan).", "ru": "😔 Не смог прочитать — пришлите чётче (день, время, предмет).",
+             "en": "😔 Couldn't read it — send a clearer one."},
+}
+DAYS = {"uz": ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"],
+        "ru": ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"],
+        "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+
+
+def sch_get(uid: int) -> list:
+    try:
+        return json.loads(get_setting(f"sched_{uid}") or "[]")
+    except Exception:
+        return []
+
+
+def sch_text(items: list, lang: str, day: int | None = None) -> str:
+    dn = DAYS.get(lang, DAYS["uz"])
+    out, cur = [], None
+    for it in sorted(items, key=lambda x: (x["day"], x["time"])):
+        if day is not None and it["day"] != day:
+            continue
+        if day is None and it["day"] != cur:
+            cur = it["day"]; out.append(f"\n<b>{dn[cur - 1]}</b>")
+        out.append(f"🕐 {it['time']} — {html.escape(it['subject'])}" + (f" · {html.escape(it.get('room', ''))}" if it.get("room") else ""))
+    return "\n".join(out).strip()
+
+
+async def sch_parse(m: Message, bot: Bot, text: str = "", f=None):
+    lang = L(m.from_user.id)
+    note = await m.answer(TOOL_TX["wait"][lang])
+    blocks = []
+    if f:
+        t2, blocks = await tool_source(bot, [f])
+        text = (text + "\n" + t2).strip()
+    raw = await tool_ai("Siz dars jadvalini o'qiysiz. Rasm/matndan haftalik jadvalni chiqaring. day: 1=Dushanba ... 6=Shanba, 7=Yakshanba; "
+                        "time: boshlanish vaqti HH:MM (24 soat; para raqami berilsa odatiy vaqtni taxmin qiling: 1-para 08:30, 2-para 10:00, 3-para 11:30, "
+                        "4-para 13:30, 5-para 15:00); subject: fan nomi qisqa; room: xona (bo'lmasa bo'sh). Faqat JSON: "
+                        '{"items": [{"day": 1, "time": "08:30", "subject": "...", "room": "..."}]}',
+                        blocks + [{"type": "text", "text": text[:6000] or "Rasmdagi jadval."}], max_tokens=3000)
+    js = AG.parse_json(raw) if raw else None
+    items = []
+    for it in (js or {}).get("items", []):
+        try:
+            d_ = int(it.get("day")); tm = str(it.get("time", ""))[:5]
+            datetime.strptime(tm, "%H:%M")
+            if 1 <= d_ <= 7 and it.get("subject"):
+                items.append({"day": d_, "time": tm, "subject": str(it["subject"])[:60], "room": str(it.get("room") or "")[:20]})
+        except Exception:
+            continue
+    try:
+        await note.delete()
+    except Exception:
+        pass
+    if not items:
+        return await m.answer(_tt(SCH_TX["fail"], lang))
+    set_setting(f"sched_{m.from_user.id}", json.dumps(items[:60], ensure_ascii=False))
+    with db() as con:
+        con.execute("CREATE TABLE IF NOT EXISTS sched_users(user_id INTEGER PRIMARY KEY)")
+        con.execute("INSERT OR IGNORE INTO sched_users(user_id) VALUES(?)", (m.from_user.id,))
+    await m.answer(_tt(SCH_TX["saved"], lang).format(t=sch_text(items, lang)))
+
+
+@router.message(Command("jadval", "timetable"))
+async def jadval_cmd(m: Message, state: FSMContext, command: CommandObject):
+    lang = L(m.from_user.id)
+    if (command.args or "").strip().lower() == "off":
+        set_setting(f"sched_{m.from_user.id}", "[]")
+        return await m.answer(_tt(SCH_TX["off"], lang))
+    items = sch_get(m.from_user.id)
+    await state.set_state(Extra.tool)
+    await state.update_data(tool="sch")
+    await m.answer((sch_text(items, lang) + "\n\n" if items else "") + _tt(SCH_TX["send"], lang))
+
+
+async def schedule_loop(bot: Bot):
+    await asyncio.sleep(30)
+    while True:
+        try:
+            ln = local_now()
+            with db() as con:
+                con.execute("CREATE TABLE IF NOT EXISTS sched_users(user_id INTEGER PRIMARY KEY)")
+                uids = [r[0] for r in con.execute("SELECT user_id FROM sched_users")]
+            wd = ln.isoweekday()
+            for uid in uids:
+                items = sch_get(uid)
+                if not items:
+                    continue
+                lang = L(uid)
+                today = [x for x in items if x["day"] == wd]
+                if today and ln.strftime("%H:%M") == "07:00" and get_setting(f"schm_{uid}") != ln.strftime("%Y-%m-%d"):
+                    set_setting(f"schm_{uid}", ln.strftime("%Y-%m-%d"))
+                    try:
+                        await bot.send_message(uid, _tt(SCH_TX["morning"], lang).format(t=sch_text(items, lang, wd)))
+                    except Exception:
+                        pass
+                soon = (ln + timedelta(minutes=15)).strftime("%H:%M")
+                for x in today:
+                    if x["time"] == soon:
+                        k = f"schs_{uid}_{ln:%Y%m%d}_{x['time']}"
+                        if not get_setting(k):
+                            set_setting(k, "1")
+                            try:
+                                await bot.send_message(uid, _tt(SCH_TX["soon"], lang).format(
+                                    s=html.escape(x["subject"]), tm=x["time"], room=f" · {html.escape(x['room'])}" if x.get("room") else ""))
+                            except Exception:
+                                pass
+        except Exception as e:
+            logging.warning("jadval: %s", e)
+        await asyncio.sleep(60 - local_now().second + 1)
 
 
 # ------------------------------------------------------------------ 🏫 kafedra paketi — bitta to'lov, bir nechta ustozga oylik obuna
@@ -6029,21 +6392,24 @@ async def sub_menu(m: Message):
     await m.answer(sub_menu_text(m.from_user.id, lang), reply_markup=sub_kb(lang))
 
 
-async def start_sub_purchase(m: Message, state: FSMContext, bot: Bot, plan: str, user=None, gift: bool = False, team: int = 0):
+async def start_sub_purchase(m: Message, state: FSMContext, bot: Bot, plan: str, user=None, gift: bool = False, team: int = 0, sem: int = 0):
     user = user or m.from_user
     lang = L(user.id)
-    price = TEAM_PRICE if team else SUB_PLANS[plan][0]
-    data = {"aud": "t" if team else "s", "svc": "sub", "pkg": plan, "price": price, "full_price": price,
-            "topic": (f"🏫 Kafedra paketi ({team} ustoz)" if team else ("🎁 Sovg'a: " if gift else "") + SUB_TX["name"]["uz"][plan]),
+    price = TEAM_PRICE if team else SEM_PRICE if sem else SUB_PLANS[plan][0]
+    data = {"aud": "t" if team else "s", "svc": "sub", "pkg": "sem" if sem else plan, "price": price, "full_price": price,
+            "topic": (f"🏫 Kafedra paketi ({team} ustoz)" if team else f"📦 Semestr paketi ({sem} ta ish)" if sem
+                      else ("🎁 Sovg'a: " if gift else "") + SUB_TX["name"]["uz"][plan]),
             "deadline": "normal"}
     oid = create_order(data, user)
+    if sem:
+        set_setting(f"sem_{oid}", str(sem))
     if gift:
         set_setting(f"gift_{oid}", "1")
     if team:
         set_setting(f"team_{oid}", str(team))
     await state.set_state(Order.cheque)
     await state.update_data(order_id=oid)
-    await m.answer(f"💎 <b>{data['topic'] if team else SUB_TX['name'][lang][plan]}</b>\n\n" + payment_text(oid, price, lang), reply_markup=MAIN_KBS[lang])
+    await m.answer(f"💎 <b>{data['topic'] if (team or sem) else SUB_TX['name'][lang][plan]}</b>\n\n" + payment_text(oid, price, lang), reply_markup=MAIN_KBS[lang])
     await notify_admins(bot, f"💎 Yangi obuna so'rovi #{oid}: {SUB_TX['name']['uz'][plan]} — {money(price)}\n"
                              f"👤 {html.escape(user.full_name)} (<code>{user.id}</code>) — chek kutilmoqda")
 
@@ -8457,6 +8823,8 @@ async def tools_got(m: Message, state: FSMContext, bot: Bot):
         return await bg_run(m, bot, f)
     if base in ("kros", "mind"):
         return await gen_run(m, bot, base, text=m.text or m.caption or "", files=[f] if f else None)
+    if base == "sch":
+        return await sch_parse(m, bot, text=m.text or "", f=f)
     if base == "xls":
         if not f or not (f.get("name") or "").lower().endswith((".xlsx", ".csv")):
             return await m.answer(_tt(TOOL_SIMPLE["xls"]["send"], lang))
@@ -9104,7 +9472,8 @@ TOOL_SIMPLE["xls"] = dict(btn={"uz": "📊 Excel'dan slayd", "ru": "📊 Сла�
                           send2={"uz": "📊 Jadval qabul qilindi! Undan grafikli taqdimot yasaymi? 👇", "ru": "📊 Таблица получена! Сделать из неё презентацию с диаграммами? 👇",
                                  "en": "📊 Got the table! Make a chart deck from it? 👇"})
 TOOL_LAYOUT = [["kon", "ocr"], ["mas", "rep"], ["esse", "ann"], ["kitob", "anketa"], ["kros", "mind"], ["imp", "tr"], ["lat", "qr"],
-               ["pdf", "bg"], ["stt", "tts"], ["xls"]]
+               ["pdf", "bg"], ["stt", "tts"], ["xls", "sch"]]
+TOOL_SIMPLE["sch"] = dict(btn=SCH_TX["btn"], send=SCH_TX["send"])
 
 
 def konspekt_docx(md: str) -> bytes:
@@ -9987,6 +10356,7 @@ async def main():
     await set_commands(bot)
     asyncio.create_task(ky_translate(bot))
     asyncio.create_task(reminders_loop(bot))
+    asyncio.create_task(schedule_loop(bot))
     global BOT_USERNAME
     try:
         BOT_USERNAME = (await bot.get_me()).username or BOT_USERNAME
