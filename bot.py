@@ -3643,6 +3643,121 @@ async def check_monthly_promo(bot: Bot):
                 pass
 
 
+# ------------------------------------------------------------------ 🔥 bayram va sessiya avto-aksiyalari
+# (kalit, oy, kun, necha kun, foiz, kod, {til: matn})
+HOLIDAYS = [
+    ("yangiyil", 12, 29, 5, 25, "YANGIYIL25",
+     {"uz": "🎄 <b>Yangi yil aksiyasi!</b>\nBarcha slayd va ishlarga <b>−{pct}%</b> 🎁\nKod: <code>{code}</code> · {until} gacha",
+      "ru": "🎄 <b>Новогодняя акция!</b>\nНа все слайды и работы <b>−{pct}%</b> 🎁\nКод: <code>{code}</code> · до {until}"}),
+    ("sessiya1", 1, 10, 7, 20, "SESSIYA20",
+     {"uz": "📚 <b>Sessiya aksiyasi!</b>\nImtihon oldidan slayd, referat, mustaqil ishlarga <b>−{pct}%</b> 💪\nKod: <code>{code}</code> · {until} gacha",
+      "ru": "📚 <b>Акция к сессии!</b>\nСлайды, рефераты, самостоятельные <b>−{pct}%</b> 💪\nКод: <code>{code}</code> · до {until}"}),
+    ("8mart", 3, 7, 2, 20, "8MART20",
+     {"uz": "🌷 <b>8-mart bilan!</b> Barcha qizlar va ayollarga <b>−{pct}%</b> 💐\nKod: <code>{code}</code> · {until} gacha",
+      "ru": "🌷 <b>С 8 Марта!</b> Всем девушкам <b>−{pct}%</b> 💐\nКод: <code>{code}</code> · до {until}"}),
+    ("navroz", 3, 20, 3, 21, "NAVROZ21",
+     {"uz": "🌱 <b>Navro'z muborak!</b> Bayram aksiyasi: <b>−{pct}%</b> 🎉\nKod: <code>{code}</code> · {until} gacha",
+      "ru": "🌱 <b>С Наврузом!</b> Праздничная скидка <b>−{pct}%</b> 🎉\nКод: <code>{code}</code> · до {until}"}),
+    ("sessiya2", 5, 25, 7, 20, "SESSIYA20",
+     {"uz": "📚 <b>Yozgi sessiya aksiyasi!</b> Barcha ishlarga <b>−{pct}%</b> 💪\nKod: <code>{code}</code> · {until} gacha",
+      "ru": "📚 <b>Акция к летней сессии!</b> На все работы <b>−{pct}%</b> 💪\nКод: <code>{code}</code> · до {until}"}),
+    ("bilim", 9, 1, 3, 20, "BILIM20",
+     {"uz": "🎒 <b>1-sentabr — Bilimlar kuni!</b> Yangi o'quv yiliga <b>−{pct}%</b> ✨\nKod: <code>{code}</code> · {until} gacha",
+      "ru": "🎒 <b>1 сентября — День знаний!</b> К новому учебному году <b>−{pct}%</b> ✨\nКод: <code>{code}</code> · до {until}"}),
+    ("ustoz", 9, 30, 2, 30, "USTOZ30",
+     {"uz": "👩‍🏫 <b>Ustoz va murabbiylar kuni muborak!</b> Ustozlar uchun taqdimot, dars ishlanmasi, testlarga <b>−{pct}%</b> 💐\n"
+            "Kod: <code>{code}</code> · {until} gacha",
+      "ru": "👩‍🏫 <b>С Днём учителя!</b> Для преподавателей — презентации, планы уроков, тесты <b>−{pct}%</b> 💐\nКод: <code>{code}</code> · до {until}"}),
+]
+HOL_HOUR = 10
+
+
+def hol_cfg() -> dict:
+    try:
+        return json.loads(get_setting("hol_cfg") or "{}")
+    except Exception:
+        return {}
+
+
+def hol_save(c: dict):
+    set_setting("hol_cfg", json.dumps(c))
+
+
+def hol_next(ln: datetime):
+    """Eng yaqin (hali o'tmagan) bayram: (kalit-yil, yozuv, boshlanish vaqti)."""
+    best = None
+    for h in HOLIDAYS:
+        for y in (ln.year, ln.year + 1):
+            st = datetime(y, h[1], h[2], HOL_HOUR)
+            if st + timedelta(days=h[3]) > ln:
+                if not best or st < best[2]:
+                    best = (f"{h[0]}-{y}", h, st)
+                break
+    return best
+
+
+async def check_holidays(bot: Bot):
+    c = hol_cfg()
+    if c.get("off"):
+        return
+    ln = local_now()
+    nx = hol_next(ln)
+    if not nx:
+        return
+    key, h, st = nx
+    done = c.setdefault("done", [])
+    if key in done:
+        return
+    if st <= ln:  # boshlandi
+        done.append(key); c["done"] = done[-30:]; hol_save(c)
+        if key in c.get("skip", []):
+            return
+        hours = max(1, int((st + timedelta(days=h[3]) - ln).total_seconds() // 3600))
+        expires = save_promo(h[5], h[4], None, hours)
+        until = fmt_until(expires)
+        ids = audience_ids("all")
+        status = None
+        for aid in ADMIN_IDS:
+            try:
+                m = await bot.send_message(aid, f"🔥 Bayram aksiyasi boshlandi: <code>{h[5]}</code> — {h[4]}%, {until} gacha.\n📤 Yuborilmoqda... 0 / {len(ids)}")
+                status = status or m
+            except Exception:
+                pass
+        if status:
+            await run_broadcast_text(bot, ids, lambda lg: (h[6].get(lg) or h[6]["uz"]).format(pct=h[4], code=h[5], until=until), status)
+        return
+    if st - timedelta(days=1) <= ln and c.get("reminded") != key:  # bir kun oldin — adminga
+        c["reminded"] = key; hol_save(c)
+        for aid in ADMIN_IDS:
+            try:
+                await bot.send_message(aid, f"🔥 Eslatma: ertaga {HOL_HOUR}:00 da avto-aksiya — <b>{h[0]}</b>, {h[4]}%, kod <code>{h[5]}</code>, {h[3]} kun.\n"
+                                            f"Bu safar o'tkazib yuborish: <code>/bayram skip</code> · hammasini o'chirish: <code>/bayram off</code>")
+            except Exception:
+                pass
+
+
+@router.message(Command("bayram", "holidays"))
+async def bayram_cmd(m: Message, command: CommandObject):
+    if not is_admin(m.from_user.id):
+        return
+    c = hol_cfg()
+    a = (command.args or "").strip().lower()
+    nx = hol_next(local_now())
+    if a == "off":
+        c["off"] = 1
+    elif a == "on":
+        c["off"] = 0
+    elif a == "skip" and nx:
+        c.setdefault("skip", []).append(nx[0])
+    hol_save(c)
+    lines = [f"• {h[2]:02d}.{h[1]:02d} — <b>{h[0]}</b>: {h[4]}%, {h[3]} kun, kod <code>{h[5]}</code>" for h in HOLIDAYS]
+    await m.answer("🔥 <b>Bayram/sessiya avto-aksiyalari</b>: " + ("🔴 o'chirilgan" if c.get("off") else "🟢 yoqilgan") + "\n\n"
+                   + "\n".join(lines)
+                   + (f"\n\n⏭ Keyingisi: <b>{nx[1][0]}</b> — {fmt_local(nx[2] - timedelta(hours=TZ_OFFSET))}"
+                      + (" (o'tkazib yuboriladi)" if nx[0] in c.get("skip", []) else "") if nx else "")
+                   + "\n\n<code>/bayram off</code> · <code>/bayram on</code> · <code>/bayram skip</code> — keyingisini o'tkazib yuborish")
+
+
 @router.message(Command("startbonus"))
 async def start_bonus_cmd(m: Message, command: CommandObject):
     if not is_admin(m.from_user.id):
@@ -7081,6 +7196,10 @@ async def reminders_loop(bot: Bot):
             await check_monthly_promo(bot)
         except Exception as e:
             logging.warning("Oylik aksiya xatosi: %s", e)
+        try:
+            await check_holidays(bot)
+        except Exception as e:
+            logging.warning("Bayram aksiyasi xatosi: %s", e)
         try:
             await agents_tick(bot)
         except Exception as e:
