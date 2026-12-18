@@ -131,7 +131,8 @@ from texts import (BRIEF_REQUIRED, BRIEF_REQ_TX, FX, TPL, TPL_TX, tpl_label, tpl
                    DEADLINES as DL_TR, STATUS as ST_TR)
 import autogen as AG  # noqa: E402
 import namuna as NM  # noqa: E402
-import convert as CV  # noqa: E402
+import convert as CV
+import tools2 as T2  # noqa: E402
 import plain_design as PD  # noqa: E402
 
 # Matnlardagi {e[kalit]} uchun premium emoji (ID bo'lmasa oddiy emoji)
@@ -8423,7 +8424,28 @@ async def tools_got(m: Message, state: FSMContext, bot: Bot):
         if f and f.get("name", "").lower().endswith((".mp3", ".m4a", ".ogg", ".wav", ".opus", ".aac")):
             return await stt_run(m, bot, f["id"])
         return await m.answer(_tt(TOOL_SIMPLE["stt"]["send"], lang))
+    if base == "pdf":  # 📎 fayllar yig'iladi
+        if not f:
+            return await m.answer(_tt(TOOL_SIMPLE["pdf"]["send"], lang))
+        async with _FILE_LOCKS.setdefault(m.from_user.id, asyncio.Lock()):
+            fl = (await state.get_data()).get("pfiles", []) + [f]
+            await state.update_data(pfiles=fl[-20:])
+        if m.media_group_id and m.media_group_id in _ALBUM_ACK:
+            return
+        if m.media_group_id:
+            _ALBUM_ACK.add(m.media_group_id)
+            await asyncio.sleep(1.2)
+            fl = (await state.get_data()).get("pfiles", [])
+        return await m.answer(PDF_TX["got"].get(lang, PDF_TX["got"]["uz"]).format(n=len(fl)), reply_markup=ikb([
+            [(PDF_TX["merge"].get(lang, PDF_TX["merge"]["uz"]), "pdfx:merge", "success"),
+             (PDF_TX["comp"].get(lang, PDF_TX["comp"]["uz"]), "pdfx:comp", "primary")]]))
     await state.clear()
+    if base == "bg":
+        if not f or not (f["type"] == "photo" or f.get("img")):
+            return await m.answer(_tt(TOOL_SIMPLE["bg"]["send"], lang))
+        return await bg_run(m, bot, f)
+    if base in ("kros", "mind"):
+        return await gen_run(m, bot, base, text=m.text or m.caption or "", files=[f] if f else None)
     if base == "qr":
         return await qr_run(m, m.text or (m.caption or ""))
     if base == "lat":
@@ -8483,6 +8505,126 @@ async def rep_turn(m: Message, state: FSMContext, bot: Bot, d: dict, f):
     for i in range(0, len(out), 3800):
         await m.answer(html.escape(out[i:i + 3800]),
                        reply_markup=ikb([[(REP_TX["end"].get(lang) or REP_TX["end"]["uz"], "rep:end", "danger")]]) if i + 3800 >= len(out) else None)
+
+
+PDF_TX = {
+    "got": {"uz": "📎 Qabul qilindi: {n} ta fayl. Yana yuborishingiz yoki tanlashingiz mumkin 👇", "ru": "📎 Получено файлов: {n}. Можно добавить ещё или выбрать 👇",
+            "en": "📎 Received {n} file(s). Add more or choose 👇"},
+    "merge": {"uz": "📎 Birlashtirish", "ru": "📎 Объединить", "en": "📎 Merge"},
+    "comp": {"uz": "🗜 Siqish", "ru": "🗜 Сжать", "en": "🗜 Compress"},
+    "done": {"uz": "✅ Tayyor — {a} → {b}", "ru": "✅ Готово — {a} → {b}", "en": "✅ Done — {a} → {b}"},
+    "same": {"uz": "ℹ️ Bu PDF allaqachon ixcham — kichraytirib bo'lmadi.", "ru": "ℹ️ PDF уже компактный — сжать не удалось.", "en": "ℹ️ Already compact."},
+}
+
+
+def _mb(n: int) -> str:
+    return f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, n // 1024)} KB"
+
+
+@router.callback_query(F.data.startswith("pdfx:"))
+async def pdf_do(c: CallbackQuery, state: FSMContext, bot: Bot):
+    act = c.data.split(":")[1]
+    lang = L(c.from_user.id)
+    fl = (await state.get_data()).get("pfiles", [])
+    if not fl:
+        return await c.answer("📎", show_alert=False)
+    await c.answer("⏳")
+    await state.clear()
+    note = await c.message.answer(TOOL_TX["wait"][lang])
+    try:
+        files = []
+        for f in fl:
+            buf = io.BytesIO(); await bot.download(f["id"], destination=buf)
+            files.append((buf.getvalue(), f.get("name") or "rasm.jpg"))
+        if act == "merge":
+            out = await asyncio.to_thread(T2.pdf_merge, files)
+            fn, cap = "birlashtirilgan.pdf", PDF_TX["done"].get(lang, PDF_TX["done"]["uz"]).format(a=f"{len(files)} ta fayl", b=_mb(len(out)))
+        else:
+            src = await asyncio.to_thread(T2.pdf_merge, files) if len(files) > 1 or not files[0][1].lower().endswith(".pdf") else files[0][0]
+            out = await asyncio.to_thread(T2.pdf_compress, src)
+            if len(out) >= len(src):
+                await note.edit_text(PDF_TX["same"].get(lang, PDF_TX["same"]["uz"]))
+                return
+            base = os.path.splitext(files[0][1])[0] if len(files) == 1 else "fayl"
+            fn, cap = f"{base}_siqilgan.pdf", PDF_TX["done"].get(lang, PDF_TX["done"]["uz"]).format(a=_mb(len(src)), b=_mb(len(out)))
+        await c.message.answer_document(BufferedInputFile(out, fn), caption=cap)
+        await note.delete()
+    except Exception as e:
+        logging.warning("pdf: %s", e)
+        await note.edit_text(XT_TX["fail"][lang])
+
+
+async def bg_run(m: Message, bot: Bot, f: dict):
+    lang = L(m.from_user.id)
+    note = await m.answer(TOOL_TX["wait"][lang])
+    try:
+        buf = io.BytesIO(); await bot.download(f["id"], destination=buf)
+        png = await asyncio.to_thread(T2.remove_bg, buf.getvalue())
+        white = await asyncio.to_thread(T2.remove_bg, buf.getvalue(), True)
+        await m.answer_document(BufferedInputFile(png, "fonsiz.png"),
+                                caption={"uz": "🖼 Shaffof fon (PNG) — slayd va portfolioga", "ru": "🖼 Прозрачный фон (PNG)", "en": "🖼 Transparent PNG"}.get(lang, "🖼"))
+        await m.answer_document(BufferedInputFile(white, "oq_fon.png"),
+                                caption={"uz": "⬜ Oq fonli variant", "ru": "⬜ На белом фоне", "en": "⬜ White background"}.get(lang, "⬜"))
+        await note.delete()
+    except Exception as e:
+        logging.warning("bg: %s", e)
+        await note.edit_text(XT_TX["fail"][lang])
+
+
+GEN_SYS = {
+    "kros": ("Siz o'qituvchilar uchun krossvord tuzuvchisiz. Mavzu (yoki berilgan matn/rasm) bo'yicha 14 ta muhim atama va ularga aniq, qisqa savol tuzing. "
+             "So'zlar BITTA so'zdan iborat bo'lsin (bo'shliq va chiziqchasiz), 3–12 harf, savol tilida; o'zbekcha bo'lsa lotinda, tutuq belgisiz yozing (masalan OZBEKISTON). "
+             "Savol javobni o'z ichiga olmasin. Faqat JSON qaytaring: {\"title\": \"mavzu\", \"words\": [{\"w\": \"SO'Z\", \"q\": \"savol\"}]}"),
+    "mind": ("Siz aqliy xarita (mind-map) tuzuvchisiz. Mavzu yoki berilgan matn bo'yicha: markaz — mavzu nomi (qisqa), 5–7 ta asosiy tarmoq, har birida 2–4 ta "
+             "qisqa band (2–5 so'z). Mavzu tilida yozing. Faqat JSON qaytaring: {\"center\": \"...\", \"branches\": [{\"name\": \"...\", \"children\": [\"...\"]}]}"),
+}
+
+
+async def gen_run(m: Message, bot: Bot, kind: str, text: str = "", files: list | None = None):
+    uid = m.from_user.id
+    lang = L(uid)
+    key, used, lim = tool_quota(uid)
+    if not is_admin(uid) and used >= lim:
+        return await m.answer(TOOL_TX["limit"][lang].format(n=lim))
+    note = await m.answer(TOOL_TX["wait"][lang])
+    blocks = []
+    if files:
+        text2, blocks = await tool_source(bot, files)
+        text = (text + "\n" + text2).strip()
+    if not text and not blocks:
+        return await note.edit_text(TOOL_TX["empty"][lang])
+    raw = await tool_ai(GEN_SYS[kind], blocks + [{"type": "text", "text": text[:15000] or "Rasmdagi mavzu."}], max_tokens=3000)
+    js = AG.parse_json(raw) if raw else None
+    try:
+        if kind == "kros":
+            pairs = [(x.get("w", ""), x.get("q", "")) for x in (js or {}).get("words", [])]
+            grid, placed = await asyncio.to_thread(T2.crossword_layout, pairs)
+            if len(placed) < 5:
+                raise ValueError("kam so'z")
+            title = (js.get("title") or text[:40] or "Krossvord").strip()
+            docx_ = await asyncio.to_thread(T2.crossword_docx, title, grid, placed)
+            png = await asyncio.to_thread(T2.crossword_png, grid, placed)
+            set_setting(key, str(used + 1))
+            await note.delete()
+            await m.answer_photo(BufferedInputFile(png, "krossvord.png"),
+                                 caption={"uz": f"🧩 <b>Krossvord: {html.escape(title)}</b> — {len(placed)} ta so'z",
+                                          "ru": f"🧩 <b>Кроссворд: {html.escape(title)}</b> — {len(placed)} слов"}.get(lang, f"🧩 {html.escape(title)}"))
+            await m.answer_document(BufferedInputFile(docx_, "krossvord.docx"),
+                                    caption={"uz": "📄 Chop etish uchun Word: savollar + javoblar alohida sahifada",
+                                             "ru": "📄 Word для печати: вопросы + ответы на отдельной странице"}.get(lang, "📄"),
+                                    reply_markup=fmt_kb("krossvord.docx", lang))
+        else:
+            if not js or not js.get("branches"):
+                raise ValueError("bo'sh")
+            png = await asyncio.to_thread(T2.mindmap_png, js)
+            set_setting(key, str(used + 1))
+            await note.delete()
+            await m.answer_document(BufferedInputFile(png, "aqliy_xarita.png"),
+                                    caption={"uz": f"🧠 <b>Aqliy xarita: {html.escape(js.get('center', ''))}</b>",
+                                             "ru": f"🧠 <b>Ментальная карта: {html.escape(js.get('center', ''))}</b>"}.get(lang, "🧠"))
+    except Exception as e:
+        logging.warning("gen %s: %s", kind, e)
+        await note.edit_text(XT_TX["fail"][lang])
 
 
 async def stt_run(m: Message, bot: Bot, file_id: str):
@@ -8760,7 +8902,25 @@ TOOL_SIMPLE = {
                       "ru": "🧑‍🏫 <b>AI-репетитор</b> — задавайте вопросы по любому предмету, объясню просто. Можно присылать фото.\nЧтобы закончить — «✅ Завершить».",
                       "en": "🧑‍🏫 <b>AI tutor</b> — ask about any subject, I'll explain simply. Photos are welcome.\nTap «✅ Finish» to end."}),
 }
-TOOL_LAYOUT = [["kon", "ocr"], ["mas", "rep"], ["esse", "ann"], ["kitob", "anketa"], ["imp", "tr"], ["lat", "qr"], ["stt"]]
+TOOL_SIMPLE.update({
+    "kros": dict(btn={"uz": "🧩 Krossvord", "ru": "🧩 Кроссворд", "en": "🧩 Crossword"},
+                 send={"uz": "🧩 Krossvord mavzusini yozing (masalan: «Fotosintez, 7-sinf») yoki dars matni/rasmini yuboring 👇",
+                       "ru": "🧩 Напишите тему кроссворда (например «Фотосинтез, 7 класс») или пришлите текст/фото урока 👇",
+                       "en": "🧩 Write the crossword topic or send lesson text/photo 👇"}),
+    "mind": dict(btn={"uz": "🧠 Aqliy xarita", "ru": "🧠 Ментальная карта", "en": "🧠 Mind map"},
+                 send={"uz": "🧠 Mavzuni yozing yoki matn/rasm yuboring — aqliy xarita (mind-map) chizaman 👇",
+                       "ru": "🧠 Напишите тему или пришлите текст/фото — нарисую ментальную карту 👇", "en": "🧠 Write a topic or send text/photo 👇"}),
+    "pdf": dict(btn={"uz": "📎 PDF asboblari", "ru": "📎 PDF-инструменты", "en": "📎 PDF tools"},
+                send={"uz": "📎 PDF fayllar yoki rasmlarni yuboring (bir nechta bo'lsa — ketma-ket). Keyin tugmani tanlaysiz:\n"
+                            "📎 Birlashtirish — hammasi bitta PDF · 🗜 Siqish — hajmini kichraytirish",
+                      "ru": "📎 Пришлите PDF или фото (можно несколько). Потом выберите:\n📎 Объединить — в один PDF · 🗜 Сжать — уменьшить размер",
+                      "en": "📎 Send PDFs or photos, then choose: merge or compress"}),
+    "bg": dict(btn={"uz": "🖼 Fonni olib tashlash", "ru": "🖼 Удалить фон", "en": "🖼 Remove background"},
+               send={"uz": "🖼 Rasmni yuboring — fonini olib tashlayman (shaffof PNG + oq fonli variant) 👇",
+                     "ru": "🖼 Пришлите фото — удалю фон (прозрачный PNG + на белом фоне) 👇", "en": "🖼 Send a photo — I'll remove the background 👇"}),
+})
+TOOL_LAYOUT = [["kon", "ocr"], ["mas", "rep"], ["esse", "ann"], ["kitob", "anketa"], ["kros", "mind"], ["imp", "tr"], ["lat", "qr"],
+               ["pdf", "bg"], ["stt"]]
 
 
 def konspekt_docx(md: str) -> bytes:
