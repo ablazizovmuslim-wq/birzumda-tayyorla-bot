@@ -1472,15 +1472,16 @@ async def choose_svc(c: CallbackQuery, state: FSMContext):
 
 
 async def start_svc_flow(m: Message, state: FSMContext, aud: str, svc: str, lang: str, topic: str = "",
-                         gchat: int | None = None, gmid: int | None = None):
-    """Xizmatni tanlangan holda buyurtma oqimini boshlash (guruh / havola orqali)."""
+                         gchat: int | None = None, gmid: int | None = None, user=None):
+    """Xizmatni tanlangan holda buyurtma oqimini boshlash (guruh / havola / ovoz orqali)."""
+    user = user or m.from_user
     s = CATALOG.get(aud, {}).get("services", {}).get(svc)
     if not s:
-        await send_welcome(m, m.from_user, lang)
+        await send_welcome(m, user, lang)
         return
     await state.clear()
     name, desc = svc_tr(aud, svc, lang)
-    await state.update_data(aud=aud, svc=svc, pkg="", uid=m.from_user.id, gtopic=topic[:120], gchat=gchat, gmid=gmid)
+    await state.update_data(aud=aud, svc=svc, pkg="", uid=user.id, gtopic=topic[:120], gchat=gchat, gmid=gmid)
     if "packages" in s:
         txt = [tr(lang, "choose_pkg", name=name)]
         for pk, (_, price, _) in s["packages"].items():
@@ -5552,6 +5553,11 @@ async def approve_order(bot: Bot, oid: int, reply_to: Message | None = None, aut
         await deliver_shop(bot, o)
         await tell(f"#{oid} — do'kon fayli mijozga avtomatik yuborildi ✅")
         return
+    if o["service"] == "sub" and get_setting(f"team_{oid}"):  # 🏫 kafedra — bir nechta havola
+        set_status(oid, "done")
+        await team_issue(bot, o, int(get_setting(f"team_{oid}")))
+        await tell((auto_note + "\n" if auto_note else "") + f"🏫 #{oid} — kafedra paketi berildi ({get_setting(f'team_{oid}')} ta havola)")
+        return
     if o["service"] == "sub" and get_setting(f"gift_{oid}"):  # 🎁 sovg'a — havola beriladi
         set_status(oid, "done")
         await gift_issue(bot, o)
@@ -5868,7 +5874,52 @@ def sub_menu_text(uid: int, lang: str) -> str:
 def sub_kb(lang: str):
     btns = [(f"{SUB_TX['name'][lang][k]} · {money(p, lang)}", f"sub:{k}", "success" if k == "month" else "primary")
             for k, (p, d, q) in SUB_PLANS.items()]
-    return ikb([btns[:2], btns[2:], [(_gt("btn", lang), "giftm", "danger")]])
+    return ikb([btns[:2], btns[2:], [(_gt("btn", lang), "giftm", "danger")],
+                [(TEAM_TX["btn"].get(lang, TEAM_TX["btn"]["uz"]).format(n=TEAM_SEATS, sum=money(TEAM_PRICE, lang)), "teamb", "success")]])
+
+
+# ------------------------------------------------------------------ 🏫 kafedra paketi — bitta to'lov, bir nechta ustozga oylik obuna
+TEAM_SEATS, TEAM_PRICE = int(os.getenv("TEAM_SEATS", "5")), int(os.getenv("TEAM_PRICE", "249000"))
+TEAM_TX = {
+    "btn": {"uz": "🏫 Kafedra paketi: {n} ustoz · {sum}", "ru": "🏫 Пакет кафедры: {n} преп. · {sum}", "en": "🏫 Department: {n} seats · {sum}"},
+    "info": {"uz": "🏫 <b>Kafedra paketi</b>\n\n{n} ta ustozga <b>oylik obuna</b> — jami <b>{sum}</b> (alohida olinsa {full}).\n"
+                   "To'lagach sizga {n} ta shaxsiy havola keladi — har bir hamkasbingizga bittadan yuborasiz, o'zingiz ham bittasini olasiz.",
+             "ru": "🏫 <b>Пакет кафедры</b>\n\n<b>Месячная подписка</b> для {n} преподавателей — всего <b>{sum}</b> (по отдельности {full}).\n"
+                   "После оплаты придут {n} личных ссылок — по одной каждому коллеге, одну можно взять себе.",
+             "en": "🏫 <b>Department pack</b>\n\nMonthly plan for {n} teachers — <b>{sum}</b> total (separately {full}).\nAfter payment you get {n} personal links."},
+    "buy": {"uz": "✅ Sotib olish", "ru": "✅ Купить", "en": "✅ Buy"},
+    "ready": {"uz": "🏫 <b>Kafedra paketi tayyor!</b> Har bir ustozga bittadan havola yuboring 👇\n\n{links}\n\nHar bir havola bir marta ishlaydi, obuna 30 kun.",
+              "ru": "🏫 <b>Пакет кафедры готов!</b> Отправьте каждому преподавателю по одной ссылке 👇\n\n{links}\n\nКаждая ссылка одноразовая, подписка на 30 дней.",
+              "en": "🏫 <b>Department pack ready!</b> Send one link to each teacher 👇\n\n{links}"},
+}
+
+
+@router.callback_query(F.data == "teamb")
+async def team_info(c: CallbackQuery):
+    lang = L(c.from_user.id)
+    await c.answer()
+    await c.message.answer(TEAM_TX["info"].get(lang, TEAM_TX["info"]["uz"]).format(
+        n=TEAM_SEATS, sum=money(TEAM_PRICE, lang), full=money(SUB_PLANS["month"][0] * TEAM_SEATS, lang)),
+        reply_markup=ikb([[(TEAM_TX["buy"].get(lang, TEAM_TX["buy"]["uz"]), "teamgo", "success")]]))
+
+
+@router.callback_query(F.data == "teamgo")
+async def team_buy(c: CallbackQuery, state: FSMContext, bot: Bot):
+    await c.answer()
+    await start_sub_purchase(c.message, state, bot, "month", c.from_user, team=TEAM_SEATS)
+
+
+async def team_issue(bot: Bot, o, seats: int):
+    codes = json.loads(get_setting(f"teamof_{o['id']}") or "[]")
+    while len(codes) < seats:
+        code = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")
+        set_setting(f"giftc_{code}", json.dumps({"plan": "month", "from": o["user_id"], "oid": o["id"], "used": 0, "team": 1}))
+        codes.append(code)
+    set_setting(f"teamof_{o['id']}", json.dumps(codes))
+    lang = L(o["user_id"])
+    links = "\n".join(f"{i}. https://t.me/{BOT_USERNAME}?start=gift_{c_}" for i, c_ in enumerate(codes, 1))
+    await bot.send_message(o["user_id"], TEAM_TX["ready"].get(lang, TEAM_TX["ready"]["uz"]).format(links=links),
+                           link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 # ------------------------------------------------------------------ 🎁 sovg'a sertifikati — do'stga obuna sovg'a qilish
@@ -5945,7 +5996,7 @@ async def gift_redeem(m: Message, bot: Bot, code: str) -> bool:
     if g.get("used"):
         await m.answer(_gt("used", lang))
         return True
-    if g["from"] == uid:
+    if g["from"] == uid and not g.get("team"):
         await m.answer(_gt("self", lang))
         return True
     g["used"] = uid
@@ -5959,8 +6010,9 @@ async def gift_redeem(m: Message, bot: Bot, code: str) -> bool:
                                                                      end=fmt_local(datetime.strptime(s_["ends"], "%Y-%m-%d %H:%M"))))
     gl = L(g["from"])
     try:
-        await bot.send_message(g["from"], _gt("told", gl).format(who=html.escape(m.from_user.first_name or ""),
-                                                                 name=SUB_TX["name"][gl][g["plan"]]))
+        if g["from"] != uid:
+            await bot.send_message(g["from"], _gt("told", gl).format(who=html.escape(m.from_user.first_name or ""),
+                                                                     name=SUB_TX["name"][gl][g["plan"]]))
     except Exception:
         pass
     await notify_admins(bot, f"🎁 Sovg'a #{g['oid']} faollashtirildi: {who_html(uid, m.from_user.full_name, m.from_user.username)}")
@@ -5974,18 +6026,21 @@ async def sub_menu(m: Message):
     await m.answer(sub_menu_text(m.from_user.id, lang), reply_markup=sub_kb(lang))
 
 
-async def start_sub_purchase(m: Message, state: FSMContext, bot: Bot, plan: str, user=None, gift: bool = False):
+async def start_sub_purchase(m: Message, state: FSMContext, bot: Bot, plan: str, user=None, gift: bool = False, team: int = 0):
     user = user or m.from_user
     lang = L(user.id)
-    price = SUB_PLANS[plan][0]
-    data = {"aud": "s", "svc": "sub", "pkg": plan, "price": price, "full_price": price,
-            "topic": ("🎁 Sovg'a: " if gift else "") + SUB_TX["name"]["uz"][plan], "deadline": "normal"}
+    price = TEAM_PRICE if team else SUB_PLANS[plan][0]
+    data = {"aud": "t" if team else "s", "svc": "sub", "pkg": plan, "price": price, "full_price": price,
+            "topic": (f"🏫 Kafedra paketi ({team} ustoz)" if team else ("🎁 Sovg'a: " if gift else "") + SUB_TX["name"]["uz"][plan]),
+            "deadline": "normal"}
     oid = create_order(data, user)
     if gift:
         set_setting(f"gift_{oid}", "1")
+    if team:
+        set_setting(f"team_{oid}", str(team))
     await state.set_state(Order.cheque)
     await state.update_data(order_id=oid)
-    await m.answer(f"💎 <b>{SUB_TX['name'][lang][plan]}</b>\n\n" + payment_text(oid, price, lang), reply_markup=MAIN_KBS[lang])
+    await m.answer(f"💎 <b>{data['topic'] if team else SUB_TX['name'][lang][plan]}</b>\n\n" + payment_text(oid, price, lang), reply_markup=MAIN_KBS[lang])
     await notify_admins(bot, f"💎 Yangi obuna so'rovi #{oid}: {SUB_TX['name']['uz'][plan]} — {money(price)}\n"
                              f"👤 {html.escape(user.full_name)} (<code>{user.id}</code>) — chek kutilmoqda")
 
@@ -8156,6 +8211,83 @@ async def loose_cheque(m: Message, bot: Bot):
         [(TOOL_TX["b_imp"][lang], "pf:imp", "primary"), (TOOL_TX["b_tr"][lang], "pf:tr", "primary")]]))
 
 
+# ================================================================== 🎙 ovozli buyurtma (Groq Whisper → matn)
+GROQ_KEY = os.getenv("GROQ_API_KEY", "")
+VOICE_TX = {
+    "off": {"uz": "🎙 Ovozli xabar hozircha qabul qilinmaydi — iltimos, matn bilan yozing ✍️", "ru": "🎙 Голосовые пока не принимаются — напишите текстом ✍️",
+            "en": "🎙 Voice messages aren't supported yet — please type ✍️"},
+    "wait": {"uz": "🎙 Eshityapman…", "ru": "🎙 Слушаю…", "en": "🎙 Listening…"},
+    "fail": {"uz": "😔 Ovozni tushunolmadim — qaytadan aniqroq ayting yoki yozing.", "ru": "😔 Не разобрал — повторите чётче или напишите.",
+             "en": "😔 Couldn't make it out — try again or type it."},
+    "heard": {"uz": "🎙 Tushundim: «<i>{t}</i>»\n\nShu mavzuda nima tayyorlay? 👇", "ru": "🎙 Понял: «<i>{t}</i>»\n\nЧто подготовить по этой теме? 👇",
+              "en": "🎙 Got it: «<i>{t}</i>»\n\nWhat should I make on this topic? 👇"},
+    "b_slayd": {"uz": "📊 Slayd", "ru": "📊 Слайды", "en": "📊 Slides"},
+    "b_mus": {"uz": "✍️ Mustaqil ish", "ru": "✍️ Самостоятельная", "en": "✍️ Essay"},
+    "b_ref": {"uz": "📄 Referat", "ru": "📄 Реферат", "en": "📄 Report"},
+}
+_DP = {}
+
+
+async def transcribe(bot: Bot, file_id: str) -> str:
+    import aiohttp
+    buf = io.BytesIO()
+    await bot.download(file_id, destination=buf)
+    form = aiohttp.FormData()
+    form.add_field("file", buf.getvalue(), filename="voice.ogg", content_type="audio/ogg")
+    form.add_field("model", os.getenv("GROQ_STT_MODEL", "whisper-large-v3"))
+    form.add_field("response_format", "json")
+    form.add_field("prompt", "O'zbekcha yoki ruscha: slayd, mustaqil ish, referat, mavzu, taqdimot.")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as s_:
+        async with s_.post("https://api.groq.com/openai/v1/audio/transcriptions", data=form,
+                           headers={"Authorization": f"Bearer {GROQ_KEY}"}) as r:
+            data = await r.json(content_type=None)
+            if r.status != 200:
+                logging.warning("groq %s: %s", r.status, str(data)[:300])
+                return ""
+            return (data.get("text") or "").strip()
+
+
+@router.message(F.voice | F.audio | F.video_note)
+async def voice_msg(m: Message, state: FSMContext, bot: Bot):
+    lang = L(m.from_user.id)
+    tx = lambda k: VOICE_TX[k].get(lang) or VOICE_TX[k]["uz"]
+    if not GROQ_KEY:
+        return await m.answer(tx("off"))
+    media = m.voice or m.audio or m.video_note
+    if (media.duration or 0) > 180:
+        return await m.answer(tx("fail"))
+    note = await m.answer(tx("wait"))
+    try:
+        text = await transcribe(bot, media.file_id)
+    except Exception as e:
+        logging.warning("transcribe: %s", e)
+        text = ""
+    try:
+        await note.delete()
+    except Exception:
+        pass
+    if len(text) < 2:
+        return await m.answer(tx("fail"))
+    st = await state.get_state()
+    if st and _DP.get("dp"):  # buyurtma jarayonida — xuddi matn yozgandek davom etadi
+        from aiogram.types import Update
+        await m.answer(f"🎙 «<i>{html.escape(text[:300])}</i>»")
+        nm = m.model_copy(update={"text": text, "voice": None, "audio": None, "video_note": None})
+        await _DP["dp"].feed_update(bot, Update(update_id=0, message=nm))
+        return
+    set_setting(f"vt_{m.from_user.id}", text[:150])
+    await m.answer(tx("heard").format(t=html.escape(text[:300])), reply_markup=ikb([
+        [(tx("b_slayd"), "vo:taqdimot", "success")], [(tx("b_mus"), "vo:mustaqil", "primary"), (tx("b_ref"), "vo:referat", "primary")]]))
+
+
+@router.callback_query(F.data.startswith("vo:"))
+async def voice_pick(c: CallbackQuery, state: FSMContext):
+    svc = c.data.split(":")[1]
+    lang = L(c.from_user.id)
+    await c.answer()
+    await start_svc_flow(c.message, state, "s", svc, lang, get_setting(f"vt_{c.from_user.id}") or "", user=c.from_user)
+
+
 # ================================================================== 🛠 asboblar: 📸 rasm/fayldan ish · ✍️ matnni yaxshilash · 🌐 tarjima
 _PRE_FILES: dict = {}
 TOOL_FREE = int(os.getenv("TOOL_FREE", "5"))  # kuniga bepul (obunachiga ×4)
@@ -9161,6 +9293,7 @@ async def main():
     bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     bot.session.middleware(RetryMiddleware())
     dp = Dispatcher(storage=SQLiteStorage())
+    _DP["dp"] = dp
 
     @dp.update.outer_middleware()
     async def remember_user(handler, event, data):
