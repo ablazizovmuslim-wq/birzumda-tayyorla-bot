@@ -1165,6 +1165,12 @@ async def start(m: Message, state: FSMContext, bot: Bot, command: CommandObject)
     if arg.startswith("login_"):
         await quick_login_ask(m, arg[6:])
         return
+    if arg.startswith("tool_") and get_lang(uid) and (arg[5:] in TOOL_KEYS() or arg[5:] == "all"):
+        if arg[5:] == "all":
+            await m.answer(TOOL_TX["menu"][L(uid)].format(n=TOOL_FREE), reply_markup=tool_kb(L(uid)))
+        else:
+            await tool_open(m, uid, state, bot, arg[5:])
+        return
     referred = False
     if arg.startswith("split_") and arg[6:].isdigit():
         if not get_lang(uid):
@@ -2961,6 +2967,22 @@ async def webapp_data(m: Message, state: FSMContext):
         return
     if cmd == "help":
         await m.answer(CX["faq"][lang], reply_markup=ikb([[(CX["sup_btn"][lang], "help:sup", "success")]]))
+        return
+    if cmd == "tools":  # 🛠 Mini App → asboblar menyusi
+        await state.clear()
+        await m.answer(TOOL_TX["menu"][lang].format(n=TOOL_FREE), reply_markup=tool_kb(lang))
+        return
+    if cmd == "tool" and str(d.get("k")) in TOOL_KEYS():  # 🛠 Mini App → bitta asbob
+        await state.clear()
+        await tool_open(m, uid, state, m.bot, str(d["k"]))
+        return
+    if cmd == "sem":  # 📦 semestr paketi
+        await m.answer(_tt(SEM_TX["info"], lang).format(n=SEM_N, sum=money(SEM_PRICE, lang), full=money(SEM_N * 10000, lang)),
+                       reply_markup=ikb([[(_tt(SEM_TX["buy"], lang), "semgo", "success")]]))
+        return
+    if cmd == "profil":  # 👤 titul profili
+        await state.clear()
+        await profil_cmd(m, state)
         return
     if cmd != "order":
         return
@@ -8761,27 +8783,36 @@ async def tools_cb(c: CallbackQuery, state: FSMContext, bot: Bot):
         await state.clear()
         await c.message.answer(tr(lang, "who_for"), reply_markup=audience_kb(lang))
         return
+    await tool_open(c.message, c.from_user.id, state, bot, act)
+
+
+TOOL_KEYS = lambda: {k for row in TOOL_LAYOUT for k in row}  # noqa: E731
+
+
+async def tool_open(msg: Message, uid: int, state: FSMContext, bot: Bot, act: str):
+    """🛠 Asbobni ishga tushirish — bot tugmasi, Mini App (cmd=tool) va t.me/...?start=tool_xx uchun umumiy."""
+    lang = L(uid)
     if act == "tr":
-        await c.message.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[:2]],
-                                                                                 [(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[2:]]]))
+        await msg.answer(TOOL_TX["to"][lang], reply_markup=ikb([[(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[:2]],
+                                                               [(v, f"pf:to:{k}", "primary") for k, v in list(TR_LANG.items())[2:]]]))
         return
     job = act  # kon | ocr | mas | esse | ann | kitob | anketa | imp | to:xx | lat | qr | stt | rep
     base = job.split(":")[0]
-    pre = _PRE_FILES.get(c.from_user.id)
+    pre = _PRE_FILES.get(uid)
     if pre and (base in TOOL_JOBS or base in ("to", "lat", "xls")):  # fayl allaqachon bor — darhol ishlaymiz
         await state.clear()
-        _PRE_FILES.pop(c.from_user.id, None)
+        _PRE_FILES.pop(uid, None)
         if base == "xls":
-            return await xls_run(c.message, bot, pre[0], c.from_user.id)
+            return await xls_run(msg, bot, pre[0], uid)
         if base == "lat":
-            return await lat_run(c.message, bot, files=list(pre))
-        await tool_run(c.message, bot, c.from_user.id, job, files=list(pre))
+            return await lat_run(msg, bot, files=list(pre))
+        await tool_run(msg, bot, uid, job, files=list(pre))
         return
     await state.set_state(Extra.tool)
     await state.update_data(tool=job, hist=[])
     spec = TOOL_JOBS.get(base) or TOOL_SIMPLE.get(base)
     kb = ikb([[(REP_TX["end"].get(lang) or REP_TX["end"]["uz"], "rep:end", "danger")]]) if base == "rep" else None
-    await c.message.answer(_tt(spec["send"], lang) if spec else TOOL_TX["send"][lang], reply_markup=kb)
+    await msg.answer(_tt(spec["send"], lang) if spec else TOOL_TX["send"][lang], reply_markup=kb)
 
 
 REP_TX = {"end": {"uz": "✅ Tugatish", "ru": "✅ Завершить", "en": "✅ Finish"},

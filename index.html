@@ -324,6 +324,7 @@ html[data-vibe="boy"] body{background-image:linear-gradient(rgba(95,215,255,.05)
   </div>
   <div class="grid2 stag" id="homeTiles"></div>
   <button class="btn" onclick="go('order')" data-i="orderBtn">🛒 Buyurtma berish</button>
+  <button class="btn" style="margin-top:10px;background:linear-gradient(135deg,#7c3aed,#db2777)" onclick="go('tools')" data-x="tlBtn">🛠 Asboblar — 20 ta, bepul</button>
   <button class="btn" style="margin-top:10px;background:linear-gradient(135deg,#1fa463,#0e8c7f)" onclick="location.href='builder.html?lang='+lang+location.hash">🛠 Slayd konstruktor — bepul</button>
   <button class="btn" style="margin-top:10px;background:linear-gradient(135deg,#f59e0b,#d97706)" onclick="try{tg.openTelegramLink('https://t.me/Birzumda_namuna')}catch(e){location.href='https://t.me/Birzumda_namuna'}">⭐ Namunalar va otzivlar | Примеры и отзывы</button>
 </section>
@@ -402,11 +403,22 @@ html[data-vibe="boy"] body{background-image:linear-gradient(rgba(95,215,255,.05)
   <button class="btn" id="sendBtn" data-i="send">✅ Buyurtmani yuborish</button>
   <p class="m" style="margin-top:10px;font-size:13px;text-align:center" data-i="filesNote">Fayllarni buyurtmadan so'ng chatga yuborasiz</p>
 </section>
+<!-- ASBOBLAR -->
+<section class="page" id="p-tools">
+  <h2 class="h" data-x="tlH">🛠 Asboblar</h2>
+  <p class="m" style="margin:-4px 0 14px" data-x="tlP"></p>
+  <div class="grid2 stag" id="toolTiles"></div>
+  <div class="card" style="margin-top:14px"><b data-x="exH">✨ Tayyor ish ostida</b><p class="m" style="margin:8px 0 0;font-size:13px;line-height:1.5" data-x="exP"></p></div>
+  <button class="btn ghost" style="margin-top:12px" onclick="sendCmd('tools')" data-x="tlAll">📋 Barcha asboblar chatda</button>
+</section>
+
 <!-- OBUNA -->
 <section class="page" id="p-sub">
   <h2 class="h" data-x="subH">💎 Obuna</h2>
   <p class="m" style="margin:-4px 0 14px" data-x="subP">Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.</p>
   <div class="plans" id="plans"></div>
+  <div class="plan" style="margin-top:12px" onclick="sendCmd('sem')"><span class="tag">−21%</span><h4 data-x="semH">📦 Semestr paketi</h4>
+    <div class="pr">79 000 <small>/ 10</small></div><ul><li data-x="semP"></li></ul><b style="display:block;margin-top:8px;color:var(--a)" data-x="semB">Batafsil ›</b></div>
   <p class="m" style="margin-top:12px;font-size:12.5px;text-align:center" data-x="subNote">To'lov — karta orqali, chek yuborasiz. Obuna chek tasdiqlangach faollashadi.</p>
 </section>
 
@@ -434,6 +446,7 @@ html[data-vibe="boy"] body{background-image:linear-gradient(rgba(95,215,255,.05)
       <button class="btn ghost" onclick="sendCmd('bonus')" data-x="prBonus">🎁 Bonus va referal</button>
       <button class="btn ghost" onclick="sendCmd('sub')" data-x="prSub">💎 Obunam</button>
       <button class="btn ghost" onclick="sendCmd('help')" data-x="prHelp">💬 Yordam</button>
+      <button class="btn ghost" style="grid-column:1/-1" onclick="sendCmd('profil')" data-x="prProf">🧾 Titul profili</button>
     </div>
   </div>
 </section>
@@ -731,19 +744,19 @@ fetch('catalog.json?v=' + Date.now()).then(r => r.json()).then(c => { CAT = c; r
 <script>
 /* === Sozlamalar, obuna, animatsiyalar === */
 const X = {
-  uz: {vbH:"✨ Uslub", vbS:"Animatsiya va ranglar", vbG:"👧 Qizlar", vbB:"👦 Yigitlar", vbN:"⚪ Oddiy", vbQ:"Ilovani sizga moslaymiz", vbQs:"Kim uchun bezaymiz?", vbSkip:"Keyinroq", sdH:"🔊 Ovoz", sdS:"Menyu bosilganda yoqimli ovoz", tpH:"🎨 Dizayn shablonlari — 150 ta", tpS:"Start 50 · Pro 50 · Premium 50 — ko'rib chiqing", navSub:"Obuna", navSet:"Sozlama", subH:"💎 Obuna", subP:"Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.",
+  uz: {tl_kon:"Konspekt",tl_ocr:"Rasmdan matn",tl_mas:"Masala yechish",tl_rep:"AI repetitor",tl_esse:"Esse / IELTS",tl_ann:"Annotatsiya",tl_kitob:"Kitob xulosasi",tl_anketa:"Anketa tuzish",tl_kros:"Krossvord",tl_mind:"Aqliy xarita",tl_imp:"Matnni yaxshilash",tl_tr:"Tarjima",tl_lat:"Kirill ↔ Lotin",tl_qr:"QR kod",tl_pdf:"PDF asboblari",tl_bg:"Fonni olib tashlash",tl_stt:"Ovozni matnga",tl_tts:"Matnni ovozga",tl_xls:"Excel'dan slayd",tl_sch:"Dars jadvali",td_kon:"Matn yoki rasmdan qisqa konspekt",td_ocr:"Kitob rasmini Word faylga",td_mas:"Bosqichma-bosqich yechim",td_rep:"Har qanday fan, suhbat shaklida",td_esse:"Ball va xatolar tahlili",td_ann:"3 tilda annotatsiya",td_kitob:"Kitobning asosiy g'oyalari",td_anketa:"Savolnoma Word faylda",td_kros:"Word fayl, javoblari alohida",td_mind:"Mavzu xaritasi rasm ko'rinishida",td_imp:"Xatosiz va chiroyli matn",td_tr:"6 ta tilga tarjima",td_lat:"Matn yoki Word fayl",td_qr:"Havola yoki matndan QR",td_pdf:"Birlashtirish, siqish, rasmdan PDF",td_bg:"Portfolio uchun tiniq fon",td_stt:"Ovozli xabardan matn",td_tts:"Matnni diktor o'qib beradi",td_xls:"Jadvaldan grafikli slayd",td_sch:"Har kuni darslar va eslatma",tlH:"🛠 Asboblar",tlP:"Tez va bepul: AI asboblar kuniga 5 marta, obunachilarga ×4. Bosing, bot chatda nima yuborishni aytadi.",tlBtn:"🛠 Asboblar — 20 ta, bepul",tlAll:"📋 Barcha asboblar chatda",semH:"📦 Semestr paketi",semP:"10 ta ish (slayd Start, mustaqil ish, referat) — muddati yo'q, butun semestr ishlatasiz",semB:"Batafsil va sotib olish ›",prProf:"🧾 Titul profili",exH:"✨ Tayyor ish ostida",exP:"🎥 Video (MP4) · 🎙 Ovozli video · 🔊 Himoyaga tayyorlanishni tinglash · 🤝 Guruhdoshlar bilan bo'lib to'lash (20 000 so'mdan)",vbH:"✨ Uslub", vbS:"Animatsiya va ranglar", vbG:"👧 Qizlar", vbB:"👦 Yigitlar", vbN:"⚪ Oddiy", vbQ:"Ilovani sizga moslaymiz", vbQs:"Kim uchun bezaymiz?", vbSkip:"Keyinroq", sdH:"🔊 Ovoz", sdS:"Menyu bosilganda yoqimli ovoz", tpH:"🎨 Dizayn shablonlari — 150 ta", tpS:"Start 50 · Pro 50 · Premium 50 — ko'rib chiqing", navSub:"Obuna", navSet:"Sozlama", subH:"💎 Obuna", subP:"Obuna davomida avtomatik ishlar to'lovsiz, bir necha daqiqada. Premium va boshqa ishlarga −30%.",
        subNote:"To'lov — karta orqali, chek yuborasiz. Obuna chek tasdiqlangach faollashadi.", setH:"⚙️ Sozlamalar", thH:"🎨 Rang mavzusi", langH:"🌐 Til", langS:"Ilova tili",
        anH:"✨ Animatsiyalar", anS:"Sekin telefonda o'chirib qo'ying", hpH:"📳 Titrash", hpS:"Bosganda yengil titrash", fnH:"🔠 Katta shrift", fnS:"Matnni kattaroq qilish",
        prH:"👤 Profil", prOrders:"📦 Buyurtmalarim", prBonus:"🎁 Bonus va referal", prSub:"💎 Obunam", prHelp:"💬 Yordam",
        plans:{day:["Kunlik","1 kun"],week:["Haftalik","7 kun"],month:["Oylik","30 kun"],year:["Yillik","365 kun"]}, works:"ta ish kuniga to'lovsiz · 24 soatda yangilanadi", disc:"Boshqa ishlarga −30%",
        fast:"Bir necha daqiqada tayyor", best:"Eng foydali", buy:"Tanlash", themes:{purple:"Binafsha",pink:"Pushti",blue:"To'q ko'k",emerald:"Zumrad",gold:"Oltin",red:"Qizil",teal:"Firuza",light:"Oq"}},
-  ru: {vbH:"✨ Стиль", vbS:"Анимация и цвета", vbG:"👧 Девушки", vbB:"👦 Парни", vbN:"⚪ Обычный", vbQ:"Настроим приложение под вас", vbQs:"Для кого оформить?", vbSkip:"Позже", sdH:"🔊 Звук", sdS:"Приятный звук при нажатии", tpH:"🎨 Шаблоны дизайна — 150", tpS:"Start 50 · Pro 50 · Premium 50 — посмотреть", navSub:"Подписка", navSet:"Настройки", subH:"💎 Подписка", subP:"Во время подписки автоматические работы — без оплаты, за минуты. На Premium и другие — −30%.",
+  ru: {tl_kon:"Конспект",tl_ocr:"Текст с фото",tl_mas:"Решить задачу",tl_rep:"AI-репетитор",tl_esse:"Эссе / IELTS",tl_ann:"Аннотация",tl_kitob:"Краткое содержание",tl_anketa:"Анкета",tl_kros:"Кроссворд",tl_mind:"Ментальная карта",tl_imp:"Улучшить текст",tl_tr:"Перевод",tl_lat:"Кирилл ↔ Латин",tl_qr:"QR-код",tl_pdf:"PDF-инструменты",tl_bg:"Удалить фон",tl_stt:"Голос в текст",tl_tts:"Текст в голос",tl_xls:"Слайды из Excel",tl_sch:"Расписание",td_kon:"Краткий конспект из текста или фото",td_ocr:"Фото книги — в Word",td_mas:"Пошаговое решение",td_rep:"Любой предмет, в форме диалога",td_esse:"Балл и разбор ошибок",td_ann:"Аннотация на 3 языках",td_kitob:"Главные идеи книги",td_anketa:"Опросник в Word",td_kros:"Word, ответы отдельно",td_mind:"Карта темы картинкой",td_imp:"Текст без ошибок и красиво",td_tr:"Перевод на 6 языков",td_lat:"Текст или Word-файл",td_qr:"QR из ссылки или текста",td_pdf:"Объединить, сжать, фото в PDF",td_bg:"Прозрачный фон для портфолио",td_stt:"Текст из голосового",td_tts:"Текст озвучит диктор",td_xls:"Слайды с графиками из таблицы",td_sch:"Уроки на день и напоминания",tlH:"🛠 Инструменты",tlP:"Быстро и бесплатно: AI-инструменты 5 раз в день, подписчикам ×4. Нажмите — бот в чате скажет, что прислать.",tlBtn:"🛠 Инструменты — 20 шт, бесплатно",tlAll:"📋 Все инструменты в чате",semH:"📦 Пакет на семестр",semP:"10 работ (слайды Start, самостоятельные, рефераты) — без срока, на весь семестр",semB:"Подробнее и купить ›",prProf:"🧾 Профиль для титула",exH:"✨ Под готовой работой",exP:"🎥 Видео (MP4) · 🎙 Озвученное видео · 🔊 Прослушать подготовку к защите · 🤝 Оплата вскладчину с одногруппниками (от 20 000 сум)",vbH:"✨ Стиль", vbS:"Анимация и цвета", vbG:"👧 Девушки", vbB:"👦 Парни", vbN:"⚪ Обычный", vbQ:"Настроим приложение под вас", vbQs:"Для кого оформить?", vbSkip:"Позже", sdH:"🔊 Звук", sdS:"Приятный звук при нажатии", tpH:"🎨 Шаблоны дизайна — 150", tpS:"Start 50 · Pro 50 · Premium 50 — посмотреть", navSub:"Подписка", navSet:"Настройки", subH:"💎 Подписка", subP:"Во время подписки автоматические работы — без оплаты, за минуты. На Premium и другие — −30%.",
        subNote:"Оплата картой, отправляете чек. Подписка активируется после проверки.", setH:"⚙️ Настройки", thH:"🎨 Цветовая тема", langH:"🌐 Язык", langS:"Язык приложения",
        anH:"✨ Анимации", anS:"Отключите на медленном телефоне", hpH:"📳 Вибрация", hpS:"Лёгкая вибрация при нажатии", fnH:"🔠 Крупный шрифт", fnS:"Увеличить текст",
        prH:"👤 Профиль", prOrders:"📦 Мои заказы", prBonus:"🎁 Бонусы", prSub:"💎 Моя подписка", prHelp:"💬 Помощь",
        plans:{day:["На день","1 день"],week:["На неделю","7 дней"],month:["На месяц","30 дней"],year:["На год","365 дней"]}, works:"работ в день без оплаты · обновляется каждые 24 ч", disc:"На другие работы −30%",
        fast:"Готово за минуты", best:"Выгоднее всего", buy:"Выбрать", themes:{purple:"Фиолет",pink:"Розовая",blue:"Синий",emerald:"Изумруд",gold:"Золото",red:"Красный",teal:"Бирюза",light:"Светлая"}},
-  en: {vbH:"✨ Style", vbS:"Animation & colours", vbG:"👧 Girls", vbB:"👦 Boys", vbN:"⚪ Default", vbQ:"Let's style the app for you", vbQs:"Who is it for?", vbSkip:"Later", sdH:"🔊 Sound", sdS:"Pleasant sound on tap", tpH:"🎨 Design templates — 150", tpS:"Start 50 · Pro 50 · Premium 50 — browse", navSub:"Plans", navSet:"Settings", subH:"💎 Subscription", subP:"While subscribed, automatic works are free and ready in minutes. Premium and others −30%.",
+  en: {tl_kon:"Notes",tl_ocr:"Photo to text",tl_mas:"Solve a problem",tl_rep:"AI tutor",tl_esse:"Essay / IELTS",tl_ann:"Abstract",tl_kitob:"Book summary",tl_anketa:"Survey",tl_kros:"Crossword",tl_mind:"Mind map",tl_imp:"Improve text",tl_tr:"Translate",tl_lat:"Cyrillic ↔ Latin",tl_qr:"QR code",tl_pdf:"PDF tools",tl_bg:"Remove background",tl_stt:"Voice to text",tl_tts:"Text to speech",tl_xls:"Slides from Excel",tl_sch:"Timetable",td_kon:"Short notes from text or photo",td_ocr:"Book photo to Word",td_mas:"Step-by-step solution",td_rep:"Any subject, as a chat",td_esse:"Score and error review",td_ann:"Abstract in 3 languages",td_kitob:"Key ideas of a book",td_anketa:"Questionnaire in Word",td_kros:"Word file, answers separate",td_mind:"Topic map as an image",td_imp:"Clean, polished text",td_tr:"Into 6 languages",td_lat:"Text or Word file",td_qr:"QR from a link or text",td_pdf:"Merge, compress, photo to PDF",td_bg:"Transparent background",td_stt:"Text from a voice message",td_tts:"A narrator reads it aloud",td_xls:"Chart slides from a table",td_sch:"Daily lessons and reminders",tlH:"🛠 Tools",tlP:"Fast and free: AI tools 5 times a day, subscribers ×4. Tap one and the bot tells you what to send.",tlBtn:"🛠 Tools — 20, free",tlAll:"📋 All tools in chat",semH:"📦 Semester pack",semP:"10 works (Start slides, essays, reports) — no expiry, use all semester",semB:"Details and buy ›",prProf:"🧾 Title page profile",exH:"✨ Under a finished work",exP:"🎥 Video (MP4) · 🎙 Narrated video · 🔊 Listen to defence prep · 🤝 Split the payment with groupmates (from 20 000 UZS)",vbH:"✨ Style", vbS:"Animation & colours", vbG:"👧 Girls", vbB:"👦 Boys", vbN:"⚪ Default", vbQ:"Let's style the app for you", vbQs:"Who is it for?", vbSkip:"Later", sdH:"🔊 Sound", sdS:"Pleasant sound on tap", tpH:"🎨 Design templates — 150", tpS:"Start 50 · Pro 50 · Premium 50 — browse", navSub:"Plans", navSet:"Settings", subH:"💎 Subscription", subP:"While subscribed, automatic works are free and ready in minutes. Premium and others −30%.",
        subNote:"Pay by card and send the receipt. The plan activates after it's checked.", setH:"⚙️ Settings", thH:"🎨 Color theme", langH:"🌐 Language", langS:"App language",
        anH:"✨ Animations", anS:"Turn off on a slow phone", hpH:"📳 Haptics", hpS:"Light vibration on tap", fnH:"🔠 Large text", fnS:"Make text bigger",
        prH:"👤 Profile", prOrders:"📦 My orders", prBonus:"🎁 Bonus", prSub:"💎 My plan", prHelp:"💬 Help",
@@ -827,7 +840,20 @@ function buyPlan(k) {
   try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
   tg.sendData(JSON.stringify({ cmd: "sub", plan: k, lang }));
 }
-function applyX() { document.querySelectorAll("[data-x]").forEach(e => { const v = x(e.dataset.x); if (typeof v === "string") e.textContent = v; }); renderPlans(); renderSettings(); }
+function applyX() { document.querySelectorAll("[data-x]").forEach(e => { const v = x(e.dataset.x); if (typeof v === "string") e.textContent = v; }); renderPlans(); renderSettings(); renderTools(); }
+/* 🛠 asboblar (bot.py TOOL_LAYOUT bilan bir xil kalitlar) */
+const TOOLS = [["kon", "📖"], ["ocr", "📸"], ["mas", "🧮"], ["rep", "🧑‍🏫"], ["esse", "🇬🇧"], ["ann", "📰"], ["kitob", "📕"], ["anketa", "📋"], ["kros", "🧩"], ["mind", "🧠"], ["imp", "✍️"], ["tr", "🌐"], ["lat", "🔤"], ["qr", "🔳"], ["pdf", "📎"], ["bg", "🖼"], ["stt", "🎙"], ["tts", "🔊"], ["xls", "📊"], ["sch", "📅"]];
+function renderTools() {
+  const el = document.getElementById("toolTiles"); if (!el) return;
+  el.innerHTML = TOOLS.map(([k, e]) => `<div class="card tile" onclick="sendTool('${k}')"><div class="ico" style="font-size:22px">${e}</div><b style="font-size:14.5px">${x("tl_" + k)}</b><span>${x("td_" + k)}</span></div>`).join("");
+}
+function sendTool(k) {
+  hap("medium");
+  const viaKb = tg && tg.sendData && tg.initData && !(tg.initDataUnsafe || {}).query_id;  // sendData faqat pastki tugmadan ochilganda ishlaydi
+  if (viaKb) { try { tg.sendData(JSON.stringify({ cmd: "tool", k, lang })); return; } catch (e) {} }
+  const u = "https://t.me/Birzumda_Tayyorla_bot?start=tool_" + k;  // menyu tugmasidan ochilganda sendData ishlamaydi
+  try { tg.openTelegramLink(u); tg.close(); } catch (e) { location.href = u; }
+}
 
 /* 👧👦 uslub (vibe): ranglar, tegilganda zarrachalar, ovoz */
 function vibe() { return ls("vibe") || ""; }
